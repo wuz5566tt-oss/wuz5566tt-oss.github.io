@@ -13,7 +13,8 @@ export const NPCS = [
   // 1 樓・交易大廳
   { id: 'n_desk', floor: 'lobby', gender: 'f', outfit: 'reception', avatar: '👩‍💼', name: '櫃台小美', line: '每天準時打卡，是牛馬的基本功！', pose: 'desk', station: 'checkin',
     quest: { id: 'q_daily_checkin', kind: 'daily', title: '今天完成上班打卡', check: 'checkinToday', target: 1, action: 'checkin', reward: { coins: 30, xp: 2 } } },
-  { id: 'n_fortune', floor: 'lobby', gender: 'm', outfit: 'traditional', avatar: '👴', name: '籤詩阿伯', line: '心法籤機準備中。', pose: 'stand', station: 'fortune' },
+  { id: 'n_fortune', floor: 'lobby', gender: 'm', outfit: 'traditional', avatar: '👴', name: '籤詩阿伯', line: '心法抽一支，今天下單前先冷靜一下。', pose: 'stand', station: 'fortune',
+    quest: { id: 'q_daily_fortune', kind: 'daily', title: '抽一支今日心法', check: 'fortuneToday', target: 1, action: 'fortune', reward: { coins: 20, xp: 1 } } },
   { id: 'n_tailor', floor: 'lobby', gender: 'm', outfit: 'tailor', avatar: '🧵', name: '裁縫師阿德', line: '穿得體面，上班心情也會好一點。', pose: 'stand', station: 'shop',
     quest: { id: 'q_once_buy', kind: 'once', title: '在服裝店用薪水買一件裝扮', check: 'paidItems', target: 1, action: 'shop', reward: { coins: 120, xp: 5 } } },
   // 2 樓・晨會室

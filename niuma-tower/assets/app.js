@@ -62,7 +62,7 @@ const FLOOR_ORDER = ['insider', 'f8', 'f7', 'f6', 'f5', 'f4', 'f3', 'f2', 'lobby
 export const ZONES = [
   { id: 'checkin', floor: 'lobby', slot: 'A', name: '打卡櫃台', kicker: '每日上班', gold: true },
   { id: 'guide', floor: 'lobby', slot: 'B', name: '接引櫃台', kicker: '加 LINE 領模型', gold: true },
-  { id: 'fortune', floor: 'lobby', slot: 'C', name: '心法籤機', kicker: '準備中', gold: true },
+  { id: 'fortune', floor: 'lobby', slot: 'C', name: '心法籤機', kicker: '每日一籤', gold: true },
   { id: 'shop', floor: 'lobby', slot: 'D', name: '服裝店', kicker: '薪水換裝扮', gold: true },
   { id: 'directory', floor: 'lobby', slot: 'G', name: '樓層導覽', kicker: '各樓層開放狀態' },
   { id: 'hr', floor: 'lobby', slot: 'F', name: '人資室', kicker: '錄取與升職', gold: true },
@@ -418,7 +418,7 @@ function npcView(f) {
 let questFocus = null; // 點 3D NPC 時只顯示那一位的任務卡
 let floor = 'lobby';
 export const zonesOn = f => ZONES.filter(z => z.floor === f && !z.hidden);
-const STATION_DIRECT = new Set(['reports','weekboard','leader','warboard','honor','hr','fortune']); // 官方戰報／總榜／升職之路／人資室直接打開內容；籤機準備中，不轉去任務 NPC
+const STATION_DIRECT = new Set(['reports','weekboard','leader','warboard','honor','hr']); // 官方戰報／總榜／升職之路／人資室直接打開內容
 const stationNpc = id => { if (STATION_DIRECT.has(id)) return null; const n = NPCS.find(x => x.station === id); return n ? n.id : null; };
 
 /* ---------- 自己人暗號（只比對 SHA-256；連結用暗號加密，解得開才看得到） ---------- */
@@ -1052,10 +1052,22 @@ const RENDER = {
     });
   },
   fortune(el) {
-    // 裝置本體保留；公開文案改為準備中（語錄尚待老闆審），不再提供每日抽籤
+    const has = S.fortune && S.fortune.date === today();
     el.innerHTML = `<div class="machine" id="mach"><div class="cab"><div class="win">${[12, 28, 44, 60, 76].map(l => `<i style="left:${l}%;animation-delay:${l * 3}ms"></i>`).join('')}</div><div class="slot"></div></div>
-      <div class="slip" id="slip"></div></div>
-      <p class="note" style="text-align:center;margin-top:12px">準備中</p>`;
+      <div class="slip ${has ? 'show' : ''}" id="slip">${has ? slipHTML(S.fortune.idx) : ''}</div></div>
+      <div style="text-align:center;margin-top:8px"><button class="btn primary" id="draw" ${has ? 'disabled' : ''}>${has ? '今天已抽過，明天再來' : '搖一搖，抽今日心法'}</button></div>
+      <p class="note" style="text-align:center">每日一籤，共 ${QUOTES.length} 籤，出自董事長 LEO易凡 的心法。</p>`;
+    const b = el.querySelector('#draw');
+    b && (b.onclick = () => {
+      b.disabled = true; const m = el.querySelector('#mach'); m.classList.add('shake'); blip(660);
+      world && world.celebrate && world.celebrate('fortune');
+      setTimeout(() => {
+        m.classList.remove('shake'); const idx = Math.floor(Math.random() * QUOTES.length);
+        S.fortune = { date: today(), idx }; addXP(2, 0);
+        const s = el.querySelector('#slip'); s.innerHTML = slipHTML(idx); requestAnimationFrame(() => s.classList.add('show')); blip(1175);
+        b.textContent = '今天已抽過，明天再來';
+      }, 1100);
+    });
   },
   heroes(el) { RENDER.weekboard(el); },
     async guess(el) {
@@ -1086,6 +1098,7 @@ const RENDER = {
         <div class="reveal">${reveal}</div></div>`;
     }).join('');
     const ready = guessReady();
+    const tip = tipFor(day);
     const st = (S.office.guessStat || {});
     const twClosed = isClosedDay('tw', day);
     const nextTw = guessSessionDate('tw', day).slice(5).replace('-', '/');
@@ -1100,7 +1113,7 @@ const RENDER = {
     if (pathNow && pathNow.waiting) intro = '今天的入職完成了。明天先來晨會，並繼續走「領取與拜師之路」。';
     el.innerHTML = `<p style="margin:0">${intro}</p>${rows}${pendingHTML()}
       ${ready.length ? `<button class="btn primary" id="gClaim" style="width:100%">開獎・領取薪水（${ready.length} 筆）</button>` : ''}
-      <div class="card"><b>STAR史塔財商心法</b><p class="note" style="margin:8px 0 0">準備中</p></div>
+      <div class="card"><b>STAR史塔財商心法</b><p style="margin:8px 0 0">「${tip}」</p><p class="note" style="margin:8px 0 0">— 董事長 LEO易凡</p></div>
       <div class="card row between"><span>你本週猜盤總分（台股＋美股）</span><b class="stat" style="font-size:1.4rem">${weekPts()}</b></div>
       <p class="note">猜中一市場薪水 +${GUESS_WIN}；連對加成每段 +${GUESS_STREAK_STEP}，上限 +${GUESS_STREAK_CAP}。連對目前 ${st.streak || 0} 天（最佳 ${st.best || 0}）。開獎資料：${meta ? `${meta.source}，更新於 ${meta.updated}${meta.sample ? '（範例）' : ''}` : '讀取中或讀取失敗'}。平盤不算猜中。薪水是站內虛擬點數，不能換現金。非投資建議。</p>`;
     el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
