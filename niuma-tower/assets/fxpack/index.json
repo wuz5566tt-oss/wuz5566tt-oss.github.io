@@ -1,0 +1,178 @@
+{
+ "v": "20261130a",
+ "packs": {
+  "core": {
+   "size": 4753063,
+   "chunks": [
+    "core-00.txt",
+    "core-01.txt",
+    "core-02.txt",
+    "core-03.txt",
+    "core-04.txt"
+   ]
+  },
+  "sky": {
+   "size": 5451493,
+   "chunks": [
+    "sky-00.txt",
+    "sky-01.txt",
+    "sky-02.txt",
+    "sky-03.txt",
+    "sky-04.txt",
+    "sky-05.txt"
+   ]
+  },
+  "music": {
+   "size": 929166,
+   "chunks": [
+    "music-00.txt"
+   ]
+  }
+ },
+ "files": {
+  "bark_brown_02_diff_512.jpg": {
+   "pack": "core",
+   "off": 0,
+   "len": 95505,
+   "mime": "image/jpeg"
+  },
+  "bark_brown_02_nor_gl_512.jpg": {
+   "pack": "core",
+   "off": 95505,
+   "len": 106992,
+   "mime": "image/jpeg"
+  },
+  "blossom-coral.png": {
+   "pack": "core",
+   "off": 202497,
+   "len": 58957,
+   "mime": "image/png"
+  },
+  "blossom-pink.png": {
+   "pack": "core",
+   "off": 261454,
+   "len": 57813,
+   "mime": "image/png"
+  },
+  "blossom-white.png": {
+   "pack": "core",
+   "off": 319267,
+   "len": 47701,
+   "mime": "image/png"
+  },
+  "caustics.png": {
+   "pack": "core",
+   "off": 366968,
+   "len": 1831081,
+   "mime": "image/png"
+  },
+  "leaf.png": {
+   "pack": "core",
+   "off": 2198049,
+   "len": 62077,
+   "mime": "image/png"
+  },
+  "path-swirl.jpg": {
+   "pack": "core",
+   "off": 2260126,
+   "len": 298963,
+   "mime": "image/jpeg"
+  },
+  "petal-coral.png": {
+   "pack": "core",
+   "off": 2559089,
+   "len": 75964,
+   "mime": "image/png"
+  },
+  "petal-peach.png": {
+   "pack": "core",
+   "off": 2635053,
+   "len": 69032,
+   "mime": "image/png"
+  },
+  "petal-rose.png": {
+   "pack": "core",
+   "off": 2704085,
+   "len": 84260,
+   "mime": "image/png"
+  },
+  "v3-cloud.png": {
+   "pack": "core",
+   "off": 2788345,
+   "len": 73665,
+   "mime": "image/png"
+  },
+  "v3-glint.png": {
+   "pack": "core",
+   "off": 2862010,
+   "len": 8728,
+   "mime": "image/png"
+  },
+  "v3-hibiscus-coral.png": {
+   "pack": "core",
+   "off": 2870738,
+   "len": 280093,
+   "mime": "image/png"
+  },
+  "v3-hibiscus-peach.png": {
+   "pack": "core",
+   "off": 3150831,
+   "len": 301386,
+   "mime": "image/png"
+  },
+  "v3-hibiscus-rose.png": {
+   "pack": "core",
+   "off": 3452217,
+   "len": 306038,
+   "mime": "image/png"
+  },
+  "v3-mote.png": {
+   "pack": "core",
+   "off": 3758255,
+   "len": 5759,
+   "mime": "image/png"
+  },
+  "v3-petal-fall.png": {
+   "pack": "core",
+   "off": 3764014,
+   "len": 31994,
+   "mime": "image/png"
+  },
+  "v3-sakura-white.png": {
+   "pack": "core",
+   "off": 3796008,
+   "len": 153432,
+   "mime": "image/png"
+  },
+  "v3-wing.png": {
+   "pack": "core",
+   "off": 3949440,
+   "len": 24890,
+   "mime": "image/png"
+  },
+  "water-swirl.jpg": {
+   "pack": "core",
+   "off": 3974330,
+   "len": 529920,
+   "mime": "image/jpeg"
+  },
+  "waternormals.jpg": {
+   "pack": "core",
+   "off": 4504250,
+   "len": 248813,
+   "mime": "image/jpeg"
+  },
+  "kloofendal_48d_partly_cloudy_puresky_2k.hdr": {
+   "pack": "sky",
+   "off": 0,
+   "len": 5451493,
+   "mime": "application/octet-stream"
+  },
+  "fx-garden-harp-loop.mp3": {
+   "pack": "music",
+   "off": 0,
+   "len": 929166,
+   "mime": "audio/mpeg"
+  }
+ }
+}
