@@ -5,6 +5,7 @@ import { STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber, logoStyle } from './bran
 import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
+import { installBeautyFx } from './beauty-fx.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
 const FONT = '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
@@ -2156,8 +2157,8 @@ export async function create3D(canvas, hooks) {
     intro(caption) {
       return new Promise(res => {
         captionCb = caption; introResolve = res; introT = 0; captionStep = -1; mode = 'intro';
-        avatar.position.set(0, 0, 13.5); avatar.rotation.y = Math.PI; labelsEl.style.display = 'none';
-        speed = 2.25; walkTo([new THREE.Vector3(0, 0, -6.6)], () => { faceTarget = 0; waveT = 1.4; });
+        avatar.position.set(0, 0, 16.5); avatar.rotation.y = Math.PI; labelsEl.style.display = 'none';
+        speed = 2.25;
       });
     },
     skipIntro() {
@@ -2327,17 +2328,32 @@ export async function create3D(canvas, hooks) {
   const coinGeo = keep(new THREE.CylinderGeometry(.14, .14, .04, 12)), coinMat = glow(C.gold, 1.8);
   function burst(p) { for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(coinGeo, coinMat); m.position.copy(p); m.userData.v = new THREE.Vector3((Math.random() - .5) * 3, 3 + Math.random() * 3, (Math.random() - .5) * 3); m.userData.t = 1.4; scene.add(m); coins.push(m); } }
 
-  /* ---------- 後製光暈（只在電腦） ---------- */
+  /* ---------- 特效後製與戶外佈景（v4） ---------- */
   let composer = null, bloomOn = false;
-  if (isDesk) {
-    try {
-      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
-        import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
-        import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
-      composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-      composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .6, .5, .9)); composer.addPass(new OutputPass());
-      composer.setSize(innerWidth, innerHeight); bloomOn = true;
-    } catch (e) { console.warn('光暈關閉', e); }
+  let beauty = null;
+  try {
+    beauty = await installBeautyFx({
+      scene, renderer, camera, pmrem, env,
+      streetClassic, cityGroup, tower, hall, floorMat,
+      moon, hubLight, backL, backR, entL,
+      isDesk, isCyber: CYBER, keep,
+      avatar, body, head,
+    });
+    composer = beauty.composer;
+    bloomOn = !!composer;
+  } catch (e) {
+    console.warn('特效層載入失敗，退回原後製', e);
+    beauty = null;
+    if (isDesk) {
+      try {
+        const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+          import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+          import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+        composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+        composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .6, .5, .9)); composer.addPass(new OutputPass());
+        composer.setSize(innerWidth, innerHeight); bloomOn = true;
+      } catch (e2) { console.warn('光暈關閉', e2); }
+    }
   }
 
   /* ---------- 互動（拖曳環繞、滾輪／雙指縮放、點地走路） ---------- */
@@ -2426,8 +2442,7 @@ export async function create3D(canvas, hooks) {
   const tmp = new THREE.Vector3(), lerpAng = (a, b, k) => { let d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * k; };
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   function caption(i, t) { if (captionStep < i) { captionStep = i; captionCb && captionCb(t); } }
-  function frame() {
-    raf = requestAnimationFrame(frame);
+  function stepFrame() {
     const dt = Math.min(clock.getDelta(), .05); tAll += dt; perf(dt); FX.t.value = tAll;
     scan.position.z = -((tAll * 3) % (D + 2)) + 1; liftBeam.scale.y = 1 + Math.sin(tAll * 2.4) * .04;
     // 小人移動
@@ -2527,18 +2542,22 @@ export async function create3D(canvas, hooks) {
     if (mode === 'orbit') {
       const a = tAll * .06; camPosT.set(Math.sin(a) * 30 + 4, 7 + Math.sin(tAll * .2) * 1.5, 44 + Math.cos(a) * 8); camLookT.set(0, 26, -8); camK = 1.5;
     } else if (mode === 'intro') {
-      introT += dt;
-      if (introT < 3.2) {
-        const k = ease(Math.min(1, introT / 3.2));
-        camPos.set(THREE.MathUtils.lerp(22, 2.2, k), THREE.MathUtils.lerp(30, 3.0, k), THREE.MathUtils.lerp(46, avatar.position.z + 6.4, k));
-        camLook.set(0, THREE.MathUtils.lerp(34, 2.6, k), THREE.MathUtils.lerp(-8, avatar.position.z - 3, k));
-        camPosT.copy(camPos); camLookT.copy(camLook);
-        caption(0, '夜色中的史塔金融大樓');
+      const freeze = null;
+      introT = (freeze != null) ? freeze : introT + dt;
+      if (beauty && beauty.driveIntro(introT, { camPos, camLook, camPosT, camLookT, camera, caption: (text) => { if (captionCb && text) captionCb(text); } })) {
+        camK = 24;
+        if (beauty.placeAvatarOnPath) beauty.placeAvatarOnPath(introT, avatar);
+        if (freeze == null && beauty.shouldStartWalk && beauty.shouldStartWalk(introT)) {
+          speed = 2.25; walkTo([new THREE.Vector3(0, 0, -6.6)], () => { faceTarget = 0; waveT = 1.4; });
+        }
       } else {
         caption(1, '牛馬準時上班中…');
         if (doorOpen > .2) caption(2, '感應門開啟');
         if (avatar.position.z < -.5) caption(3, '歡迎來到交易大廳');
         camPosT.set(avatar.position.x + .8, 2.8, avatar.position.z + 5.2); camLookT.set(avatar.position.x, 1.5, avatar.position.z - 4); camK = 3.5;
+        if (freeze == null && beauty && beauty.shouldStartWalk && beauty.shouldStartWalk(introT)) {
+          speed = 2.25; walkTo([new THREE.Vector3(0, 0, -6.6)], () => { faceTarget = 0; waveT = 1.4; });
+        }
         if (!path.length && waveT < .2 && introResolve) { const r = introResolve; introResolve = null; overview(); labelsEl.style.display = ''; setTimeout(r, 200); }
       }
     } else if (mode === 'sit') {
@@ -2594,7 +2613,12 @@ export async function create3D(canvas, hooks) {
         l.el.style.transform = `translate(${l._sx}px,${l._sy + dy}px) translate(-50%,-100%)`;
       }
     }
+    if (beauty && beauty.tick) beauty.tick(dt, { tAll, mode, floorNow, introT });
     if (bloomOn && composer) composer.render(); else renderer.render(scene, camera);
+  }
+  function frame() {
+    raf = requestAnimationFrame(frame);
+    stepFrame();
   }
   if (hooks.outfit) applyOutfit(hooks.outfit());
   frame();
