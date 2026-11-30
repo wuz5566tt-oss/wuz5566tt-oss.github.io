@@ -4,6 +4,7 @@
 // 整段循環先算成 AudioBuffer，再用 looping BufferSource 播放，避免主執行緒
 // （3D 繪製、手機分頁節流）來不及排程而卡頓。預設 H 帶 assets/audio 裡的小 mp3，
 // 其他 ?music= 主題則用 OfflineAudioContext 預先算好。
+import { fxBytes } from './fxpack.js';
 let ctx = null, master = null, timer = null, on = false, gestureHook = null, nextT = 0, phrase = 0;
 let loopBuf = null, loopSrc = null, bakePromise = null;
 
@@ -1480,7 +1481,8 @@ async function bakeThemeBuffer(id, { sampleRate = 44100, peakDb = -8 } = {}) {
 }
 
 const BUNDLED = {
-  h: { file: 'h-game-lobby.mp3', samples: 2822400, sampleRate: 44100 },
+  // v4：夢幻豎琴花園配樂（CC0，The Cynic Project〈A New Town〉，見 assets/fx/SOURCES.md）
+  h: { file: 'fx-garden-harp-loop.mp3', samples: 2557800, sampleRate: 44100 },
 };
 
 function trimToLoop(buf, expect) {
@@ -1503,10 +1505,14 @@ function trimToLoop(buf, expect) {
 async function loadBundledBuffer() {
   const spec = BUNDLED[themeId];
   if (!spec) return null;
-  const url = new URL('./audio/' + spec.file, import.meta.url).href;
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const ab = await res.arrayBuffer();
+  let ab = null;
+  try { const b = await fxBytes(spec.file); if (b) ab = b.slice().buffer; } catch (e) { /* 封包沒有就讀原檔 */ }
+  if (!ab) {
+    const url = new URL('./audio/' + spec.file, import.meta.url).href;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    ab = await res.arrayBuffer();
+  }
   ensureCtx();
   const decoded = await ctx.decodeAudioData(ab.slice(0));
   const expect = Math.round(spec.samples * (decoded.sampleRate / spec.sampleRate));
