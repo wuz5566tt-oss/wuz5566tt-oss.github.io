@@ -344,6 +344,11 @@ export async function installBeautyFx(ctx) {
     }
   }
   const hemi = scene.children.find((c) => c.isHemisphereLight);
+  // v4b：記下正式版的室內燈光／環境，遊玩時還原（只在進場動畫與待機環景用特效版）
+  const lookOrig = [], lookFx = [];
+  const snapL = (L, arr) => { if (L) arr.push({ L, c: L.color ? L.color.clone() : null, g: L.groundColor ? L.groundColor.clone() : null, i: L.intensity }); };
+  [hemi, hubLight, backL, backR, entL].forEach((L) => snapL(L, lookOrig));
+  const envOrig = scene.environment, bgOrig = scene.background;
   if (hemi) { hemi.color.set(0xd6ecff); hemi.groundColor.set(0x7a5a3a); hemi.intensity = 0.95; }
   if (hubLight) hubLight.intensity = 18;
   if (backL) { backL.color.set(0xffd9a8); backL.intensity = 10; }
@@ -356,6 +361,8 @@ export async function installBeautyFx(ctx) {
   } else {
     scene.background = new THREE.Color(0x8ec8ff);
   }
+  [hemi, hubLight, backL, backR, entL].forEach((L) => snapL(L, lookFx));
+  const envFx = scene.environment;
   scene.fog = new THREE.FogExp2(0xbfd2e6, (high || mid) ? 0.0012 : 0.0052);
 
   /* ----- 大樓材質 ----- */
@@ -1791,6 +1798,7 @@ export async function installBeautyFx(ctx) {
   }
 
   /* ----- 大廳：地板、光柱、光塵 ----- */
+  const floorOrig = floorMat ? { r: floorMat.roughness, m: floorMat.metalness, e: floorMat.envMapIntensity } : null;
   if (floorMat) {
     floorMat.roughness = 0.18;
     floorMat.metalness = 0.62;
@@ -1950,7 +1958,7 @@ export async function installBeautyFx(ctx) {
     }
     cowFix(av, bd);
   }
-  try { refineCow(avatar, body, head); } catch (e) { console.warn('refineCow', e); }
+  // v4b：玩家角色維持正式版原樣（不換幾何、不換材質），避免影響走路動作與服裝字樣
 
   // 金牛雕像：圓角化
   streetClassic.children.forEach((o) => {
@@ -2005,16 +2013,30 @@ export async function installBeautyFx(ctx) {
     { t0: 12.8, t1: 17.5, p0: [18, 16, 54], p1: [0.9, 3.3, 13.8], l0: [0, 14, -2], l1: [0, 2.4, -2], focus: 26, ap: 0.005, fov: 44 },
   ];
   const _p = new THREE.Vector3(), _l = new THREE.Vector3();
-  let shotAp = 0.006, cowFixT = 0;
+  let shotAp = 0.006, introFov = false;
+  function restoreGameFov() {
+    if (!introFov) return; introFov = false;
+    const a = camera.aspect || (innerWidth / innerHeight);
+    camera.fov = a < 0.8 ? 72 : a < 1.2 ? 62 : 52; camera.updateProjectionMatrix();
+  }
   function cameraAt(t, camPos, camLook, camObj) {
     const tt = Math.max(0, Math.min(CINE_END - 0.001, t));
     const sh = shots.find((s) => tt >= s.t0 && tt < s.t1) || shots[shots.length - 1];
     const k = ease((tt - sh.t0) / (sh.t1 - sh.t0));
     lerp3(_p, sh.p0, sh.p1, k);
     lerp3(_l, sh.l0, sh.l1, k);
+    const asp = (camObj && camObj.aspect) || (innerWidth / innerHeight);
+    let vf = sh.fov;
+    if (asp < 1.3) {
+      const want = Math.tan(sh.fov * Math.PI / 360) * Math.min(2.8, 1.45 / asp);
+      vf = Math.min(70, Math.atan(want) * 360 / Math.PI);
+      const rest = want / Math.tan(vf * Math.PI / 360);
+      if (rest > 1.001) { _p.sub(_l).multiplyScalar(Math.min(1.25, rest)).add(_l); if (_p.y < 0.35) _p.y = 0.35; }
+    }
+    introFov = true;
     camPos.copy(_p);
     camLook.copy(_l);
-    if (camObj) { camObj.fov = sh.fov; camObj.updateProjectionMatrix(); }
+    if (camObj) { camObj.fov = vf; camObj.updateProjectionMatrix(); }
     if (atmos) atmos.uniforms.uFocus.value = sh.focus;
     shotAp = sh.ap != null ? sh.ap : 0.006;
     return sh;
@@ -2026,6 +2048,16 @@ export async function installBeautyFx(ctx) {
     [12.8, '歡迎來到交易大廳'],
   ];
 
+  let lookIsFx = true;
+  function applyLook(fx) {
+    lookIsFx = fx;
+    for (const o of (fx ? lookFx : lookOrig)) { if (o.c && o.L !== backL) o.L.color.copy(o.c); if (o.g) o.L.groundColor.copy(o.g); o.L.intensity = o.i; }
+    scene.environment = fx ? envFx : envOrig;
+    if (floorMat && floorOrig) {
+      if (fx) { floorMat.roughness = 0.18; floorMat.metalness = 0.62; floorMat.envMapIntensity = 1.15; }
+      else { floorMat.roughness = floorOrig.r; floorMat.metalness = floorOrig.m; floorMat.envMapIntensity = floorOrig.e; }
+    }
+  }
   function setOutdoor(on) {
     dressing.visible = on && !isCyber;
     if (scene.fog) scene.fog.density = on ? ((high || mid) ? 0.0012 : 0.0052) : 0.0018;
@@ -2039,6 +2071,7 @@ export async function installBeautyFx(ctx) {
 
   function tick(dt, state) {
     const { tAll: tReal, mode, floorNow, introT } = state;
+    if (mode !== 'intro') restoreGameFov();
     // 逐格輸出（凍結時間）時，所有動畫改跟鏡頭時間走，分段平行算圖也能接得上
     const tAll = tReal;
     const tP = tAll;
@@ -2047,6 +2080,8 @@ export async function installBeautyFx(ctx) {
 
     const isLobby = !floorNow || floorNow === 'lobby';
     setOutdoor(isLobby && !isCyber);
+    // v4b：光柱只在進場動畫出現；遊玩時不讓光柱蓋住角色與服裝字樣
+    { const cine = mode === 'intro'; for (const b of beams) b.visible = cine; if (beamDustPts) beamDustPts.visible = cine; if (!cine) shaftGroup.visible = false; }
 
     waterU.uTime.value = tAll;
     if (waterSwirl) waterSwirl.offset.set(tAll * 0.006, tAll * 0.003);
@@ -2114,6 +2149,7 @@ export async function installBeautyFx(ctx) {
     ribbons.forEach((r, i) => { r.rotation.y = Math.sin(tAll * 0.35 + i) * 0.035; r.position.y = Math.sin(tAll * 0.6 + i * 1.3) * 0.12; });
 
     const outdoor = (mode === 'intro' || mode === 'orbit') && isLobby;
+    if (outdoor !== lookIsFx) applyLook(outdoor);
     if (atmos) {
       const u = atmos.uniforms;
       sunNdc.copy(sunWorld).add(camera.position).applyMatrix4(camera.matrixWorldInverse);
@@ -2122,15 +2158,16 @@ export async function installBeautyFx(ctx) {
       u.uSunUv.value.set(sunNdc.x * 0.5 + 0.5, sunNdc.y * 0.5 + 0.5);
       u.uSunDir.value.copy(sunDirW);
       u.uSunFacing.value = inFront ? 1 : 0;
-      u.uRayStrength.value = isLobby && !isCyber ? (outdoor ? (high ? 1.1 : 0.8) : 0.18) : 0;
-      u.uFogAmt.value = isLobby && !isCyber ? 1 : 0;
+      // v4b：遊玩（室內）不加光芒與霧霾，保留正式版角色與服裝字樣的對比
+      u.uRayStrength.value = isLobby && !isCyber && outdoor ? (high ? 1.1 : 0.8) : 0;
+      u.uFogAmt.value = isLobby && !isCyber && outdoor ? 1 : 0;
       u.uFogDensity.value = high ? 0.0012 : 0.0012;
       u.uAperture.value = outdoor && high ? shotAp : 0.0;
       u.uTime.value = tAll;
     }
     grade.uniforms.uTime.value = tAll;
     tickBeamDust(tAll);
-    if ((cowFixT += dt) > 0.4) { cowFixT = 0; try { cowFix(avatar, body); } catch (e) { /* 換裝後補圓角 */ } }
+
     if (dust) {
       const arr = dust.geometry.attributes.position.array;
       for (let i = 0; i < dustN; i++) {
@@ -2146,7 +2183,7 @@ export async function installBeautyFx(ctx) {
   }
 
   function driveIntro(introT, bag) {
-    if (introT >= CINE_END) return false;
+    if (introT >= CINE_END) { restoreGameFov(); return false; }
     cameraAt(introT, bag.camPos, bag.camLook, camera);
     bag.camPosT.copy(bag.camPos);
     bag.camLookT.copy(bag.camLook);
@@ -2166,7 +2203,7 @@ export async function installBeautyFx(ctx) {
     else u = Math.min(0.78, 0.53 + (t - 12.8) * 0.05);
     const pos = pathCurve.getPointAt(u);
     av.position.set(pos.x, 0, pos.z);
-    av.lookAt(pos.x * 0.25, 0, pos.z - 10);
+    av.rotation.set(0, Math.atan2(pos.x * 0.25 - pos.x, -10), 0);
   }
 
   addEventListener('resize', () => { composer.setSize(innerWidth, innerHeight); syncGradeRes(); });
