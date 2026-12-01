@@ -11,6 +11,7 @@ import { normAcademy, hallById, hallCards, CARDS, FIRST_CARD } from './academy-l
 import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js';
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
+import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, fireworkCaptionHTML, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -62,6 +63,13 @@ const FLOOR_ORDER = ['insider', 'f8', 'f7', 'f6', 'f5', 'f4', 'f3', 'f2', 'lobby
 export const ZONES = [
   { id: 'checkin', floor: 'lobby', slot: 'A', name: '打卡櫃台', kicker: '每日上班', gold: true },
   { id: 'guide', floor: 'lobby', slot: 'B', name: '接引櫃台', kicker: '領模型・拜師之路', gold: true },
+  { id: 'obboard', floor: 'lobby', name: '每日戰報公告欄', kicker: '台股・美股戰報入口', gold: true, outdoor: true },
+  { id: 'obscreen', floor: 'lobby', name: '廣場猜盤總榜', kicker: '與 2、4 樓同一張榜', gold: true, outdoor: true },
+  { id: 'ofountain', floor: 'lobby', name: '噴泉心法', kicker: '生存課三張・已開啟', gold: true, outdoor: true },
+  { id: 'omail', floor: 'lobby', type: 'checkin', name: '戶外郵筒', kicker: '每日打卡', gold: true, outdoor: true },
+  { id: 'ogate', floor: 'lobby', name: '戶外廣場', kicker: '走出去環繞，再走進大樓', gold: true, outdoor: true },
+  { id: 'ogate_in', floor: 'lobby', name: '走進大樓', kicker: '從廣場進門', outdoor: true, hidden: true },
+  { id: 'ogate_out', floor: 'lobby', name: '走回戶外', kicker: '從大廳出門', outdoor: true, hidden: true },
   { id: 'fortune', floor: 'lobby', slot: 'C', name: '心法籤機', kicker: '每日一籤', gold: true },
   { id: 'shop', floor: 'lobby', slot: 'D', name: '服裝店', kicker: '薪水換裝扮', gold: true },
   { id: 'directory', floor: 'lobby', slot: 'G', name: '樓層導覽', kicker: '各樓層開放狀態' },
@@ -149,7 +157,7 @@ ICON.directory = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 ICON.kline = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 4v16M12 6v12M18 3v15"/><rect x="4.5" y="8" width="3" height="6" fill="#ff5468" stroke="#ff5468"/><rect x="10.5" y="9" width="3" height="5" fill="#2fd38a" stroke="#2fd38a"/><rect x="16.5" y="6" width="3" height="7" stroke="#ffc85a"/></svg>';
 ICON.fakeout = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 9h18" stroke="#ffc85a" stroke-dasharray="3 2"/><path d="m3 17 5-4 4 2 3-9 2 10 4-2"/></svg>';
 ICON.tips = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" stroke="#ffc85a"/></svg>';
-ICON.guess = ICON.meeting; ICON.leader = ICON.heroes; ICON.honor = ICON.elevator; ICON.hr = ICON.guide; ICON.weekboard = ICON.heroes; ICON.ireports = ICON.reports;
+ICON.guess = ICON.meeting; ICON.leader = ICON.heroes; ICON.honor = ICON.elevator; ICON.hr = ICON.guide; ICON.weekboard = ICON.heroes; ICON.ireports = ICON.reports; ICON.obboard = ICON.reports; ICON.obscreen = ICON.heroes; ICON.ofountain = ICON.tips; ICON.omail = ICON.checkin || ICON.guide; ICON.ogate = ICON.directory;
 ICON.target = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5" stroke="#ffc85a"/><circle cx="12" cy="12" r="1.5" fill="#ffc85a"/></svg>';
 ICON.cta5 = ICON.guide;
 ICON.shop = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 8 5 21h14L18 8M4 8h16"/><path d="M9 8a3 3 0 0 1 6 0" stroke="#ffc85a"/><path d="M9 13h3"/></svg>';
@@ -640,6 +648,7 @@ function renderDesk(el) {
 
 const panel = $('#panel');
 export function openPanel(id, opt) {
+  if (id === 'ogate' || id === 'ogate_in' || id === 'ogate_out') return;
   if (id === 'onboard') id = 'guide'; // 領取與拜師之路併進接引櫃台
   if (typeof id === 'string' && !id.startsWith('npc:') && !(opt && opt.raw)) {
     const sid = stationNpc(id);
@@ -694,9 +703,11 @@ function syncNextHint() {
   if (!can) return;
   el.innerHTML = `<small>下一步</small><b>${esc(cur.title)}</b><em>前往</em>`;
   el.onclick = () => goDo(cur.go === 'onboard' ? 'guide' : cur.go);
+  syncOutdoorChrome();
 }
 const MENU_GROUPS = [
   { t: '每日', items: [['quests', '任務清單', '打卡・心法籤・晨會都在這'], ['guide', '接引櫃台', '領模型・拜師之路'], ['mynm', '捏自己的牛馬', '髮型・領帶・工牌']] },
+  { t: '戶外廣場', items: [['ogate', '走到戶外廣場', '可環繞大樓再走進去'], ['obboard', '每日戰報公告欄', '台股・美股入口'], ['obscreen', '廣場猜盤總榜', '與 2、4 樓同一張榜'], ['ofountain', '噴泉心法', '生存課三張'], ['omail', '戶外郵筒', '每日打卡']] },
   { t: '行情・戰報', items: [['thermo', '市場溫度計', '今日台股偏多還偏空'], ['flash', '突發行情', '真實收盤・單日漲跌 ≥ 3%'], ['warboard', '戰報看板', '台股・美股每日戰報'], ['reports', '4 樓戰報牆', '走過去看']] },
   { t: '職涯', items: [['honor', '升職之路', '你現在在哪一階'], ['hr', '人資室', '錄取與升職']] },
   { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原']] },
@@ -1348,6 +1359,10 @@ const RENDER = {
     </section>`;
   },
   weekboard(el) { el.innerHTML = weekBoardHTML('f4'); },
+  obscreen(el) { el.innerHTML = weekBoardHTML('plaza'); },
+  obboard(el) { el.innerHTML = boardPanelHTML(); },
+  ofountain(el) { el.innerHTML = fountainPanelHTML(); bindFountainQuiz(el); },
+
   guide(el) { guideHTML(el, false); },
   directory(el) {
     const copy = {
@@ -1356,7 +1371,7 @@ const RENDER = {
       f3: '用小遊戲把學過的知識練熟。',
       f4: '完整台股、美股戰報；大廳大螢幕掛本週猜盤總榜（與 2 樓同一張）。不放加入 LINE，不放職級牆。公開樓層只放台股與美股。',
       f5: '領目標值系統、產生資格碼。',
-      f6: '公開技術練習，不寫進出場方法。',
+      f6: '公開技術練習，不寫布局方法。',
       f7: '自己的工位；教室只指路，不寫課程內容。',
       f8: '完整學知識、集卡。第一張卡已在 1 樓發過。',
       insider: '掌門面試、總控台。要暗號，不對陌生人開放。',
@@ -1419,7 +1434,7 @@ const RENDER = {
   acmenu(el) { renderMainMenu(el); },
   academy(el) {
     el.innerHTML = `<div class="card"><div class="row between"><b>STAR史塔財商教室</b><span class="tag">7 樓</span></div>
-      <p style="margin:10px 0 0">這裡是 7 樓的 STAR史塔財商教室。牆上會看到董事長 LEO易凡 的心法：先結構、再進場，先停損、再談目標。</p>
+      <p style="margin:10px 0 0">這裡是 7 樓的 STAR史塔財商教室。牆上會看到董事長 LEO易凡 的心法：先結構、再布局，先停損、再談目標。</p>
       <p class="note" style="margin:10px 0 0">教室提供課程介紹與報名入口。報名方式與全樓相同：加入 LINE（ID wuzakakak）。</p></div>
       ${academyCtaHTML()}
       <p class="note">內容非投資建議。薪水是站內虛擬點數，不能換現金。</p>`;
@@ -1882,7 +1897,7 @@ function createFlat() {
   const draw = () => {
     root.dataset.floor = floor;
     $('#flatWallName').textContent = floor === 'lobby' ? '史塔金融大樓・交易大廳' : FLOORS[floor].name;
-    zonesEl.innerHTML = zonesOn(floor).map(z => { const [x, y] = SLOTS[z.flatSlot || z.slot]; return `<button class="fzone ${z.gold ? 'gold' : ''} ${z.lock ? 'locked' : ''} ${z.slot === 'H' ? 'lift' : ''}" data-zone="${z.id}" style="left:${x}%;top:${y}%">${ICON[z.id]}${z.name}${z.lock ? '<em>僅限自己人</em>' : ''}</button>`; }).join('');
+    zonesEl.innerHTML = zonesOn(floor).filter(z => SLOTS[z.flatSlot || z.slot]).map(z => { const [x, y] = SLOTS[z.flatSlot || z.slot]; return `<button class="fzone ${z.gold ? 'gold' : ''} ${z.lock ? 'locked' : ''} ${z.slot === 'H' ? 'lift' : ''}" data-zone="${z.id}" style="left:${x}%;top:${y}%">${ICON[z.id]}${z.name}${z.lock ? '<em>僅限自己人</em>' : ''}</button>`; }).join('');
     zonesEl.querySelectorAll('.fzone').forEach(b => b.onclick = () => go(b.dataset.zone));
     refreshHud();
   };
@@ -1902,8 +1917,11 @@ function createFlat() {
   }
   const spot = z => { const [x, y] = SLOTS[z.slot]; return { x: x + (x < 50 ? 10 : x > 50 ? -10 : 0), y: y + (x === 50 ? 9 : 5) }; };
   async function go(id) {
+    if (id === 'ogate' || id === 'ogate_out') { closePanel(); await walk({ x: 50, y: 92 }); return; }
+    if (id === 'ogate_in') { closePanel(); await walk({ x: 50, y: 62 }); return; }
     const z = ZONES.find(z => z.id === id); closePanel();
     const tok = busy = {};
+    if (z && z.outdoor) { await walk({ x: 50, y: 88 }); if (busy !== tok) return; openPanel(id); return; }
     await walk({ x: 50, y: 58 }); if (busy !== tok) return;
     await walk(spot(z)); if (busy !== tok) return;
     openPanel(id);
@@ -1926,10 +1944,14 @@ function createFlat() {
     intro(caption) {
       return new Promise(res => {
         root.classList.add('intro'); requestAnimationFrame(() => root.classList.add('go'));
-        caption('走進史塔金融大樓…');
-        this._t = setTimeout(() => { this.enterDirect(); res(); }, 3000);
+        caption('環繞後停在戶外廣場…');
+        this._t = setTimeout(() => { this.enterOutdoor(); res(); }, 2400);
       });
     },
+    skipIntro() { this.enterOutdoor(); },
+    enterOutdoor() { clearTimeout(this._t); root.classList.remove('intro', 'go'); draw(); pos = { x: 50, y: 92 }; place(pos); },
+    enterBuilding() { return walk({ x: 50, y: 62 }); },
+    exitToPlaza() { return walk({ x: 50, y: 92 }); },
     enterDirect() { clearTimeout(this._t); root.classList.remove('intro', 'go'); draw(); pos = { x: 50, y: 90 }; place(pos); setTimeout(() => walk({ x: 50, y: 62 }), 50); },
     async ride(to, cb) {
       const lift = zonesEl.querySelector('.lift');
@@ -1984,11 +2006,16 @@ const hooks = {
       b.onclick = () => { world.sitAtDesk && world.sitAtDesk(); };
       return;
     }
+    if (z.id === 'ogate_in') { b.textContent = '走進大樓'; b.onclick = () => world && world.enterBuilding && world.enterBuilding(); return; }
+    if (z.id === 'ogate_out' || z.id === 'ogate') { b.textContent = '走回戶外'; b.onclick = () => world && world.exitToPlaza && world.exitToPlaza(); return; }
+    if (z.id === 'omail') { b.textContent = '打開郵筒・打卡'; b.onclick = () => world && world.go(z.id); return; }
     b.textContent = z.id.startsWith('lift_') ? '打開電梯' : '打開' + z.name;
     b.onclick = () => world && world.go(z.id);
   },
   fallback(reason) { toast(reason || '已自動切換為省電平面版'); switchTo('flat', true); },
+  pathGo: (pos, fl) => pathStepForGo((currentPath(S, today()) || {}).go, pos, fl),
 };
+
 async function make(kind) {
   if (kind === 'flat') return createFlat();
   const m = await import('./scene3d.js');
@@ -2014,6 +2041,47 @@ function showLobbyUI() {
   if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
   setTimeout(enterLobbyFlow, 700);
   syncNextHint();
+  syncOutdoorChrome();
+}
+function isLowMotionOn() {
+  if (S.pref && S.pref.lowmotion) return true;
+  try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch {}
+  return false;
+}
+function setLowMotion(on) {
+  S.pref = S.pref || {};
+  S.pref.lowmotion = !!on;
+  if (!isGM()) save();
+  syncOutdoorChrome();
+  toast(on ? '已開啟低動態模式' : '已關閉低動態模式');
+}
+function syncOutdoorChrome() {
+  const low = isLowMotionOn();
+  document.body.classList.toggle('uk-lowmotion', low);
+  const tier = detectFxTier(low);
+  if (world && world.setLowMotion) world.setLowMotion(low, tier);
+  if (world && world.setSkyMood) world.setSkyMood(skyMood());
+  const lu = limitUpState();
+  const showFw = !low && !!(lu && (lu.sample || lu.mode === 'live') && (lu.items || []).length);
+  if (world && world.setFireworks) world.setFireworks(showFw);
+  if (world && world.setPathStep) {
+    const cur = currentPath(S, today());
+    const pos = world.outdoorPos && world.outdoorPos();
+    world.setPathStep(pathStepForGo(cur && cur.go, pos, floor));
+  }
+  const cap = document.getElementById('fwCap');
+  if (cap) {
+    const out = !!(world && world.kind === '3d' && floor === 'lobby');
+    cap.hidden = !out;
+    if (out) cap.innerHTML = fireworkCaptionHTML(showFw ? lu : { mode: 'missing' });
+  }
+  const btn = document.getElementById('btnLow');
+  if (btn) {
+    btn.classList.toggle('on', low);
+    btn.setAttribute('aria-pressed', low ? 'true' : 'false');
+    const lab = document.getElementById('lowLabel');
+    if (lab) lab.textContent = low ? '低動態開' : '低動態';
+  }
 }
 function needsLookIntro() { return needsLook(S); }
 function afterLookIntro() {
@@ -2050,9 +2118,11 @@ function bindJoy() {
   root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
 }
 bindJoy();
+const lowBtn = document.getElementById('btnLow');
+lowBtn && (lowBtn.onclick = () => setLowMotion(!isLowMotionOn()));
 const shopBtn = document.getElementById('btnShop'); shopBtn && (shopBtn.onclick = () => openPanel('shop'));
 const bakBtn = document.getElementById('btnBak'); bakBtn && (bakBtn.onclick = () => openPanel('backup'));
-const skip = async () => { await ready; world.skipIntro ? world.skipIntro() : world.enterDirect(); showLobbyUI(); };
+const skip = async () => { await ready; if (world.skipIntro) world.skipIntro(); else if (world.enterOutdoor) world.enterOutdoor(); else world.enterDirect(); showLobbyUI(); };
 
 $('#btnStart').onclick = async () => {
   await ready;
