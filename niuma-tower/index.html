@@ -24,7 +24,7 @@
     if (apple) apple.href = './assets/img/apple-touch-icon-gm.png';
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=20261201b');
+    navigator.serviceWorker.register('./sw.js?v=20261201c');
   }
 })();
 </script>
@@ -70,12 +70,12 @@
     <h1>牛馬交易<br>上班日</h1>
     <p class="sub">打卡領薪水・晨會猜盤勢・抽心法籤<br>每天上班，一起升職</p>
     <button class="btn primary big" id="btnStart">開始上班</button>
-    <button class="btn ghost" id="btnDirect">直接進大廳</button>
+    <button class="btn ghost" id="btnDirect">直接到廣場</button>
   </div>
 </section>
 <div id="introBar" class="intro-bar" hidden>
-  <span id="introCaption">準時上班中…</span>
-  <button class="btn ghost sm" id="btnSkip">略過動畫</button>
+  <span id="introCaption">環繞大樓中…</span>
+  <button class="btn ghost sm" id="btnSkip">跳過環繞</button>
 </div>
 
 <!-- 上方資訊 -->
@@ -89,6 +89,7 @@
   <div class="hud-right">
     <button class="iconbtn" id="btnShop" aria-label="服裝店" hidden><em>服裝</em></button>
     <button class="iconbtn" id="btnBak" aria-label="備份進度" hidden><em>備份</em></button>
+    <button class="iconbtn" id="btnLow" aria-label="低動態模式" aria-pressed="false"><span>◇</span><em id="lowLabel">低動態</em></button>
     <button class="iconbtn" id="btnMusic" aria-label="背景音樂"><span>♪</span><em id="musicLabel">音樂</em></button>
     <button class="iconbtn" id="btnMode" aria-label="切換省電平面版"><em id="modeLabel">省電平面版</em></button>
   </div>
@@ -115,6 +116,8 @@
   <div class="joy-base" aria-label="移動搖桿"><div class="joy-knob" id="joyKnob"></div></div>
 </div>
 <button type="button" id="zonePrompt" hidden></button>
+<div id="fwCap" class="od-fw-host" hidden></div>
+<div id="odGateHint" class="od-gate-hint" hidden></div>
 
 <div id="bakTip" class="modal" hidden>
   <div class="modal-card" role="dialog" aria-labelledby="bakTipTitle">
