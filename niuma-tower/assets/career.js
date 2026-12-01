@@ -56,7 +56,7 @@ export const QUEST_STEPS = [
   { id: 'checkin', n: 3, title: '第一次打卡，領薪水', hint: '到 1 樓打卡櫃台上班打卡。', go: 'checkin' },
   { id: 'card', n: 4, title: '領第一張知識卡「學交易是學生存」', hint: '回接引櫃台直接領取這張生存課第一張，不必先上 8 樓。', go: 'guide' },
   { id: 'guess', n: 5, title: '上 2 樓猜一次盤', hint: '只猜方向，不給點位。做完提示「明天先來晨會」。', go: 'guess' },
-  { id: 'intro', n: 6, title: '回來打卡、晨會，把學院入門館學完', hint: '每天先打卡、晨會猜盤、再去 4 樓看今日戰報，然後把入門館學完（含生存課另外兩張：「平時靠紀律」「恐慌時再進場有價資產」）。', go: 'ac_gate' },
+  { id: 'intro', n: 6, title: '回來打卡、晨會，把學院入門館學完', hint: '每天先打卡、晨會猜盤、再去 4 樓看今日戰報，然後把入門館學完（含生存課另外兩張：「平時靠紀律」「恐慌時再看有價資產」）。', go: 'ac_gate' },
   { id: 'tw', n: 7, title: '打卡滿 7 天，領台指模型', hint: '到 1 樓接引櫃台領取。', go: 'guide' },
   { id: 'halls', n: 8, title: '學完技術分析館和市場觀察館', hint: '到 8 樓學院繼續學。', go: 'ac_gate' },
   { id: 'target', n: 9, title: '打卡滿 30 天，上 5 樓領目標值系統', hint: '到 5 樓研究室領取，並在那裡產生資格碼。', go: 'target' },
@@ -114,7 +114,7 @@ export function currentPath(S, todayStr) {
   if (!reportsViewedOn(S, todayStr)) {
     const panic = C && C.isPanicDay && C.isPanicDay();
     if (panic) return pack(growStep(), { id: 'panic', title: '今日恐慌課', go: 'panic',
-      next: '市場明顯動盪。去看生存課第三張「恐慌時再進場有價資產」，並看當天台股、美股戰報。這不是進場訊號，也不保證這時買會賺。' });
+      next: '市場明顯動盪。去看生存課第三張「恐慌時再看有價資產」，並看當天台股、美股戰報。這不是布局訊號，也不保證這時買會賺。' });
     return pack(growStep(), { id: 'reports', title: '去 4 樓看今日戰報', go: 'reports',
       next: '到 4 樓戰報樓看今天的台股、美股每日戰報。休市會標明，並帶上一個交易日的日期。非投資建議。' });
   }
@@ -371,7 +371,7 @@ function weekRowCells(r) {
 }
 export function weekBoardHTML(place) {
   const b = weeklyBoard();
-  const where = place === 'f4' ? '四樓大廳螢幕' : '2 樓晨會室';
+  const where = place === 'f4' ? '四樓大廳螢幕' : place === 'plaza' ? '戶外廣場大螢幕' : '2 樓晨會室';
   const list = (b.hooked && b.rows.length)
     ? b.rows.slice(0, 10).map((r, i) => `<li data-rank="${i + 1}" class="${r.me ? 'is-me' : ''}"><i>${i + 1}</i><b>${C.esc(r.name)}</b>${weekRowCells(r)}</li>`).join('')
     : '<li class="uk-board__empty">還沒有人上榜</li>';
@@ -385,7 +385,7 @@ export function weekBoardHTML(place) {
       ? '每一列可見台股對錯、美股對錯和總分。只猜一個市場也能上榜。榜上只用捏臉後的牛馬名字，開獎用當天真實收盤。非投資建議。'
       : '這是唯一的猜盤總榜：同一週台股加權與那斯達克綜合指數（^IXIC）的對錯加進同一總分，只猜一個也能上榜。每一列可見台股對錯、美股對錯和總分。多人週榜還沒接上現有伺服器，先顯示你自己的真實成績，不拿假名字撐場面，空榜只寫還沒有人上榜，並附自己的分數與名次（或 —）。開獎用當天真實收盤。非投資建議。');
   return `<section class="uk-root uk-board" data-uk="week-board" aria-label="本週猜盤總榜">
-    <header class="uk-board__bar"><small>${where}</small><b>本週猜盤總榜</b><span>2 樓與 4 樓同一張榜</span></header>
+    <header class="uk-board__bar"><small>${where}</small><b>本週猜盤總榜</b><span>戶外、2 樓與 4 樓同一張榜</span></header>
     <p class="uk-board__lead">同一週猜台股加權、那斯達克綜合指數（^IXIC），對錯分數加進同一總分。只猜其中一個也能上榜。每一列可見台股對錯、美股對錯和總分。榜上只用捏臉後的牛馬名字。</p>
     <ol class="uk-board__list" data-uk-board>${list}</ol>
     <div class="uk-board__me"><span>我的本週成績</span><b class="uk-board__name">${C.esc(b.me.name)}</b><b data-uk-week-rank>${rankTxt}</b><span data-uk-tw>台股 ${fmtWeekMark(b.me.tw)}</span><span data-uk-us>美股 ${fmtWeekMark(b.me.us)}</span><b data-uk-week-pts>總分 ${b.me.pts | 0}</b><b data-uk-streak>連對 ${b.me.streak || 0} 天</b><em data-uk-gap>${gapTxt}</em></div>
@@ -466,7 +466,7 @@ export function reportTickerHTML(rows, { day1 = false } = {}) {
     <header class="uk-plaque"><small>一樓大廳</small><b>今日戰報</b></header>
     <p class="uk-f1__lead">${day1 ? '每天有新分析。第一天可見，不是必做；第二天起再上 4 樓看完整內容。' : '每天有新分析。點這一行上 4 樓看完整戰報。'}</p>
     ${rows.map(item).join('')}
-    <p class="uk-note">學交易是學生存。平時靠紀律，恐慌時再進場有價資產。這不是進場指令，不保證獲利。休市會標明並附上一個交易日的日期與數字，不拿舊數字假裝今天。公開樓層只放台股與美股。非投資建議。</p>
+    <p class="uk-note">學交易是學生存。平時靠紀律，恐慌時再看有價資產。這不是布局指令，不保證獲利。休市會標明並附上一個交易日的日期與數字，不拿舊數字假裝今天。公開樓層只放台股與美股。非投資建議。</p>
   </section>`;
 }
 export function reportAnalysisHTML(rows) {
@@ -485,7 +485,7 @@ export function reportAnalysisHTML(rows) {
   };
   return `<section class="uk-root uk-analysis" data-uk="f4-analysis" aria-label="今日分析已更新">
     <header class="uk-plaque"><small>四樓戰報樓</small><b>今日分析已更新</b></header>
-    <p class="uk-f1__lead">台股、美股分開看。看完即可完成今日戰報任務。學交易是學生存：平時靠紀律，恐慌時再進場有價資產。這不是進場指令，不保證獲利。</p>
+    <p class="uk-f1__lead">台股、美股分開看。看完即可完成今日戰報任務。學交易是學生存：平時靠紀律，恐慌時再看有價資產。這不是布局指令，不保證獲利。</p>
     <div class="uk-analysis__grid">${rows.map(card).join('')}</div>
     <p class="uk-note">休市顯示上一個交易日並標明日期。不做個股財報拆解。公開樓層只放台股與美股。非投資建議。</p>
   </section>`;
@@ -517,7 +517,7 @@ function panicDay(el) {
   el.innerHTML = `<section class="uk-root uk-panic" data-uk="panic-day" aria-label="今日恐慌課">
     <header class="uk-plaque"><small>今日事件</small><b>今日恐慌課</b></header>
     <p class="uk-panic__lead">市場明顯動盪。先把觀念看完，不要跟著慌。</p>
-    <p class="uk-panic__body">現在帶你去看生存課第三張「恐慌時再進場有價資產」，並看當天戰報。這不是進場訊號，也不保證這時買會賺。</p>
+    <p class="uk-panic__body">現在帶你去看生存課第三張「恐慌時再看有價資產」，並看當天戰報。這不是布局訊號，也不保證這時買會賺。</p>
     <div class="uk-panic__actions">
       <button type="button" class="uk-cta uk-cta--gold" id="pkCard">去看第三張卡</button>
       <button type="button" class="uk-cta" id="pkRep">看今日戰報</button>
