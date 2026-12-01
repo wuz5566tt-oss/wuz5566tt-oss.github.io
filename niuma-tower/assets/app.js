@@ -1571,7 +1571,10 @@ function guideHTML(el, isCta) {
       <p class="note" style="text-align:center">一次只做眼前這一件。內容僅供學習，非投資建議。</p>`;
   } else {
     const head = (!gotUs || forGift) ? giftHead : '';
+    const lateCard = (gotUs && !gotCard) ? `<div class="card"><b>領第一張知識卡</b><p class="note" style="margin:8px 0 10px">第一張知識卡「學交易是學生存」在這裡直接發，不必上 8 樓。</p>
+        <button type="button" class="btn primary" id="giftCard" style="width:100%">領取知識卡「學交易是學生存」</button></div>` : '';
     el.innerHTML = `${head}
+    ${lateCard}
     ${ladderBoardHTML()}
     ${qualHTML()}
     ${masterStatusHTML(false)}
@@ -1652,6 +1655,9 @@ function injectPathHead(el) {
   while (box.lastChild) el.insertBefore(box.lastChild, el.firstChild);
   const gb = el.querySelector('#pathGo');
   gb && (gb.onclick = ev => { ev.preventDefault(); goDo(gb.dataset.goTarget); });
+  // 領卡按鈕放進路徑卡「第 N 步」正下方，手機不用往下捲才看得到
+  const gc = el.querySelector('#giftCard'), list = el.querySelector('[data-uk="quest"] .uk-quest__list');
+  if (gc && list) { const c = gc.closest('.card'); c && list.before(c); }
 }
 
 /* ---------- 訓練場小遊戲 ---------- */
