@@ -21,7 +21,7 @@ const IG = LINE_ADD; // 舊變數名保留給 careerCtx 相容；實際已改為
 const LINE_OA = 'https://page.line.me/803kongz';
 const LINE_OA_NAME = 'S.T.A.R 機構級交易系統';
 // 公開戰報（陌生人也能看）；A股戰報與總控台只在 68 樓，連結加密在 insider-data.js
-const PUBLIC_REPORTS = { tw: 'https://wuz5566tt-oss.github.io/tw-daily-report/', us: 'https://wuz5566tt-oss.github.io/nasdaq-daily-report/' };
+const PUBLIC_REPORTS = { tw: '/tw-daily-report/', us: '/nasdaq-daily-report/' }; // 同網域（GitHub Pages 根目錄），用根相對路徑
 const KEY = 'niuma-tower-v1';
 const RANKS = [
   { name: '實習牛馬', xp: 0 }, { name: '正職牛馬', xp: 50 }, { name: '組長', xp: 150 },
@@ -61,7 +61,7 @@ export const FLOORS = {
 const FLOOR_ORDER = ['insider', 'f8', 'f7', 'f6', 'f5', 'f4', 'f3', 'f2', 'lobby'];
 export const ZONES = [
   { id: 'checkin', floor: 'lobby', slot: 'A', name: '打卡櫃台', kicker: '每日上班', gold: true },
-  { id: 'guide', floor: 'lobby', slot: 'B', name: '接引櫃台', kicker: '加 LINE 領模型', gold: true },
+  { id: 'guide', floor: 'lobby', slot: 'B', name: '接引櫃台', kicker: '領模型・拜師之路', gold: true },
   { id: 'fortune', floor: 'lobby', slot: 'C', name: '心法籤機', kicker: '每日一籤', gold: true },
   { id: 'shop', floor: 'lobby', slot: 'D', name: '服裝店', kicker: '薪水換裝扮', gold: true },
   { id: 'directory', floor: 'lobby', slot: 'G', name: '樓層導覽', kicker: '各樓層開放狀態' },
@@ -93,7 +93,7 @@ export const ZONES = [
   { id: 'acwrong', floor: '_ui', slot: 'A', name: '錯題本', kicker: '講師馬隔天重考' },
   { id: 'ukwall', floor: '_ui', slot: 'A', name: '外牆影音看板', kicker: '加入 LINE wuzakakak' },
   { id: 'acshare', floor: '_ui', slot: 'A', name: '分享成績圖', kicker: '9:16・非投資建議' },
-  { id: 'acmenu', floor: '_ui', slot: 'A', name: '選單', kicker: 'STAR史塔財商學院' },
+  { id: 'acmenu', floor: '_ui', slot: 'A', name: '選單', kicker: '所有設施・分組' },
   { id: 'boss', floor: 'insider', slot: 'A', name: '掌門辦公室', kicker: '自己人專區', gold: true },
   { id: 'hall', floor: 'insider', slot: 'B', name: '執事堂', kicker: '公告與排程' },
   { id: 'library', floor: 'insider', slot: 'C', name: '藏經閣講義', kicker: '三卷九章', gold: true },
@@ -383,11 +383,24 @@ if ((S.last === today() || S.last === yesterday()) && streakFromDays() > S.strea
   save();
 }
 const todos = () => {
-  // 官方主線一次只亮眼前下一步；等「明天先來晨會」或已走完時不掛一堆紅點
+  // 紅點只掛在精簡後的入口：任務（每日／可領成就）與接引櫃台（主線在那裡）
+  const td = {};
   const cur = currentPath(S, today());
-  if (cur && cur.go && !cur.waiting && !cur.done) return { [cur.go]: true };
-  return {};
+  if (cur && cur.go && !cur.waiting && !cur.done) {
+    td.quests = true;
+  }
+  if (hasQuestTodo()) td.quests = true;
+  return td;
 };
+function hasQuestTodo() {
+  if (isGM()) return false;
+  const c = questCtx();
+  return NPCS.some(n => {
+    if (!n.quest || !floorOpen(n.floor)) return false;
+    const r = evalQuest(n.quest, c);
+    return (n.quest.kind === 'daily' && !r.got) || r.ready;
+  });
+}
 
 /* ---------- 每層樓 NPC 任務 ---------- */
 const paidItems = () => shopState().owned.filter(id => { const it = itemById(id); return it && it.price > 0; }).length;
@@ -464,9 +477,15 @@ function coinBurst(from) {
     c.animate([{ transform: `translate(${x0}px,${y0}px) scale(.6)`, opacity: 0 }, { transform: `translate(${x0}px,${y0 - 40}px) scale(1)`, opacity: 1, offset: .3 }, { transform: `translate(${target.left}px,${target.top}px) scale(.5)`, opacity: .2 }], { duration: 900 + i * 60, easing: 'cubic-bezier(.5,0,.2,1)' }).onfinish = () => c.remove();
   }
 }
+const DOCK_SKIP = new Set(['checkin', 'fortune', 'onboard']); // 打卡／心法籤併進任務；拜師之路併進接引櫃台
+// 底部只留 4 顆：任務（主按鈕）、服裝、電梯、選單；其餘設施全收進「選單」分組
 function buildDock() {
-  $('#dockTrack').innerHTML = `<button data-zone="acmenu" data-direct="1">${ICON.acmenu}<span>選單</span></button><button data-zone="quests">${ICON.quests}<span>任務</span></button>` + FIN_PANELS.concat(CAREER_PANELS).filter(p => p.floor === floor && !p.hidden).map(p => `<button data-zone="${p.id}" data-direct="1">${ICON[p.id]}<span>${p.name}</span></button>`).join('') + zonesOn(floor).map(z => `<button data-zone="${z.id}">${ICON[z.id]}<span>${z.name}</span></button>`).join('');
-  $('#dockTrack').querySelectorAll('button').forEach(b => b.onclick = () => (b.dataset.zone === 'quests' || b.dataset.direct) ? openPanel(b.dataset.zone) : world && world.go(b.dataset.zone));
+  $('#dockTrack').innerHTML = `<button data-zone="quests" data-direct="1" class="dock-main">${ICON.quests}<span>任務</span></button>`
+    + `<button data-zone="shop" data-direct="1">${ICON.shop}<span>服裝</span></button>`
+    + `<button data-zone="lift_${floor}">${ICON.elevator}<span>電梯</span></button>`
+    + `<button data-zone="acmenu" data-direct="1">${ICON.acmenu}<span>選單</span></button>`;
+  $('#dockTrack').querySelectorAll('button').forEach(b => b.onclick = () => (b.dataset.direct) ? openPanel(b.dataset.zone) : world && world.go(b.dataset.zone));
+  syncNextHint();
   $('#hudFloor').textContent = FLOORS[floor].name;
   document.body.dataset.floor = floor;
   refreshHud();
@@ -488,6 +507,7 @@ function refreshHud() {
   world && world.setRank && world.setRank(rankIndex(), RANKS[rankIndex()].name);
   world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
   world && world.setNpcs && world.setNpcs(floor, npcView(floor)); // 3D 場景裡的任務 NPC（含可領標記）
+  syncNextHint();
   finSync(); // 排行榜同步（防抖、GM 不送、連不上也不影響）
 }
 function addXP(n, coins = 0, el) {
@@ -620,13 +640,14 @@ function renderDesk(el) {
 
 const panel = $('#panel');
 export function openPanel(id, opt) {
+  if (id === 'onboard') id = 'guide'; // 領取與拜師之路併進接引櫃台
   if (typeof id === 'string' && !id.startsWith('npc:') && !(opt && opt.raw)) {
     const sid = stationNpc(id);
     if (sid) { openPanel('npc:' + sid, opt); return; }
   }
   const npcFocus = typeof id === 'string' && id.startsWith('npc:') ? NPCS.find(n => n.id === id.slice(4)) : null;
   questFocus = npcFocus ? npcFocus.id : null;
-  const z = (npcFocus ? { id, type: 'quests', name: npcFocus.name, kicker: FLOORS[npcFocus.floor].name + '・在這裡完成' } : null) || ZONES.find(z => z.id === id) || (id === 'quests' ? { id, name: 'NPC 任務', kicker: FLOORS[floor].name } : null) || FIN_PANELS.find(p => p.id === id) || CAREER_PANELS.find(p => p.id === id);
+  const z = (npcFocus ? { id, type: 'quests', name: npcFocus.name, kicker: FLOORS[npcFocus.floor].name + '・在這裡完成' } : null) || ZONES.find(z => z.id === id) || (id === 'quests' ? { id, name: '任務', kicker: '點前往，角色會走過去完成' } : null) || FIN_PANELS.find(p => p.id === id) || CAREER_PANELS.find(p => p.id === id);
   if (!z) return;
   $('#panelKicker').textContent = z.kicker; $('#panelTitle').textContent = z.name;
   RENDER[z.type || id]($('#panelBody'), opt);
@@ -634,6 +655,7 @@ export function openPanel(id, opt) {
   const zp = document.getElementById('zonePrompt'); if (zp) zp.hidden = true;
   document.querySelectorAll('.dock button').forEach(b => b.classList.toggle('active', b.dataset.zone === id));
   world && world.onPanel && world.onPanel(true, id);
+  syncNextHint();
   blip(760);
 }
 export function closePanel() {
@@ -641,6 +663,7 @@ export function closePanel() {
   panel.classList.remove('open'); panel.setAttribute('aria-hidden', 'true');
   document.querySelectorAll('.dock button').forEach(b => b.classList.remove('active'));
   was && world && world.onPanel && world.onPanel(false);
+  syncNextHint();
 }
 $('#panelClose').onclick = closePanel;
 (() => { let y0 = null; panel.addEventListener('touchstart', e => { if (e.target.closest('.panel-head,.panel-grip')) y0 = e.touches[0].clientY; }, { passive: true });
@@ -660,37 +683,121 @@ const ladderHTML = () => {
 
 let questTab = null;
 let guiding = false;
-async function goToQuestNpc(id) {
-  const n = NPCS.find(x => x.id === id);
-  if (!n || guiding) return;
+async function goToQuestNpc(id) { return goDo(id); }
+// 新手提示：底部上方一行「下一步：XX ・前往」，點了就自動走過去
+function syncNextHint() {
+  const el = document.getElementById('nextHint'); if (!el) return;
+  const cur = currentPath(S, today());
+  const pe = document.getElementById('panel'), open = !!(pe && pe.classList.contains('open'));
+  const can = !!(cur && cur.go && !cur.waiting && !cur.done) && !open && !document.getElementById('dock').hidden;
+  el.hidden = !can;
+  if (!can) return;
+  el.innerHTML = `<small>下一步</small><b>${esc(cur.title)}</b><em>前往</em>`;
+  el.onclick = () => goDo(cur.go === 'onboard' ? 'guide' : cur.go);
+}
+const MENU_GROUPS = [
+  { t: '每日', items: [['quests', '任務清單', '打卡・心法籤・晨會都在這'], ['guide', '接引櫃台', '領模型・拜師之路'], ['mynm', '捏自己的牛馬', '髮型・領帶・工牌']] },
+  { t: '行情・戰報', items: [['thermo', '市場溫度計', '今日台股偏多還偏空'], ['flash', '突發行情', '真實收盤・單日漲跌 ≥ 3%'], ['warboard', '戰報看板', '台股・美股每日戰報'], ['reports', '4 樓戰報牆', '走過去看']] },
+  { t: '職涯', items: [['honor', '升職之路', '你現在在哪一階'], ['hr', '人資室', '錄取與升職']] },
+  { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原']] },
+];
+function menuItemHTML(id, b, s) { return `<button type="button" class="ac-menuitem" data-mz="${id}">${ICON[id] || ICON.directory}<span><b>${b}</b><small>${s}</small></span></button>`; }
+function renderMainMenu(el) {
+  const used = new Set(MENU_GROUPS.flatMap(g => g.items.map(i => i[0])));
+  const here = zonesOn(floor).filter(z => z.type !== 'lift' && !used.has(z.id) && !DOCK_SKIP.has(z.id) && z.id !== 'shop')
+    .map(z => [z.id, z.name, z.kicker || ''])
+    .concat(FIN_PANELS.concat(CAREER_PANELS).filter(p => p.floor === floor && !p.hidden && !used.has(p.id)).map(p => [p.id, p.name, p.kicker || '']));
+  const groups = (here.length ? [{ t: `這層樓・${FLOORS[floor].name}`, items: here }] : []).concat(MENU_GROUPS);
+  el.innerHTML = groups.map(g => `<p class="quest-sec">${g.t}</p><div class="ac-menu main-menu">${g.items.map(i => menuItemHTML(...i)).join('')}</div>`).join('')
+    + `<p class="quest-sec">學院</p><div id="acMenuHost"></div>`
+    + (isGM() ? '<p class="note">GM 預覽：選單裡的設施都能打開，不會記錄進度。</p>' : '');
+  el.querySelectorAll('[data-mz]').forEach(b => b.onclick = () => {
+    const id = b.dataset.mz;
+    const z = ZONES.find(x => x.id === id);
+    if (z && z.floor !== '_ui' && id !== 'directory') goDo(id); // 實體設施：角色走過去（必要時搭電梯）
+    else openPanel(id);
+  });
+  const host = el.querySelector('#acMenuHost');
+  if (host && ACAD_RENDER.acmenu) ACAD_RENDER.acmenu(host);
+}
+
+// 關閉面板 → 必要時換樓層 → 沿路走到 NPC／櫃檯 → 打開既有互動（不跳過獎勵）
+async function goDo(id) {
+  if (!id || guiding) return false;
+  if (id === 'onboard') id = 'guide';
   guiding = true;
   try {
     closePanel();
-    if (n.floor !== floor) {
-      if (!floorOpen(n.floor)) { toast('這層樓還沒解鎖'); return; }
-      await ride(n.floor);
+    const npc = NPCS.find(x => x.id === id);
+    if (npc) {
+      if (npc.floor !== floor) {
+        if (!floorOpen(npc.floor) && !isGM()) { toast('這層樓還沒解鎖'); return false; }
+        await ride(npc.floor);
+        await new Promise(r => setTimeout(r, 120));
+      }
+      if (world && world.goNpc) {
+        await world.goNpc(npc.id);
+        if (!panel.classList.contains('open')) openPanel('npc:' + npc.id);
+        return true;
+      }
+      openPanel('npc:' + npc.id);
+      return true;
     }
-    if (world && world.goNpc) world.goNpc(id);
-    else openPanel('npc:' + id);
+    const sid = stationNpc(id);
+    if (sid) { guiding = false; return goDo(sid); }
+    const z = ZONES.find(x => x.id === id) || CAREER_PANELS.find(x => x.id === id) || FIN_PANELS.find(x => x.id === id);
+    if (!z) { openPanel(id); return true; }
+    const fl = z.floor;
+    if (fl && fl !== floor && fl !== '_ui') {
+      if (!floorOpen(fl) && !isGM()) { toast('這層樓還沒解鎖'); return false; }
+      await ride(fl);
+    }
+    if (!fl || fl === '_ui' || !world || !world.go) { openPanel(id); return true; }
+    await world.go(id);
+    if (!panel.classList.contains('open')) openPanel(id);
+    return true;
   } finally { guiding = false; }
 }
-function questCardHTML(n, r, { go = false, idAttr = '' } = {}) {
+function floorShort(fid) {
+  const F = FLOORS[fid];
+  return F && F.num != null ? F.num + ' 樓' : (F ? F.name : '');
+}
+function questCardHTML(n, r, { go = false, idAttr = '', showFloor = false } = {}) {
   const q = n.quest, daily = q.kind === 'daily';
   const pathWait = currentPath(S, today());
   if (n.id === 'n_host' && pathWait && pathWait.waiting) r = { ...r, title: '明天先來晨會' };
   const pct = Math.round((r.prog / r.target) * 100);
-  const btn = r.got ? `<button class="btn ghost sm" disabled>${daily ? '今天已領' : '已領取'}</button>`
-    : r.ready ? `<button class="btn primary sm" data-claim="${q.id}">領取</button>`
-    : (go ? `<button class="btn ghost sm" disabled>進行中</button>` : '');
-  const goBtn = go ? `<button type="button" class="btn cyan sm" data-go-npc="${n.id}">前往</button>` : '';
+  const status = r.got ? `<span class="note">${daily ? '今天已完成' : '已完成'}</span>`
+    : r.ready ? `<button class="btn ghost sm" data-claim="${q.id}">領取</button>`
+    : '';
+  const goBtn = go ? `<button type="button" class="btn ${r.got ? 'cyan' : 'primary'} sm" data-go-npc="${n.id}">前往</button>` : '';
+  const fl = showFloor ? `<span class="note">・${floorShort(n.floor)}</span>` : '';
   return `<div class="card" data-npc="${n.id}" data-action="${q.action || ''}"${idAttr}>
       <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
         <div aria-hidden="true" style="flex:0 0 44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:1.6rem;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)">${n.avatar}</div>
-        <div style="flex:1;min-width:0"><div class="row between"><b>${n.name}</b><span class="tag${daily ? ' cyan' : ''}">${daily ? '每日任務' : '成就任務'}</span></div>
+        <div style="flex:1;min-width:0"><div class="row between"><b>${n.name}</b><span class="tag${daily ? ' cyan' : ''}">${daily ? '每日任務' : '成就任務'}${fl}</span></div>
         <p class="note" style="margin:4px 0 0">「${npcLine(n)}」</p></div></div>
       <div class="row between" style="margin:10px 0 6px;flex-wrap:nowrap"><span>${r.title || q.title}</span><b style="color:var(--gold);white-space:nowrap">${r.prog}/${r.target}</b></div>
       <div class="bar"><i style="width:${pct}%"></i></div>
-      <div class="row between" style="margin-top:10px"><span class="note">獎勵：${rewardText(q.reward)}</span><span class="row" style="gap:6px;flex-shrink:0">${goBtn}${btn}</span></div></div>`;
+      <div class="row between" style="margin-top:10px"><span class="note">獎勵：${rewardText(q.reward)}</span><span class="row" style="gap:6px;flex-shrink:0">${goBtn}${status}</span></div></div>`;
+}
+function pathQuestCardHTML() {
+  const cur = currentPath(S, today());
+  if (!cur) return '';
+  const step = cur.step || 1;
+  const canGo = !!(cur.go && !cur.waiting && !cur.done);
+  const target = cur.go === 'onboard' ? 'guide' : (cur.go || 'guide');
+  const goBtn = canGo ? `<button type="button" class="btn primary sm" data-go-target="${target}">前往</button>` : '';
+  return `<div class="card" data-path-quest="1">
+    <div class="row between"><b>領取與拜師之路</b><span class="tag">主線</span></div>
+    <div class="row between" style="margin:8px 0 0;align-items:flex-start;gap:8px"><div><div class="note">第 ${step} 步</div><b>${cur.waiting ? '明天先來晨會' : cur.title}</b></div>${goBtn}</div>
+    <p class="note" style="margin:8px 0 0">${cur.next || ''}</p>
+    <p class="note" style="margin:8px 0 0">完整進度也在 1 樓接引櫃台。內容僅供學習，非投資建議。</p>
+  </div>`;
+}
+function sortQuestNpcs(list, c) {
+  const rank = n => { const r = evalQuest(n.quest, c); return r.got ? 2 : r.ready ? 0 : 1; };
+  return list.slice().sort((a, b) => rank(a) - rank(b) || FLOOR_ORDER.indexOf(b.floor) - FLOOR_ORDER.indexOf(a.floor));
 }
 function refreshNpcQuestCard() {
   const el = document.getElementById('npcQuestCard');
@@ -747,10 +854,11 @@ function mountNpcAction(host, n, opt) {
 }
 function bindQuestButtons(el) {
   el.querySelectorAll('[data-qf]').forEach(b => b.onclick = ev => { ev.stopPropagation(); questTab = b.dataset.qf; renderQuests(el); });
-  const qa = el.querySelector('#qAll'); qa && (qa.onclick = () => { questFocus = null; questTab = (NPCS.find(n => n.id === el.querySelector('[data-npc]')?.dataset.npc) || {}).floor || floor; $('#panelTitle').textContent = 'NPC 任務'; $('#panelKicker').textContent = FLOORS[questTab].name; renderQuests(el); });
-  el.querySelectorAll('[data-go-npc]').forEach(b => b.onclick = ev => { ev.stopPropagation(); goToQuestNpc(b.dataset.goNpc); });
+  const qa = el.querySelector('#qAll'); qa && (qa.onclick = () => { questFocus = null; questTab = 'all'; $('#panelTitle').textContent = '任務'; $('#panelKicker').textContent = '點前往，角色會走過去完成'; renderQuests(el); });
+  el.querySelectorAll('[data-go-npc]').forEach(b => b.onclick = ev => { ev.stopPropagation(); goDo(b.dataset.goNpc); });
+  el.querySelectorAll('[data-go-target]').forEach(b => b.onclick = ev => { ev.stopPropagation(); goDo(b.dataset.goTarget); });
   el.querySelectorAll('.card[data-npc]').forEach(card => {
-    card.onclick = ev => { if (ev.target.closest('button') || ev.target.closest('#npcAction')) return; if (questFocus === card.dataset.npc) return; goToQuestNpc(card.dataset.npc); };
+    card.onclick = ev => { if (ev.target.closest('button') || ev.target.closest('#npcAction')) return; if (questFocus === card.dataset.npc) return; goDo(card.dataset.npc); };
   });
   el.querySelectorAll('[data-claim]').forEach(b => b.onclick = ev => {
     ev.stopPropagation();
@@ -797,27 +905,43 @@ function renderLecturer(el, n) {
 }
 function renderQuests(el, opt) {
   const gmv = isGM();
-  const order = FLOOR_ORDER.slice().reverse();
-  if (!gmv || !questTab || !FLOORS[questTab]) questTab = floor;
+  const openFloors = ['all', ...FLOOR_ORDER.slice().reverse().filter(f => floorOpen(f) || gmv)];
+  if (gmv) { if (!questTab || (questTab !== 'all' && !FLOORS[questTab])) questTab = 'all'; }
+  else questTab = 'all';
   const focusN = questFocus ? NPCS.find(n => n.id === questFocus) : null;
   if (focusN && focusN.talk === 'quiz') { renderLecturerQuiz(el, focusN); return; }
   if (focusN && focusN.talk && !focusN.quest) { renderLecturer(el, focusN); return; }
   if (focusN && !gmv) maybeClaimFocused({ refreshCard: false, force: true });
-  const f = focusN ? focusN.floor : questTab, c = questCtx(), list = focusN ? (focusN.quest ? [focusN] : []) : questNpcsOn(f);
-  const tabs = gmv && !focusN ? `<div class="shop-tabs" role="tablist">${order.map(id => `<button type="button" class="shop-tab${id === f ? ' on' : ''}" data-qf="${id}">${FLOORS[id].num}F</button>`).join('')}</div>` : '';
-  const cards = list.map(n => questCardHTML(n, evalQuest(n.quest, c), { go: !focusN, idAttr: focusN ? ' id="npcQuestCard"' : '' })).join('');
-  const waitNote = (focusN && focusN.id === 'n_host' && currentPath(S, today()).waiting)
-    ? '<div class="card"><b>明天先來晨會</b><p class="note" style="margin:8px 0 0">今天的入職完成了。明天先來晨會，並看見「領取與拜師之路」進度。</p></div>'
-    : '';
-  const intro = focusN
-    ? (gmv ? '<p class="note" style="margin:0 0 4px">GM 預覽：可以在這裡看任務、試做動作，不會記錄進度、也不會發薪水。</p>' : '') + waitNote
-    : `<div class="card"><div class="row between"><b>${FLOORS[f].name}</b><span class="tag">${gmv ? 'GM 預覽' : '站內薪水'}</span></div>
-    <p class="note" style="margin:8px 0 0">${gmv ? 'GM 模式可以預覽每一層的任務，點「前往」會走到站在櫃檯的 NPC，在對話裡直接做任務。不會記錄進度、也不會發薪水。' : '點任務或「前往」，角色會走到該任務的 NPC（就站在自己的櫃檯／機台），在對話裡直接完成並自動領薪水。每日任務每天換日重置，成就任務只能領一次。'}</p></div>`;
+  const c = questCtx();
+  if (focusN) {
+    const waitNote = (focusN.id === 'n_host' && currentPath(S, today()).waiting)
+      ? '<div class="card"><b>明天先來晨會</b><p class="note" style="margin:8px 0 0">今天的入職完成了。明天先來晨會，並看見「領取與拜師之路」進度。</p></div>'
+      : '';
+    const intro = (gmv ? '<p class="note" style="margin:0 0 4px">GM 預覽：可以在這裡看任務、試做動作，不會記錄進度、也不會發薪水。</p>' : '') + waitNote;
+    const card = focusN.quest ? questCardHTML(focusN, evalQuest(focusN.quest, c), { go: false, idAttr: ' id="npcQuestCard"' }) : '';
+    el.innerHTML = `${intro}${card}
+      <button class="btn ghost sm" id="qAll" style="width:100%">看全部任務</button><div id="npcAction" class="npc-action"></div>
+      <p class="note">薪水是站內虛擬點數，可在服裝店兌換裝扮；其他兌換內容即將公開。不能換現金。</p>`;
+    mountNpcAction(el.querySelector('#npcAction'), focusN, opt);
+    bindQuestButtons(el);
+    return;
+  }
+  const floors = questTab === 'all' ? openFloors.filter(f => f !== 'all') : [questTab];
+  const list = NPCS.filter(n => n.quest && floors.includes(n.floor));
+  const showFloor = questTab === 'all';
+  const dailyHTML = sortQuestNpcs(list.filter(n => n.quest.kind === 'daily'), c).map(n => questCardHTML(n, evalQuest(n.quest, c), { go: true, showFloor })).join('') || '<p class="note">目前沒有每日任務。</p>';
+  const onceHTML = sortQuestNpcs(list.filter(n => n.quest.kind === 'once'), c).map(n => questCardHTML(n, evalQuest(n.quest, c), { go: true, showFloor })).join('') || '<p class="note">這範圍暫時沒有成就任務。</p>';
+  const tabs = gmv ? `<div class="shop-tabs" role="tablist">${openFloors.map(id => `<button type="button" class="shop-tab${id === questTab ? ' on' : ''}" data-qf="${id}">${id === 'all' ? '全部' : FLOORS[id].num + 'F'}</button>`).join('')}</div>` : '';
+  const intro = `<div class="card"><div class="row between"><b>今日任務</b><span class="tag">${gmv ? 'GM 預覽' : '站內薪水'}</span></div>
+    <p class="note" style="margin:8px 0 0">${gmv ? 'GM 模式可以預覽任務，點「前往」會走到櫃檯並打開指示。不會記錄進度、也不會發薪水。' : '點「前往」，角色會自動走到該任務的櫃檯或 NPC，再依指示完成（打卡、抽心法、猜盤等）。完成後會自動發對應薪水。每日任務每天重置，成就任務只能領一次。內容僅供學習，非投資建議。'}</p></div>`;
   el.innerHTML = `${intro}
-    ${tabs}${cards || '<p class="note">這層樓的 NPC 還在路上。</p>'}
-    ${focusN ? '<button class="btn ghost sm" id="qAll" style="width:100%">看這層全部任務</button><div id="npcAction" class="npc-action"></div>' : ''}
+    ${tabs}
+    ${pathQuestCardHTML()}
+    <p class="quest-sec">每日任務</p>
+    ${dailyHTML}
+    <p class="quest-sec">成就任務</p>
+    ${onceHTML}
     <p class="note">薪水是站內虛擬點數，可在服裝店兌換裝扮；其他兌換內容即將公開。不能換現金。</p>`;
-  if (focusN) mountNpcAction(el.querySelector('#npcAction'), focusN, opt);
   bindQuestButtons(el);
 }
 
@@ -1292,6 +1416,7 @@ const RENDER = {
   },
   desk(el) { renderDesk(el); },
   ...ACAD_RENDER,
+  acmenu(el) { renderMainMenu(el); },
   academy(el) {
     el.innerHTML = `<div class="card"><div class="row between"><b>STAR史塔財商教室</b><span class="tag">7 樓</span></div>
       <p style="margin:10px 0 0">這裡是 7 樓的 STAR史塔財商教室。牆上會看到董事長 LEO易凡 的心法：先結構、再進場，先停損、再談目標。</p>
@@ -1496,6 +1621,37 @@ function guideHTML(el, isCta) {
         .catch(() => { q.textContent = '這個瀏覽器無法產生資格碼'; });
     };
   }
+  injectPathHead(el);
+}
+function pathGuideHTML() {
+  const cur = currentPath(S, today());
+  if (!cur) return '';
+  const step = cur.step || 1;
+  const lis = QUEST_STEPS.map(q => {
+    const now = !cur.waiting && !cur.done && q.n === step;
+    const done = q.n < step || (cur.done && q.n <= 10) || (cur.waiting && q.n <= 5);
+    return `<li class="${now ? 'is-now' : done ? 'is-done' : 'is-later'}"><b>${q.title}</b></li>`;
+  }).join('');
+  const canGo = !!(cur.go && cur.go !== 'guide' && cur.go !== 'onboard' && !cur.waiting && !cur.done);
+  const target = cur.go === 'onboard' ? 'guide' : cur.go;
+  const goBtn = canGo ? `<button type="button" class="btn primary" id="pathGo" data-go-target="${target}" style="width:100%;margin-top:10px">前往</button>` : '';
+  return `<section class="uk-root uk-quest" data-uk="quest" data-step="${step}" aria-label="領取與拜師之路" style="margin-bottom:12px">
+      <header class="uk-plaque"><small>接引櫃台</small><b>領取與拜師之路</b></header>
+      <div class="uk-quest__now"><em>第 ${step} 步</em><b>${cur.waiting ? '明天先來晨會' : cur.title}</b><span>${cur.next || ''}</span></div>
+      ${goBtn}
+      ${cur.waiting ? '<div class="uk-onboard__done"><b>明天先來晨會</b><p>並繼續走領取與拜師之路。</p></div>' : ''}
+      ${cur.done ? '<div class="uk-onboard__done"><b>已申請拜師</b><p>請走官方 LINE 完成掌門面試</p></div>' : ''}
+      <ol class="uk-quest__list">${lis}</ol>
+      <p class="uk-note">一次只做眼前這一件。內容僅供學習，非投資建議。</p>
+    </section>`;
+}
+function injectPathHead(el) {
+  if (!el || el.querySelector('[data-uk="quest"]')) return;
+  const box = document.createElement('div');
+  box.innerHTML = pathGuideHTML();
+  while (box.lastChild) el.insertBefore(box.lastChild, el.firstChild);
+  const gb = el.querySelector('#pathGo');
+  gb && (gb.onclick = ev => { ev.preventDefault(); goDo(gb.dataset.goTarget); });
 }
 
 /* ---------- 訓練場小遊戲 ---------- */
@@ -1851,6 +2007,7 @@ function showLobbyUI() {
   wearAll();
   if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
   setTimeout(enterLobbyFlow, 700);
+  syncNextHint();
 }
 function needsLookIntro() { return needsLook(S); }
 function afterLookIntro() {
@@ -2011,16 +2168,7 @@ initCareer(careerCtx);
 addEventListener('niuma-ad', () => openPanel('ukwall')); // 點 3D 廣告屏 → 外牆影音看板（加入 LINE wuzakakak）
 initFin({ get S() { return S; }, save, addXP, toast, blip, isGM, block: blockGmProgress, esc, refreshHud, PUBLIC_REPORTS,
   rankName: () => RANKS[rankIndex()].name, insider: () => insiderLinks, testHook: () => !!(S.career && S.career.testHook) });
-async function acGoZone(id) {
-  const z = ZONES.find(x => x.id === id) || CAREER_PANELS.find(x => x.id === id);
-  if (!z) { openPanel(id); return; }
-  const fl = z.floor;
-  if (fl && fl !== floor && fl !== '_ui') {
-    if (!floorOpen(fl)) { toast('這層樓還沒解鎖'); return; }
-    closePanel(); await ride(fl);
-  }
-  openPanel(id);
-}
+async function acGoZone(id) { return goDo(id); }
 initAcademy({ get S() { return S; }, save, addXP, toast, blip, isGM, today, refreshHud: () => refreshHud(), open: (id, opt) => openPanel(id, opt), close: closePanel,
   goZone: acGoZone, goNpc: id => goToQuestNpc(id), rideTo: f => { if (floor === f) return; if (!floorOpen(f)) { toast('這層樓還沒解鎖'); return; } ride(f); },
   streak: () => streakNow(), monthDays: () => { const m = today().slice(0, 7); return new Set((S.days || []).filter(d => d.startsWith(m))).size; },
@@ -2095,6 +2243,6 @@ function setTestProgress(opt = {}) {
   return cur;
 }
 
-window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()) };
+window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()) };
 ready = (async () => { await restoreInsider(); await ensureResults(); await switchTo(startFlat ? 'flat' : '3d', false); maybeGmGate(); })();
 if (qs.has('lobby')) skip();
