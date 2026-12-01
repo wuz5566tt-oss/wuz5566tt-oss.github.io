@@ -1976,7 +1976,7 @@ export async function create3D(canvas, hooks) {
   let floorNow = hooks.floor ? hooks.floor() : 'lobby';
   let mode = 'orbit'; // orbit | intro | follow | zone | overview | ride
   let tAll = 0, introT = 0, introResolve = null, captionCb = null, captionStep = -1;
-  let path = [], speed = 2.6, onArrive = null, walkPhase = 0, waveT = 0, jumpT = 0, faceTarget = null, walkTargetId = null;
+  let path = [], speed = 2.6, onArrive = null, walkPhase = 0, waveT = 0, jumpT = 0, faceTarget = null, walkTargetId = null, walkGen = 0;
   let doorOpen = 0, liftOpen = 0, liftWant = 0, activeZone = null, panelOpen = false, viewShift = 0, viewShiftX = 0;
   const camPos = new THREE.Vector3(4, 8, 52), camLook = new THREE.Vector3(0, 25, -8);
   const camPosT = camPos.clone(), camLookT = camLook.clone();
@@ -2172,18 +2172,35 @@ export async function create3D(canvas, hooks) {
       overview(); camPos.copy(camPosT); camLook.copy(camLookT); labelsEl.style.display = '';
     },
     go(id) {
-      if (mode === 'intro' || mode === 'ride') return;
+      if (mode === 'intro' || mode === 'ride') return Promise.resolve(false);
       const nid = hooks.stationNpc && hooks.stationNpc(id);
       if (nid) return this.goNpc(nid);
-      const z = hooks.ZONES.find(z => z.id === id); if (!z || z.floor !== floorNow) return;
+      const z = hooks.ZONES.find(z => z.id === id); if (!z || z.floor !== floorNow) return Promise.resolve(false);
+      const sl = SLOT[z.slot]; if (!sl) return Promise.resolve(false);
       document.getElementById('panelClose').click();
-      walkTargetId = null; activeZone = id; const s = SLOT[z.slot];
+      walkTargetId = null; activeZone = id;
       speed = 2.8; mode = 'follow'; camK = 2.2;
-      walkTo(routeTo(new THREE.Vector3(s.spot[0], 0, s.spot[1])), () => {
-        faceTarget = Math.atan2(s.f[0], s.f[1]);
-        zoneCam(z.slot);
-        if (z.slot === 'H') liftWant = 1;
-        setTimeout(() => { if (activeZone === id) hooks.open(id); }, 380);
+      const spot = new THREE.Vector3(sl.spot[0], 0, sl.spot[1]);
+      const already = avatar.position.distanceTo(spot) < 0.85;
+      const gen = ++walkGen;
+      return new Promise(res => {
+        let done = false;
+        const finish = () => {
+          if (done) return; done = true;
+          if (gen !== walkGen) { res(false); return; }
+          faceTarget = Math.atan2(sl.f[0], sl.f[1]);
+          zoneCam(z.slot);
+          if (z.slot === 'H') liftWant = 1;
+          setTimeout(() => { hooks.open(id); res(true); }, already ? 160 : 380);
+        };
+        if (already) { finish(); return; }
+        walkTo(routeTo(spot), finish);
+        setTimeout(() => {
+          if (done) return;
+          avatar.position.copy(spot);
+          path = []; onArrive = null;
+          finish();
+        }, 12000);
       });
     },
     setFloorNow(to) {
@@ -2257,17 +2274,32 @@ export async function create3D(canvas, hooks) {
       labels.forEach(l => { if (!l.npc) return; const d = npcData[f].find(n => n.id === l.npc); if (d) l.el.innerHTML = npcLabelHTML(d); });
     },
     goNpc(id) {
-      if (mode === 'intro' || mode === 'ride' || mode === 'orbit') return;
-      const o = npcMap[id]; if (!o || o.floor !== floorNow) return;
+      if (mode === 'intro' || mode === 'ride' || mode === 'orbit') return Promise.resolve(false);
+      const o = npcMap[id]; if (!o || o.floor !== floorNow) return Promise.resolve(false);
       document.getElementById('panelClose').click();
       const key = 'npc:' + id; activeZone = key; walkTargetId = id;
       const { spot } = npcSpot(o), np = o.root.position;
       speed = 2.8; mode = 'follow'; camK = 2.2;
-      walkTo(routeTo(spot), () => {
-        walkTargetId = null;
-        faceTarget = Math.atan2(np.x - spot.x, np.z - spot.z);
-        npcCam(o);
-        setTimeout(() => { if (activeZone === key) hooks.openNpc && hooks.openNpc(id); }, 380);
+      const already = avatar.position.distanceTo(spot) < 0.85;
+      const gen = ++walkGen;
+      return new Promise(res => {
+        let done = false;
+        const finish = () => {
+          if (done) return; done = true;
+          if (gen !== walkGen) { res(false); return; }
+          walkTargetId = null;
+          faceTarget = Math.atan2(np.x - spot.x, np.z - spot.z);
+          npcCam(o);
+          setTimeout(() => { hooks.openNpc && hooks.openNpc(id); res(true); }, already ? 160 : 380);
+        };
+        if (already) { finish(); return; }
+        walkTo(routeTo(spot), finish);
+        setTimeout(() => {
+          if (done) return;
+          avatar.position.copy(spot);
+          path = []; onArrive = null;
+          finish();
+        }, 12000);
       });
     },
     npcScreen(id) { // 測試用：NPC 頭頂在畫面上的座標
