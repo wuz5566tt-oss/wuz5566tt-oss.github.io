@@ -194,7 +194,7 @@ function onboard(el) {
     const now = !cur.waiting && !cur.done && q.n === step;
     return `<li class="${now ? 'is-now' : done ? 'is-done' : 'is-later'}"><b>${q.title}</b></li>`;
   }).join('');
-  const goBtn = cur.go && !cur.waiting && !cur.done ? `<button type="button" class="btn primary" id="crGo" style="width:100%;margin-top:10px">前往</button>` : '';
+  const goBtn = cur.go && !cur.waiting && !cur.done ? `<button type="button" class="btn primary" id="crGo" style="width:100%;margin-top:10px">去做：${cur.title}</button>` : '';
   const showPath = cur.waiting || !isDay1(C.S, C.today()) || cur.done || (cur.step || 0) >= 6;
   const pathLis = PATH_MILESTONES.map(m => {
     const got = m.id === 'master' ? !!claims.master : !!claims[m.id];
@@ -532,7 +532,7 @@ function panicDay(el) {
 
 const IC = (p, c = '#3ef2ff') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${p.replace(/STROKE/g, c)}</svg>`;
 export const CAREER_PANELS = [
-  { id: 'onboard', floor: 'lobby', name: '領取與拜師之路', kicker: '領模型・學知識・拜師', hidden: true },
+  { id: 'onboard', floor: 'lobby', name: '領取與拜師之路', kicker: '領模型・學知識・拜師' },
   { id: 'flash', floor: 'lobby', name: '突發行情', kicker: '真實收盤・單日漲跌 ≥ 3%' },
   { id: 'warboard', floor: 'lobby', name: '戰報看板', kicker: '台股・美股每日戰報' },
   { id: 'panic', floor: '_ui', name: '今日恐慌課', kicker: '生存課第三張・當日戰報' },
