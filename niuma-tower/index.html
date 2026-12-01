@@ -24,7 +24,7 @@
     if (apple) apple.href = './assets/img/apple-touch-icon-gm.png';
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=20261130b');
+    navigator.serviceWorker.register('./sw.js?v=20261201a');
   }
 })();
 </script>
@@ -87,14 +87,15 @@
     <div class="chip streak"><small>連續打卡</small><b id="hudStreak">0</b><small>天</small></div>
   </div>
   <div class="hud-right">
-    <button class="iconbtn" id="btnShop" aria-label="服裝店"><em>服裝</em></button>
-    <button class="iconbtn" id="btnBak" aria-label="備份進度"><em>備份</em></button>
+    <button class="iconbtn" id="btnShop" aria-label="服裝店" hidden><em>服裝</em></button>
+    <button class="iconbtn" id="btnBak" aria-label="備份進度" hidden><em>備份</em></button>
     <button class="iconbtn" id="btnMusic" aria-label="背景音樂"><span>♪</span><em id="musicLabel">音樂</em></button>
     <button class="iconbtn" id="btnMode" aria-label="切換省電平面版"><em id="modeLabel">省電平面版</em></button>
   </div>
 </header>
 
 <!-- 底部選單 -->
+<button type="button" id="nextHint" class="next-hint" hidden></button>
 <nav id="dock" class="dock" hidden aria-label="大廳選單"><div class="dock-track" id="dockTrack"></div></nav>
 
 <!-- 面板 -->
