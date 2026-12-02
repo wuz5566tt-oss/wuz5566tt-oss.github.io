@@ -367,23 +367,25 @@ export function weeklyBoard() {
 function weekRowCells(r) {
   const tw = r.twLabel || fmtWeekMark(r.tw);
   const us = r.usLabel || fmtWeekMark(r.us);
-  return `<span>台股 ${tw}</span><span>美股 ${us}</span><span>${r.pts | 0} 分</span>`;
+  return `<span class="wk-cells" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;line-height:1.35"><b style="color:#3ef2ff;font-size:1.05em">${r.pts | 0} 分</b><small style="font-size:.78em;opacity:.9">台股 ${tw}</small><small style="font-size:.78em;opacity:.9">美股 ${us}</small></span>`;
 }
 export function weekBoardHTML(place) {
   const b = weeklyBoard();
   const where = place === 'f4' ? '四樓大廳螢幕' : place === 'plaza' ? '戶外廣場大螢幕' : '2 樓晨會室';
+  const emptyTxt = b.status === 'offline' ? '榜單暫時連不上' : !b.hooked ? '榜單載入中…' : '本週還沒有人上榜';
+  const emptySub = b.status === 'offline' ? '' : b.hooked ? '<small style="display:block;margin-top:8px;font-weight:600;letter-spacing:.04em">去 2 樓猜盤桌猜台股或美股，開獎後就會上榜</small>' : '';
   const list = (b.hooked && b.rows.length)
     ? b.rows.slice(0, 10).map((r, i) => `<li data-rank="${i + 1}" class="${r.me ? 'is-me' : ''}"><i>${i + 1}</i><b>${C.esc(r.name)}</b>${weekRowCells(r)}</li>`).join('')
-    : '<li class="uk-board__empty">還沒有人上榜</li>';
-  const rankTxt = b.pos ? `第 ${b.pos} 名` : '名次 —';
+    : `<li class="uk-board__empty" data-uk-empty><span>${emptyTxt}</span>${emptySub}</li>`;
+  const rankTxt = b.pos ? `第 ${b.pos} 名` : (b.hooked && b.rows.length >= 20 ? '未進前 20 名' : '名次 —');
   const gapTxt = (b.ahead && Number.isFinite(b.ahead.pts))
     ? `跟前一名差 ${Math.max(0, (b.ahead.pts | 0) - (b.me.pts | 0))} 分`
     : '跟前一名差 — 分';
   const note = b.status === 'offline'
-    ? '榜單暫時連不上，先顯示自己的真實積分，不編造其他名次。開獎只用當天真實收盤。非投資建議。'
+    ? '榜單暫時連不上，先顯示自己的真實積分，不編造其他名次。稍後再看看；你的猜盤和薪水不受影響。開獎只用當天真實收盤。非投資建議。'
     : (b.hooked
-      ? '每一列可見台股對錯、美股對錯和總分。只猜一個市場也能上榜。榜上只用捏臉後的牛馬名字，開獎用當天真實收盤。非投資建議。'
-      : '這是唯一的猜盤總榜：同一週台股加權與那斯達克綜合指數（^IXIC）的對錯加進同一總分，只猜一個也能上榜。每一列可見台股對錯、美股對錯和總分。多人週榜還沒接上現有伺服器，先顯示你自己的真實成績，不拿假名字撐場面，空榜只寫還沒有人上榜，並附自己的分數與名次（或 —）。開獎用當天真實收盤。非投資建議。');
+      ? '每一列可見台股對錯、美股對錯和總分。只猜一個市場也能上榜；榜單每週一（台北時間）00:00 重新計算，約 1 分鐘更新一次。榜上只用捏臉後的牛馬名字，開獎用當天真實收盤。非投資建議。'
+      : '榜單載入中，先顯示你自己的真實成績，不拿假名字撐場面。開獎用當天真實收盤。非投資建議。');
   return `<section class="uk-root uk-board" data-uk="week-board" aria-label="本週猜盤總榜">
     <header class="uk-board__bar"><small>${where}</small><b>本週猜盤總榜</b><span>戶外、2 樓與 4 樓同一張榜</span></header>
     <p class="uk-board__lead">同一週猜台股加權、那斯達克綜合指數（^IXIC），對錯分數加進同一總分。只猜其中一個也能上榜。每一列可見台股對錯、美股對錯和總分。榜上只用捏臉後的牛馬名字。</p>
@@ -392,8 +394,17 @@ export function weekBoardHTML(place) {
     <p class="uk-note">${note}</p>
   </section>`;
 }
+// 先畫現有資料，再向伺服器抓最新榜單，抓到後只在畫面還在時換掉內容
+export function weekBoardMount(el, place) {
+  el.innerHTML = weekBoardHTML(place);
+  if (!C.weekBoardLoad) return;
+  Promise.resolve(C.weekBoardLoad()).then(() => {
+    if (!el.isConnected || !el.querySelector('[data-uk="week-board"]')) return;
+    el.innerHTML = weekBoardHTML(place);
+  }).catch(() => {});
+}
 function leaderLocal(el) {
-  el.innerHTML = weekBoardHTML('f2');
+  weekBoardMount(el, 'f2');
 }
 
 
