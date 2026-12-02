@@ -814,6 +814,8 @@ export async function installBeautyFx(ctx) {
     pt.repeat.set(1, 1);
     pathMat.map = pt; pathMat.clearcoat = 0.7; pathMat.clearcoatRoughness = 0.2; pathMat.roughness = 0.24; pathMat.needsUpdate = true;
   }
+  const pathLook0 = { clearcoat: pathMat.clearcoat, sheen: pathMat.sheen, env: pathMat.envMapIntensity, rough: pathMat.roughness };
+  const flowLook0 = flowMats.map((m) => ({ clearcoat: m.clearcoat, sheen: m.sheen, env: m.envMapIntensity, rough: m.roughness }));
 
 
   /* ----- 花材 v3：彎曲杯狀幾何＋逆光透光（次表面感）＋邊緣光 ----- */
@@ -1997,6 +1999,12 @@ export async function installBeautyFx(ctx) {
   const _sz = new THREE.Vector2();
   function syncGradeRes() { renderer.getDrawingBufferSize(_sz); grade.uniforms.uRes.value.copy(_sz); }
   syncGradeRes();
+  const bloomStr0 = bloom.strength, bloomThr0 = bloom.threshold, bloomRad0 = bloom.radius;
+  const exp0 = renderer.toneMappingExposure;
+  const sat0 = grade.uniforms.uSat.value, soft0 = grade.uniforms.uSoft.value;
+  const moonI0 = moon ? moon.intensity : 0;
+  const sunOp0 = sunCore.material.opacity, haloOp0 = sunHalo.material.opacity;
+  const entI0 = entL ? entL.intensity : 0;
   // 相容舊介面（v2 名稱）
   const bokeh = atmos && high ? { uniforms: atmos.uniforms } : null;
   const god = null;
@@ -2083,6 +2091,29 @@ export async function installBeautyFx(ctx) {
 
     const isLobby = !floorNow || floorNow === 'lobby';
     setOutdoor(isLobby && !isCyber);
+    // 戶外廣場：降低曝光／bloom／陽光與步道反光，避免彩虹路過曝；室內維持原參數
+    const outLook = !!state.outdoor && !isCyber;
+    bloom.strength = outLook ? (high ? 0.20 : 0.14) : bloomStr0;
+    bloom.threshold = outLook ? 1.78 : bloomThr0;
+    bloom.radius = outLook ? 0.45 : bloomRad0;
+    renderer.toneMappingExposure = outLook ? (high ? 0.66 : 0.70) : exp0;
+    grade.uniforms.uSat.value = outLook ? 1.10 : sat0;
+    grade.uniforms.uSoft.value = outLook ? 0.012 : soft0;
+    if (moon) moon.intensity = outLook ? moonI0 * 0.58 : moonI0;
+    sunCore.material.opacity = outLook ? 0.50 : sunOp0;
+    sunHalo.material.opacity = outLook ? 0.10 : haloOp0;
+    if (entL) entL.intensity = outLook ? Math.min(entI0, 16) : entI0;
+    pathMat.clearcoat = outLook ? 0.22 : pathLook0.clearcoat;
+    pathMat.sheen = outLook ? 0.10 : pathLook0.sheen;
+    pathMat.envMapIntensity = outLook ? 0.28 : pathLook0.env;
+    pathMat.roughness = outLook ? 0.42 : pathLook0.rough;
+    flowMats.forEach((m, i) => {
+      const o = flowLook0[i] || flowLook0[0];
+      m.clearcoat = outLook ? 0.16 : o.clearcoat;
+      m.sheen = outLook ? 0.08 : o.sheen;
+      m.envMapIntensity = outLook ? 0.20 : o.env;
+      m.roughness = outLook ? 0.46 : o.rough;
+    });
     // v4b：光柱只在進場動畫出現；遊玩時不讓光柱蓋住角色與服裝字樣
     { const cine = mode === 'intro'; for (const b of beams) b.visible = cine; if (beamDustPts) beamDustPts.visible = cine; if (!cine) shaftGroup.visible = false; }
 
