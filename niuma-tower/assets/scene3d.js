@@ -6,7 +6,7 @@ import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js';
-import { installOutdoor, orbitAt, introCamAt, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
+import { installOutdoor, orbitAt, introCamAt, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
 const FONT = '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
@@ -1984,11 +1984,12 @@ export async function create3D(canvas, hooks) {
         ['obscreen', OUT_POS.screen.x, 5.2, OUT_POS.screen.z, '猜盤總榜'],
         ['ofountain', OUT_POS.fountain.x, 2.4, OUT_POS.fountain.z, '噴泉心法'],
         ['omail', OUT_POS.mail.x, 2.1, OUT_POS.mail.z, '郵筒打卡'],
+        ['ogate_in', 0, 2.35, 3.6, '走進大樓'],
       ];
       outs.forEach(([id, x, y, z, name]) => {
         const b = document.createElement('button'); b.className = 'zlabel gold'; b.dataset.zone = id;
         b.innerHTML = `<i></i>${name}`; b.onclick = () => api.go(id); labelsEl.appendChild(b);
-        labels.push({ el: b, anchor: new THREE.Vector3(x, y, z), z: { id, gold: true } });
+        labels.push({ el: b, anchor: new THREE.Vector3(x, y, z), z: { id, gold: true, outdoor: true } });
       });
     }
     (npcData[floorNow] || []).forEach(d => {
@@ -2002,7 +2003,7 @@ export async function create3D(canvas, hooks) {
   /* ---------- 狀態 ---------- */
   let floorNow = hooks.floor ? hooks.floor() : 'lobby';
   let mode = 'orbit'; // orbit | intro | follow | zone | overview | ride
-  let tAll = 0, introT = 0, introResolve = null, captionCb = null, captionStep = -1;
+  let tAll = 0, introT = 0, introResolve = null, captionCb = null, captionStep = -1, introWalkOn = false;
   let path = [], speed = 2.6, onArrive = null, walkPhase = 0, waveT = 0, jumpT = 0, faceTarget = null, walkTargetId = null, walkGen = 0;
   let doorOpen = 0, liftOpen = 0, liftWant = 0, activeZone = null, panelOpen = false, viewShift = 0, viewShiftX = 0;
   const camPos = new THREE.Vector3(4, 8, 52), camLook = new THREE.Vector3(0, 25, -8);
@@ -2211,13 +2212,14 @@ export async function create3D(canvas, hooks) {
     idle() { mode = 'orbit'; labelsEl.style.display = 'none'; },
     intro(caption) {
       return new Promise(res => {
-        captionCb = caption; introResolve = res; introT = 0; captionStep = -1; mode = 'circle';
+        captionCb = caption; introResolve = res; introT = 0; captionStep = -1; introWalkOn = false; mode = 'circle';
         avatar.position.set(OUT_POS.spawn.x, 0, OUT_POS.spawn.z); avatar.rotation.y = Math.PI; labelsEl.style.display = 'none';
         speed = 2.25;
       });
     },
     skipIntro() {
-      const r = introResolve; introResolve = null; this.enterOutdoor(); r && r();
+      const r = introResolve; introResolve = null; introWalkOn = false; path = []; onArrive = null;
+      this.enterDirect(); r && r();
     },
     enterOutdoor() {
       if (hooks.floor && floorNow !== hooks.floor()) setFloorVisual(hooks.floor());
@@ -2745,14 +2747,36 @@ export async function create3D(canvas, hooks) {
       camPosT.set(p.x, p.y, p.z); camLookT.set(ORBIT_LOOK.x, ORBIT_LOOK.y, ORBIT_LOOK.z); camK = 1.2;
     } else if (mode === 'circle') {
       introT += dt;
-      const capAt = [[0, '戶外廣場可以散步'], [3.2, '噴泉、郵筒與戰報都在廣場上'], [6.4, '繞過物件，走近大門'], [9.1, '即將停在角色身旁']];
+      const capAt = [[0, '環繞史塔金融大樓'], [INTRO_A_END, '戶外廣場可以散步'], [INTRO_WALK_AT, '走進大樓']];
       capAt.forEach(([tt, tx], i) => { if (introT >= tt) caption(i + 1, tx); });
-      if (introT < INTRO_DUR) {
+      if (introT < INTRO_WALK_AT) {
         const p = introCamAt(introT);
         camPosT.set(p.x, p.y, p.z); camLookT.set(p.lx, p.ly, p.lz); camK = 12;
-      } else if (introResolve) {
-        const r = introResolve; introResolve = null;
-        api.enterOutdoor(); setTimeout(r, 120);
+      } else {
+        if (avatar.position.z < -.5) caption(4, '歡迎來到交易大廳');
+        if (!introWalkOn) {
+          introWalkOn = true;
+          path = []; onArrive = null;
+          avatar.position.set(OUT_POS.spawn.x, 0, OUT_POS.spawn.z); avatar.rotation.y = Math.PI;
+          speed = 5.2;
+          const spot = new THREE.Vector3(OUT_POS.lobbyStand.x, 0, OUT_POS.lobbyStand.z);
+          const finishIn = () => {
+            if (!introResolve) return;
+            const r = introResolve; introResolve = null; introWalkOn = false;
+            path = []; onArrive = null;
+            avatar.position.copy(spot); avatar.rotation.y = 0; faceTarget = 0;
+            orbitYaw = 0; orbitPitch = 0.48; orbitDist = 8; mode = 'follow'; camK = 3.2;
+            playCam(); camPos.copy(camPosT); camLook.copy(camLookT);
+            camera.position.copy(camPos); camera.lookAt(camLook);
+            labelsEl.style.display = '';
+            setTimeout(r, 160);
+          };
+          walkTo(routeTo(spot), finishIn);
+          setTimeout(() => { if (introResolve) { avatar.position.copy(spot); path = []; onArrive = null; finishIn(); } }, 9000);
+        }
+        const out = isOutdoorPos(avatar.position, floorNow);
+        orbitYaw = 0; orbitPitch = out ? 0.45 : 0.48; orbitDist = out ? 10 : 8;
+        playCam(); camK = 3.4;
       }
     } else if (mode === 'intro') {
       const freeze = null;
@@ -2793,9 +2817,12 @@ export async function create3D(canvas, hooks) {
     // 標籤
     if (labelsEl.style.display !== 'none') {
       const vis = [];
+      const outNow = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
+      const isOutLab = (l) => !!(l.z && (l.z.outdoor || /^(obboard|obscreen|ofountain|omail|ogate_in|ogate)$/.test(l.z.id || '')));
       for (const l of labels) {
         tmp.copy(l.anchor).project(camera);
-        const on = tmp.z < 1 && Math.abs(tmp.x) < 1.02 && Math.abs(tmp.y) < 1.02 && !(panelOpen && l.z.id !== activeZone);
+        const placeOk = outNow ? isOutLab(l) : !isOutLab(l);
+        const on = placeOk && tmp.z < 1 && Math.abs(tmp.x) < 1.02 && Math.abs(tmp.y) < 1.02 && !(panelOpen && l.z.id !== activeZone);
         l._sx = (tmp.x * .5 + .5) * innerWidth;
         l._sy = (-tmp.y * .5 + .5) * innerHeight;
         l._depth = tmp.z;
@@ -2830,7 +2857,7 @@ export async function create3D(canvas, hooks) {
     if (outdoor && hooks.pathGo && ((tAll * 2 | 0) !== ((tAll - dt) * 2 | 0))) {
       outdoor.setPathStep(hooks.pathGo(avatar.position, floorNow));
     }
-    if (beauty && beauty.tick) beauty.tick(dt, { tAll, mode, floorNow, introT });
+    if (beauty && beauty.tick) beauty.tick(dt, { tAll, mode, floorNow, introT, outdoor: floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
     if (bloomOn && composer) composer.render(); else renderer.render(scene, camera);
   }
   function frame() {

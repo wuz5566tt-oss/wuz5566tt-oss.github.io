@@ -11,7 +11,7 @@ import { normAcademy, hallById, hallCards, CARDS, FIRST_CARD } from './academy-l
 import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js';
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
-import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, fireworkCaptionHTML, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
+import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -2006,7 +2006,9 @@ const hooks = {
       b.onclick = () => { world.sitAtDesk && world.sitAtDesk(); };
       return;
     }
-    if (z.id === 'ogate_in') { b.textContent = '走進大樓'; b.onclick = () => world && world.enterBuilding && world.enterBuilding(); return; }
+    if (z.id === 'ogate_in' || (z.id === 'ogate' && world && world.isOutdoor && world.isOutdoor())) {
+      b.textContent = '走進大樓'; b.onclick = () => world && world.enterBuilding && world.enterBuilding(); return;
+    }
     if (z.id === 'ogate_out' || z.id === 'ogate') { b.textContent = '走回戶外'; b.onclick = () => world && world.exitToPlaza && world.exitToPlaza(); return; }
     if (z.id === 'omail') { b.textContent = '打開郵筒・打卡'; b.onclick = () => world && world.go(z.id); return; }
     b.textContent = z.id.startsWith('lift_') ? '打開電梯' : '打開' + z.name;
@@ -2071,9 +2073,8 @@ function syncOutdoorChrome() {
   }
   const cap = document.getElementById('fwCap');
   if (cap) {
-    const out = !!(world && world.kind === '3d' && floor === 'lobby');
-    cap.hidden = !out;
-    if (out) cap.innerHTML = fireworkCaptionHTML(showFw ? lu : { mode: 'missing' });
+    cap.hidden = true;
+    cap.innerHTML = '';
   }
   const btn = document.getElementById('btnLow');
   if (btn) {
