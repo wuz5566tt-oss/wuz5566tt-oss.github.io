@@ -6,7 +6,7 @@ import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js';
-import { installOutdoor, orbitAt, ORBIT_DUR, ORBIT_LOOK, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
+import { installOutdoor, orbitAt, introCamAt, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
 const FONT = '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
@@ -2035,7 +2035,11 @@ export async function create3D(canvas, hooks) {
   }
   setFloorVisual(floorNow);
 
-  const fovFor = () => (camera.aspect < 0.8 ? 72 : camera.aspect < 1.2 ? 62 : 52);
+  const fovFor = () => {
+    const out = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
+    if (out && camera.aspect < 0.8) return 84;
+    return camera.aspect < 0.8 ? 72 : camera.aspect < 1.2 ? 62 : 52;
+  };
   // 縮放上下限：最遠只拉到廳內能看整層，相機不得穿出天花（H=6.6，天花材質近黑）或外牆
   const ORBIT_DIST_MIN = 3.8, ORBIT_DIST_MAX = 10, ORBIT_PITCH_MIN = 0.18, ORBIT_PITCH_MAX = 1.02;
   const CAM_Y_MAX = 5.7;
@@ -2071,12 +2075,14 @@ export async function create3D(canvas, hooks) {
   function playCam() {
     clampOrbit();
     const out = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
-    const dist = out ? Math.max(orbitDist, Math.min(18, orbitDist + 2)) : orbitDist;
+    const narrow = innerWidth < 900;
+    const dist = out ? Math.max(orbitDist, Math.min(18, orbitDist + (narrow ? 4 : 3))) : orbitDist;
     const hz = Math.cos(orbitPitch) * dist;
     const y = Math.max(out ? 2.2 : 1.55, 1.15 + Math.sin(orbitPitch) * dist);
     camPosT.set(avatar.position.x + Math.sin(orbitYaw) * hz, y, avatar.position.z + Math.cos(orbitYaw) * hz);
     clampCamInside(camPosT);
     camLookT.set(avatar.position.x, out ? 1.6 : 1.25, avatar.position.z);
+    camera.fov = fovFor(); camera.updateProjectionMatrix();
     camK = orbitDragging ? 10 : 3.3;
   }
   function playerSeatOffset(lv) {
@@ -2218,18 +2224,25 @@ export async function create3D(canvas, hooks) {
       path = []; onArrive = null; walkTargetId = null; speed = 2.6; introResolve = null;
       avatar.position.set(OUT_POS.spawn.x, 0, OUT_POS.spawn.z); avatar.rotation.y = Math.PI; faceTarget = Math.PI;
       if (hooks.outfit) applyOutfit(hooks.outfit());
-      orbitYaw = 0; orbitPitch = 0.42; orbitDist = 9.2; mode = 'follow'; camK = 2.4;
+      orbitYaw = 0;
+      const narrow = innerWidth < 900;
+      orbitPitch = narrow ? 0.62 : 0.45; orbitDist = narrow ? 14 : 10;
+      mode = 'follow'; camK = 2.4;
       playCam(); camPos.copy(camPosT); camLook.copy(camLookT);
+      camera.fov = fovFor(); camera.updateProjectionMatrix();
       camera.position.copy(camPos); camera.lookAt(camLook);
       labelsEl.style.display = '';
     },
     enterBuilding() {
       if (mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle' || mode === 'circle') return Promise.resolve(false);
       if (floorNow !== 'lobby') return Promise.resolve(false);
-      speed = 2.8; mode = 'follow'; camK = 2.2;
+      speed = 5.2; mode = 'follow'; camK = 3.2;
       const spot = new THREE.Vector3(OUT_POS.lobbyStand.x, 0, OUT_POS.lobbyStand.z);
       return new Promise(res => {
-        walkTo(routeTo(spot), () => { faceTarget = 0; res(true); });
+        let done = false;
+        const finish = (ok) => { if (done) return; done = true; faceTarget = 0; res(!!ok); };
+        walkTo(routeTo(spot), () => finish(true));
+        setTimeout(() => { if (done) return; avatar.position.copy(spot); path = []; onArrive = null; finish(true); }, 9000);
       });
     },
     exitToPlaza(stand) {
@@ -2237,9 +2250,12 @@ export async function create3D(canvas, hooks) {
       if (floorNow !== 'lobby') return Promise.resolve(false);
       const z = (stand && stand.z) || OUT_POS.exitStand.z;
       const spot = new THREE.Vector3(0, 0, z);
-      speed = 2.8; mode = 'follow'; camK = 2.2;
+      speed = 5.2; mode = 'follow'; camK = 3.2;
       return new Promise(res => {
-        walkTo(routeTo(spot), () => { faceTarget = 0; res(true); });
+        let done = false;
+        const finish = (ok) => { if (done) return; done = true; faceTarget = 0; res(!!ok); };
+        walkTo(routeTo(spot), () => finish(true));
+        setTimeout(() => { if (done) return; avatar.position.copy(spot); path = []; onArrive = null; finish(true); }, 9000);
       });
     },
     enterDirect() {
@@ -2259,7 +2275,7 @@ export async function create3D(canvas, hooks) {
       if (os && floorNow === 'lobby') {
         document.getElementById('panelClose') && document.getElementById('panelClose').click();
         walkTargetId = null; activeZone = id;
-        speed = 2.8; mode = 'follow'; camK = 2.2;
+        speed = 4.6; mode = 'follow'; camK = 3.0;
         const spot = new THREE.Vector3(os.spot[0], 0, os.spot[1]);
         const already = avatar.position.distanceTo(spot) < 0.9;
         const gen = ++walkGen;
@@ -2441,6 +2457,38 @@ export async function create3D(canvas, hooks) {
     setFireworks(on) { if (outdoor) outdoor.setFireworks(!!on); },
     isOutdoor() { return floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow); },
     outdoorPos() { return { x: +avatar.position.x.toFixed(3), z: +avatar.position.z.toFixed(3), mode, floor: floorNow }; },
+    plazaInfo() {
+      const g = outdoor && outdoor.group;
+      if (!g) return { ok: false };
+      let hiddenBy = null, n = g;
+      while (n) { if (n.visible === false) { hiddenBy = n.name || n.type; break; } n = n.parent; }
+      const props = {};
+      ['obboard', 'obscreen', 'ofountain', 'omail'].forEach(id => {
+        const o = g.getObjectByName(id);
+        if (!o) { props[id] = { ok: false }; return; }
+        let vis = true, p = o;
+        while (p) { if (p.visible === false) { vis = false; break; } p = p.parent; }
+        const meshes = [];
+        o.traverse(c => { if (c.isMesh) meshes.push(1); });
+        props[id] = { ok: true, vis, meshes: meshes.length, x: +o.position.x.toFixed(2), z: +o.position.z.toFixed(2) };
+      });
+      return { ok: true, groupVisible: !!g.visible, hiddenBy, childCount: g.children.length, props };
+    },
+    previewIntro(t) {
+      const p = introCamAt(t);
+      api.holdCam(p.x, p.y, p.z, p.lx, p.ly, p.lz);
+      camPos.copy(camPosT); camLook.copy(camLookT);
+      camera.position.copy(camPos); camera.lookAt(camLook);
+      return { t, x: p.x, y: p.y, z: p.z, lx: p.lx, ly: p.ly, lz: p.lz };
+    },
+    enterWalkStats() {
+      const from = { x: avatar.position.x, y: 0, z: avatar.position.z };
+      const target = { x: OUT_POS.lobbyStand.x, y: 0, z: OUT_POS.lobbyStand.z };
+      const pts = routeOutdoor(from, target);
+      let dist = 0, px = from.x, pz = from.z;
+      pts.forEach(q => { dist += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; });
+      return { dist: +dist.toFixed(2), speedEnter: 5.2, expectSec: +(dist / 5.2).toFixed(2), oldSec: +(dist / 2.8).toFixed(2), pts: pts.map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]) };
+    },
     celebrate(kind) {
       if (kind === 'checkin') { jumpT = .6; burst(new THREE.Vector3(-7.2, 1.8, -3.2)); }
       if (kind === 'fortune') { shakeT = 1.0; }
@@ -2480,6 +2528,7 @@ export async function create3D(canvas, hooks) {
     });
     composer = beauty.composer;
     bloomOn = !!composer;
+    if (outdoor && outdoor.group) outdoor.group.visible = true;
   } catch (e) {
     console.warn('特效層載入失敗，退回原後製', e);
     beauty = null;
@@ -2582,7 +2631,7 @@ export async function create3D(canvas, hooks) {
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   function caption(i, t) { if (captionStep < i) { captionStep = i; captionCb && captionCb(t); } }
   function stepFrame() {
-    const dt = Math.min(clock.getDelta(), .05); tAll += dt; perf(dt); FX.t.value = tAll;
+    const rawDt = clock.getDelta(); const dt = Math.min(rawDt, .05); const moveDt = Math.min(rawDt, .10); tAll += dt; perf(dt); FX.t.value = tAll;
     scan.position.z = -((tAll * 3) % (D + 2)) + 1; liftBeam.scale.y = 1 + Math.sin(tAll * 2.4) * .04;
     // 小人移動
     let moving = false;
@@ -2594,7 +2643,7 @@ export async function create3D(canvas, hooks) {
     if (path.length) {
       const tgt = path[0]; tmp.subVectors(tgt, avatar.position); tmp.y = 0; const d = tmp.length();
       if (d < .05) { path.shift(); if (!path.length) { const cb = onArrive; onArrive = null; cb && cb(); } }
-      else { moving = true; const step = Math.min(d, speed * dt); avatar.position.addScaledVector(tmp.normalize(), step); avatar.rotation.y = lerpAng(avatar.rotation.y, Math.atan2(tmp.x, tmp.z), 1 - Math.exp(-dt * 12)); faceTarget = null; }
+      else { moving = true; const step = Math.min(d, speed * moveDt); avatar.position.addScaledVector(tmp.normalize(), step); avatar.rotation.y = lerpAng(avatar.rotation.y, Math.atan2(tmp.x, tmp.z), 1 - Math.exp(-moveDt * 12)); faceTarget = null; }
     } else if (mode !== 'intro' && mode !== 'ride' && mode !== 'orbit' && mode !== 'sit') {
       let ix = steerX, iz = steerY;
       if (held.has('u')) iz += 1; if (held.has('d')) iz -= 1; if (held.has('r')) ix += 1; if (held.has('l')) ix -= 1;
@@ -2602,7 +2651,7 @@ export async function create3D(canvas, hooks) {
       if (len > .08) {
         pokeCam(); const n = Math.min(1, len); ix /= len; iz /= len;
         const fwdX = -Math.sin(orbitYaw), fwdZ = -Math.cos(orbitYaw), rightX = Math.cos(orbitYaw), rightZ = -Math.sin(orbitYaw);
-        const dx = (fwdX * iz + rightX * ix) * 2.8 * dt * n, dz = (fwdZ * iz + rightZ * ix) * 2.8 * dt * n;
+        const dx = (fwdX * iz + rightX * ix) * 2.8 * moveDt * n, dz = (fwdZ * iz + rightZ * ix) * 2.8 * moveDt * n;
         avatar.position.x += dx; avatar.position.z += dz; clampAvatar(avatar.position);
         avatar.rotation.y = lerpAng(avatar.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 12));
         moving = true; faceTarget = null; if (mode === 'zone') mode = 'follow';
@@ -2696,23 +2745,14 @@ export async function create3D(canvas, hooks) {
       camPosT.set(p.x, p.y, p.z); camLookT.set(ORBIT_LOOK.x, ORBIT_LOOK.y, ORBIT_LOOK.z); camK = 1.2;
     } else if (mode === 'circle') {
       introT += dt;
-      const capAt = [[0, '環繞史塔金融大樓'], [6, '戶外廣場可以散步'], [12, '繞完可走進大樓，也可以再出來'], [20, '即將停在廣場']];
-      capAt.forEach(([tt, tx]) => { if (introT >= tt) caption(tt === 0 ? 1 : (tt === 6 ? 2 : tt === 12 ? 3 : 4), tx); });
-      if (introT < ORBIT_DUR) {
-        const p = orbitAt(introT);
-        camPosT.set(p.x, p.y, p.z); camLookT.set(ORBIT_LOOK.x, ORBIT_LOOK.y, ORBIT_LOOK.z); camK = 2.4;
-      } else {
-        const k = Math.min(1, (introT - ORBIT_DUR) / 4);
-        const p = orbitAt(ORBIT_DUR);
-        const land = new THREE.Vector3(OUT_POS.spawn.x + 0.4, 3.2, OUT_POS.spawn.z + 7.2);
-        const look = new THREE.Vector3(OUT_POS.spawn.x, 1.5, OUT_POS.spawn.z);
-        camPosT.set(p.x + (land.x - p.x) * k, p.y + (land.y - p.y) * k, p.z + (land.z - p.z) * k);
-        camLookT.set(ORBIT_LOOK.x + (look.x - ORBIT_LOOK.x) * k, ORBIT_LOOK.y + (look.y - ORBIT_LOOK.y) * k, ORBIT_LOOK.z + (look.z - ORBIT_LOOK.z) * k);
-        camK = 2.8;
-        if (k >= 1 && introResolve) {
-          const r = introResolve; introResolve = null;
-          api.enterOutdoor(); setTimeout(r, 120);
-        }
+      const capAt = [[0, '戶外廣場可以散步'], [3.2, '噴泉、郵筒與戰報都在廣場上'], [6.4, '繞過物件，走近大門'], [9.1, '即將停在角色身旁']];
+      capAt.forEach(([tt, tx], i) => { if (introT >= tt) caption(i + 1, tx); });
+      if (introT < INTRO_DUR) {
+        const p = introCamAt(introT);
+        camPosT.set(p.x, p.y, p.z); camLookT.set(p.lx, p.ly, p.lz); camK = 12;
+      } else if (introResolve) {
+        const r = introResolve; introResolve = null;
+        api.enterOutdoor(); setTimeout(r, 120);
       }
     } else if (mode === 'intro') {
       const freeze = null;
