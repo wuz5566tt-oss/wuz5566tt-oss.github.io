@@ -243,8 +243,9 @@ async function thermo(el) {
 
 /* ---------- 1F 玩家財富榜 ---------- */
 const nickOf = () => F().nick || `牛馬${String(C.S.vid || '0000').slice(-4)}`;
-function boardHTML(rows, val, sub) {
-  return `<ol class="floors">${rows.map((r, i) => `<li class="${r.me ? 'here' : ''}"><b>${r.me && (r.unranked || rows.status === 'offline') ? '—' : '#' + (i + 1)}</b><span>${C.esc(r.me ? r.name + '（你）' : r.name)}<br><small class="note">${C.esc(r.rank || '')}${sub ? '・' + sub(r) : ''}</small></span><em class="st${r.me ? ' here' : ''}">${val(r)}</em></li>`).join('')}</ol>`;
+function boardHTML(rows, val, sub, emptyMsg) {
+  const empty = emptyMsg && rows.status !== 'offline' && !rows.some(r => !r.me) ? `<p class="note" data-empty="1" style="margin:6px 0 0">${emptyMsg}</p>` : '';
+  return empty + `<ol class="floors">${rows.map((r, i) => `<li class="${r.me ? 'here' : ''}"><b>${r.me && (r.unranked || rows.status === 'offline') ? '—' : '#' + (i + 1)}</b><span>${C.esc(r.me ? r.name + '（你）' : r.name)}<br><small class="note">${C.esc(r.rank || '')}${sub ? '・' + sub(r) : ''}</small></span><em class="st${r.me ? ' here' : ''}">${val(r)}</em></li>`).join('')}</ol>`;
 }
 // 和伺服器同一套規則（伺服器才是最後把關）
 const BAD_NICK = /(幹你|幹妳|靠北|靠杯|操你|雞掰|機掰|雞巴|屌|婊|賤人|智障|白痴|白癡|去死|fuck|shit|bitch|dick|porn|sex|nazi|gm|admin|官方|管理員|客服|董事長|leo|易凡|http|www|\.com|\.tw|line|加賴|加我|帶單|喊單|飆股|保證獲利|穩賺)/i;
@@ -260,7 +261,7 @@ async function wealth(el) {
   el.innerHTML = `<div class="card"><div class="row between"><b>玩家財富榜</b>${liveTag(rows)}</div>
     <p class="note" style="margin:8px 0 0">依目前薪水（站內資產）排名，前 20 名。上榜數字由伺服器檢查，每人每天最多增加 3,000，約 1 分鐘更新一次。</p>
     <div class="row between" style="margin-top:8px"><span>你的名次</span><b style="color:var(--gold)">${posTxt}</b></div>${offNote(rows)}${gmNote()}</div>
-    ${boardHTML(rows, r => `${fmt(r.value)}`)}
+    ${boardHTML(rows, r => `${fmt(r.value)}`, null, '財富榜還沒有真實玩家資料。')}
     <div class="card"><label class="note" for="nick">我的暱稱（最多 10 個字）</label>
       <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input id="nick" class="passin" maxlength="10" value="${C.esc(nickOf())}" style="flex:1;min-width:0"><button class="btn cyan sm" id="nickSave">儲存</button></div></div>
     <p class="note">薪水是站內虛擬點數，可在服裝店兌換裝扮，不能換現金。${C.isGM() ? 'GM 預覽：顯示的是正式存檔的薪水。' : ''}</p>`;
@@ -301,7 +302,7 @@ async function predict(el, tab) {
     ${ready.length ? `<button class="btn primary" id="aClaim" style="width:100%">開獎・領取獎金（${ready.length} 場）</button>` : ''}
     <h3 style="margin:14px 0 0;font-size:1rem">擂台排行榜 ${liveTag(board)}</h3>${offNote(board)}${gmNote()}
     <div class="shop-tabs" role="tablist"><button type="button" class="shop-tab${kind === 'arena-streak' ? ' on' : ''}" data-at="streak">連勝</button><button type="button" class="shop-tab${kind === 'arena-rate' ? ' on' : ''}" data-at="rate">勝率</button></div>
-    ${boardHTML(board, r => kind === 'arena-rate' ? `${r.value}%` : `${r.value} 連勝`, r => r.extra ? `${r.extra.win}/${r.extra.n} 場` : '')}
+    ${boardHTML(board, r => kind === 'arena-rate' ? `${r.value}%` : `${r.value} 連勝`, r => r.extra ? `${r.extra.win}/${r.extra.n} 場` : '', kind === 'arena-rate' ? '還沒有人進勝率榜：要開獎滿 5 場才會上榜。' : '還沒有人有連勝紀錄。')}
     ${kind === 'arena-rate' ? '<p class="note" style="margin:4px 0 0">勝率榜至少要開獎 5 場才會上榜。</p>' : ''}
     <p class="note">開獎資料：${D.results ? `${D.results.source}（台股加權、那斯達克），更新於 ${D.results.updated}` : '讀取失敗'}。平盤不算猜中。排行榜是真實玩家，每天最多計 3 場。非投資建議。</p>`;
   el.querySelectorAll('[data-at]').forEach(b => b.onclick = () => predict(el, b.dataset.at));
@@ -430,7 +431,7 @@ async function sim(el) {
     ${ready.length ? `<button class="btn primary" id="sClaim" style="width:100%">領取月結算獎金（${ready.map(m => +m.slice(5) + ' 月').join('、')}）</button>` : ''}
     ${cards}
     <h3 style="margin:14px 0 0;font-size:1rem">本月報酬排行 ${liveTag(board)}</h3>${offNote(board)}${gmNote()}
-    ${boardHTML(board, r => `<span style="color:${pcol(r.value)}">${pctTxt(+r.value)}</span>`, r => r.extra ? `回撤 ${pctTxt(r.extra.mdd)}` : '')}
+    ${boardHTML(board, r => `<span style="color:${pcol(r.value)}">${pctTxt(+r.value)}</span>`, r => r.extra ? `回撤 ${pctTxt(r.extra.mdd)}` : '', '本月尚無人上榜：有人在模擬資金交易後才會出現。')}
     <p class="note">獎金：第一次交易 +${REWARD.simFirst}；每月結算有參加 +${REWARD.simMonth}，當月報酬為正再加 ${REWARD.simMonthUp}。價格：${C.esc(P.source)}，更新於 ${C.esc(P.updated)}${P.sample ? '（範例）' : ''}。排行榜是真實玩家本月報酬（伺服器只接受 -90% ～ +30% 之間）。</p>`;
   const qtyOf = code => { const v = Math.floor(+el.querySelector(`[data-qty="${code}"]`).value || 0); return v > 0 ? v : 0; };
   const trade = (code, side, b) => lockRun('sim-' + code, b, () => {

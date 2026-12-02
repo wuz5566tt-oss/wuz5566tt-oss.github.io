@@ -35,6 +35,13 @@ const files = {
 };
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+// 台北時間「本週週一」yyyy-mm-dd（週界線：週一 00:00 起算）
+export function tpeWeekKey(now = new Date()) {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+const WSENT_KEY = 'niuma-sb-week-v1';
 const tpeMonth = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
 
 function remoteBackend() {
@@ -137,6 +144,47 @@ function remoteBackend() {
     rows.status = status;
     return rows;
   }
+  // ---- 本週猜盤總榜（week_board）：只上傳自己的本週猜盤結果；GM 不寫 ----
+  let wPending = null, wTimer = null, wLast = 0, wSending = false, wBadNick = null;
+  function syncWeek(snap) {
+    if (isGM() || !snap || snap.wk !== tpeWeekKey()) return;
+    const last = lsGet(WSENT_KEY) || {};
+    const s = Object.assign({}, snap);
+    if (wBadNick && s.nick === wBadNick) s.nick = '牛馬' + String(s.fallback || '0000').slice(-4);
+    wPending = s;
+    const key = JSON.stringify({ ...s, fallback: undefined });
+    if (last.key === key && last.uid === myId()) { wPending = null; return; }
+    clearTimeout(wTimer);
+    wTimer = setTimeout(flushWeek, Math.max(DEBOUNCE, wLast + MIN_GAP - Date.now()));
+  }
+  async function flushWeek() {
+    if (!wPending || wSending || isGM()) return;
+    wSending = true; const s = wPending; wPending = null; wLast = Date.now();
+    try {
+      await call('/rest/v1/rpc/submit_week', { method: 'POST', auth: true, body: {
+        p_wk: s.wk, p_nick: s.nick, p_tw_win: s.tw.win | 0, p_tw_lose: s.tw.lose | 0, p_tw_pend: s.tw.pending | 0,
+        p_us_win: s.us.win | 0, p_us_lose: s.us.lose | 0, p_us_pend: s.us.pending | 0, p_streak: s.streak | 0 } });
+      lsSet(WSENT_KEY, { key: JSON.stringify({ ...s, fallback: undefined }), uid: myId(), at: Date.now() });
+      [...cache.keys()].forEach(k => k.startsWith('w:') && cache.delete(k));
+    } catch (e) {
+      if (e.message === 'rate_limited') { wPending = Object.assign({}, s, wPending || {}); wTimer = setTimeout(flushWeek, MIN_GAP); }
+      else if (e.message === 'bad_nick') { wBadNick = s.nick; wPending = Object.assign({}, s, { nick: '牛馬' + String(s.fallback || '0000').slice(-4) }); wTimer = setTimeout(flushWeek, MIN_GAP); }
+      // wrong_week、離線、暫停：安靜略過，下次再送
+    } finally { wSending = false; }
+  }
+  const markOf = (win, lose, pend) => ({ win: win | 0, lose: lose | 0, n: (win | 0) + (lose | 0), pending: pend | 0 });
+  async function getWeekBoard() {
+    const wk = tpeWeekKey(); let rows, status = 'ok';
+    try {
+      const q = `select=player_id,nick,tw_win,tw_lose,tw_pend,us_win,us_lose,us_pend,pts,streak&wk=eq.${wk}&order=pts.desc,updated_at.asc`;
+      const data = await cached('w:' + wk, BOARD_TTL, () => call(`/rest/v1/week_board?${q}&limit=${TOP}`));
+      const id = myId();
+      rows = data.map(r => ({ name: r.nick, pts: r.pts | 0, streak: r.streak | 0, me: !!id && r.player_id === id,
+        tw: markOf(r.tw_win, r.tw_lose, r.tw_pend), us: markOf(r.us_win, r.us_lose, r.us_pend) }));
+    } catch { rows = []; status = 'offline'; }
+    rows.status = status; rows.wk = wk;
+    return rows;
+  }
   async function getVoteTally(date, market) {
     try {
       const t = await cached(`t:${date}:${market}`, TALLY_TTL, () => call('/rest/v1/rpc/vote_tally', { method: 'POST', body: { d: date, m: market } }));
@@ -156,9 +204,9 @@ function remoteBackend() {
   return {
     mode: 'remote', ...files,
     setGM(fn) { isGM = fn; },
-    syncMe, submitVote, getVoteTally, getLeaderboard,
+    syncMe, submitVote, getVoteTally, getLeaderboard, syncWeek, getWeekBoard,
     status: () => ({ online: Date.now() >= downUntil, auth: authState, badNick: lastBad }),
-    flushNow: () => { clearTimeout(timer); return flush(); },
+    flushNow: () => { clearTimeout(timer); clearTimeout(wTimer); return Promise.all([flush(), flushWeek()]); },
     _id: myId,
   };
 }
@@ -168,7 +216,7 @@ function mockBackend() {
   const VK = 'niuma-mock-votes-v1', votes = lsGet(VK) || {};
   return {
     mode: 'local-mock', ...files,
-    setGM() {}, syncMe() {}, flushNow: async () => {},
+    setGM() {}, syncMe() {}, syncWeek() {}, async getWeekBoard() { const r = []; r.status = 'ok'; r.wk = tpeWeekKey(); return r; }, flushNow: async () => {},
     async submitVote({ date, market, pick }) { const k = date + ':' + market; if (votes[k]) return { ok: false, reason: 'dup' }; votes[k] = pick; lsSet(VK, votes); return { ok: true }; },
     async getVoteTally(date, market) { const v = votes[date + ':' + market]; return { up: v === 'up' ? 1 : 0, down: v === 'down' ? 1 : 0 }; },
     async getLeaderboard(kind, me) { const rows = me ? [{ ...me, me: true }] : []; rows.status = 'ok'; return rows; },
