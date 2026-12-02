@@ -1,13 +1,13 @@
 /* 戶外小開放廣場（本機版）。不寫布局提示、不放 A 股、不自編心法。
    戰報入口只用同網域相對路徑。漲停資料沒接口時明確標「範例」或「資料更新中」。 */
 
-export const OUT_VER = 1;
+export const OUT_VER = 2;
 
 export const OUT_POS = {
-  board: { x: -12.5, y: 1.6, z: 16.0 },
-  screen: { x: 14.5, y: 3.6, z: 16.5 },
-  fountain: { x: 0, y: 0, z: 27 },
-  mail: { x: 6.0, y: 0, z: 6.5 },
+  board: { x: -8.6, y: 1.6, z: 12.2 },
+  screen: { x: 8.8, y: 3.6, z: 12.0 },
+  fountain: { x: -4.8, y: 0, z: 11.4 },
+  mail: { x: 5.0, y: 0, z: 8.8 },
   firework: { x: 0, y: 16, z: 18 },
   spawn: { x: 0, y: 0, z: 13.5 },
   exitStand: { x: 0, y: 0, z: 4.5 },
@@ -17,12 +17,12 @@ export const OUT_POS = {
   tower: { x: 0, y: 0, z: -8.2 },
 };
 
-// 站位：面向物件
+// 站位：面向物件（站在預設鏡頭能看到的位置）
 export const OUT_SPOTS = {
-  obboard: { spot: [-9.8, 16.0], f: [-1, 0], name: '每日戰報公告欄' },
-  obscreen: { spot: [11.2, 16.5], f: [1, 0], name: '本週猜盤總榜' },
-  ofountain: { spot: [0, 24.4], f: [0, 1], name: '噴泉心法' },
-  omail: { spot: [6.0, 8.2], f: [0, -1], name: '戶外郵筒' },
+  obboard: { spot: [-6.4, 12.2], f: [-1, 0], name: '每日戰報公告欄' },
+  obscreen: { spot: [6.6, 12.0], f: [1, 0], name: '本週猜盤總榜' },
+  ofountain: { spot: [-3.0, 12.2], f: [-1, 0], name: '噴泉心法' },
+  omail: { spot: [5.0, 10.6], f: [0, -1], name: '戶外郵筒' },
   ogate: { spot: [0, 13.5], f: [0, -1], name: '戶外廣場' },
   ogate_in: { spot: [0, 4.5], f: [0, -1], name: '走進大樓' },
   ogate_out: { spot: [0, 4.5], f: [0, 1], name: '走回戶外' },
@@ -53,6 +53,31 @@ export const ORBIT_KEYS = [
   { t: 21.6, x: -18.81, y: 23, z: 17.69 },
   { t: 24.0, x: 0.00, y: 22, z: 23.80 },
 ];
+
+/** 進場鏡頭：多角度短巡場（約 12.5 秒），最後拉近到角色背後，對齊 follow 鏡頭。 */
+export const INTRO_DUR = 12.5;
+export const INTRO_SHOTS = [
+  { t0: 0, t1: 3.2, p0: [18.5, 10.2, 24], p1: [14.2, 7.4, 21], l0: [-1, 4.2, 6], l1: [0, 5.5, -4] },
+  { t0: 3.2, t1: 6.4, p0: [-14, 2.6, 22], p1: [-10.2, 2.8, 18.5], l0: [-2, 1.8, 10], l1: [0, 2.4, 2] },
+  { t0: 6.4, t1: 9.1, p0: [13.5, 3.6, 17.5], p1: [8.2, 2.9, 13.2], l0: [4, 2.2, 8], l1: [0, 4.5, -4] },
+  { t0: 9.1, t1: 12.5, p0: [5.2, 6.8, 26], p1: [0, 6.85, 25.2], l0: [0, 2.4, 6], l1: [0, 1.6, 13.5] },
+];
+
+export function introCamAt(t) {
+  const shots = INTRO_SHOTS;
+  const last = shots[shots.length - 1];
+  const u = Math.max(0, Math.min(t, last.t1));
+  let s = shots[0];
+  for (let i = 0; i < shots.length; i++) if (u >= shots[i].t0) s = shots[i];
+  const span = Math.max(0.0001, s.t1 - s.t0);
+  let k = (u - s.t0) / span;
+  const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+  const lerp = (a, b) => a + (b - a) * e;
+  return {
+    x: lerp(s.p0[0], s.p1[0]), y: lerp(s.p0[1], s.p1[1]), z: lerp(s.p0[2], s.p1[2]),
+    lx: lerp(s.l0[0], s.l1[0]), ly: lerp(s.l0[1], s.l1[1]), lz: lerp(s.l0[2], s.l1[2]),
+  };
+}
 
 export const REPORT_HREF = {
   tw: '/tw-daily-report/',
@@ -411,7 +436,7 @@ export function installOutdoor(ctx) {
   }
 
   // 公告欄
-  const board = new THREE.Group(); board.position.set(OUT_POS.board.x, 0, OUT_POS.board.z); board.rotation.y = Math.PI / 2; group.add(board);
+  const board = new THREE.Group(); board.name = 'obboard'; board.position.set(OUT_POS.board.x, 0, OUT_POS.board.z); board.rotation.y = Math.PI / 2; group.add(board);
   box(.16, 3.2, .16, mats.metal, -1.7, 1.6, 0, board);
   box(.16, 3.2, .16, mats.metal, 1.7, 1.6, 0, board);
   box(3.8, .12, .2, mats.gold, 0, 3.15, 0, board);
@@ -421,7 +446,7 @@ export function installOutdoor(ctx) {
   hit('obboard', OUT_POS.board.x + 1.6, 1.5, OUT_POS.board.z, 3.2, 3.2, 2.8);
 
   // 大螢幕
-  const screen = new THREE.Group(); screen.position.set(OUT_POS.screen.x, 0, OUT_POS.screen.z); screen.rotation.y = -Math.PI / 2; group.add(screen);
+  const screen = new THREE.Group(); screen.name = 'obscreen'; screen.position.set(OUT_POS.screen.x, 0, OUT_POS.screen.z); screen.rotation.y = -Math.PI / 2; group.add(screen);
   box(.3, 5.2, .3, mats.metal, -2.9, 2.6, 0, screen);
   box(.3, 5.2, .3, mats.metal, 2.9, 2.6, 0, screen);
   box(6.2, .16, .3, goldG, 0, 5.3, 0, screen);
@@ -431,7 +456,7 @@ export function installOutdoor(ctx) {
   hit('obscreen', OUT_POS.screen.x - 1.8, 2.4, OUT_POS.screen.z, 3.4, 4.6, 3.2);
 
   // 噴泉
-  const ftn = new THREE.Group(); ftn.position.set(OUT_POS.fountain.x, 0, OUT_POS.fountain.z); group.add(ftn);
+  const ftn = new THREE.Group(); ftn.name = 'ofountain'; ftn.position.set(OUT_POS.fountain.x, 0, OUT_POS.fountain.z); group.add(ftn);
   cyl(2.2, 2.3, .28, 24, mats.stone, 0, .14, 0, ftn);
   cyl(1.85, 1.85, .16, 24, mats.gold, 0, .28, 0, ftn);
   const pond = new THREE.Mesh(keep(new THREE.CircleGeometry(1.7, 24)), mats.water);
@@ -439,18 +464,19 @@ export function installOutdoor(ctx) {
   cyl(.22, .28, .9, 12, mats.stone, 0, .7, 0, ftn);
   cyl(.55, .55, .08, 16, goldG, 0, 1.12, 0, ftn);
   const ftnSign = textTex(['噴泉心法', '生存課三張・已開啟'], { w: 1024, h: 320, size: 96, color: '#ffe3a0', border: '#3ef2ff' });
-  plane(2.4, .75, ftnSign, 0, 2.15, 0, ftn);
+  plane(2.6, .8, ftnSign, 0, 2.25, 0.55, ftn);
   hit('ofountain', OUT_POS.fountain.x, 1.2, OUT_POS.fountain.z, 4.2, 3.2, 4.2);
 
-  // 郵筒
-  const mail = new THREE.Group(); mail.position.set(OUT_POS.mail.x, 0, OUT_POS.mail.z); group.add(mail);
-  box(.55, 1.05, .4, std(0x8a1c28, { metalness: .4, roughness: .4 }), 0, .72, 0, mail);
-  box(.62, .1, .46, redG, 0, 1.28, 0, mail);
-  box(.28, .08, .08, mats.metal, 0, 1.05, .22, mail);
-  cyl(.04, .04, .35, 8, mats.metal, 0, 1.5, 0, mail);
-  const mailSign = textTex(['每日打卡', '走到即可上班'], { w: 512, h: 256, size: 72, color: '#ffe3a0', border: '#ff5468' });
-  plane(.7, .35, mailSign, 0, 1.72, 0.22, mail);
-  hit('omail', OUT_POS.mail.x, 0.9, OUT_POS.mail.z, 2.2, 2.4, 2.2);
+  // 郵筒（加大、加底座，預設鏡頭從角色後方也能一眼看到）
+  const mail = new THREE.Group(); mail.name = 'omail'; mail.position.set(OUT_POS.mail.x, 0, OUT_POS.mail.z); group.add(mail);
+  cyl(.5, .5, .14, 16, mats.gold, 0, .07, 0, mail);
+  box(.95, 1.55, .72, std(0x8a1c28, { metalness: .4, roughness: .38 }), 0, .95, 0, mail);
+  box(1.08, .16, .84, redG, 0, 1.78, 0, mail);
+  box(.48, .14, .14, mats.metal, 0, 1.32, .40, mail);
+  cyl(.07, .07, .55, 8, mats.metal, 0, 2.14, 0, mail);
+  const mailSign = textTex(['戶外郵筒', '每日打卡'], { w: 768, h: 320, size: 92, color: '#ffe3a0', border: '#ff5468' });
+  plane(1.45, .6, mailSign, 0, 2.52, 0.40, mail);
+  hit('omail', OUT_POS.mail.x, 1.2, OUT_POS.mail.z, 2.8, 3.4, 2.8);
 
   // 門口提示柱（不改既有門扇）
   const gateSign = textTex(['走進大樓', '也可再走回戶外'], { w: 768, h: 256, size: 84, color: '#9ff4ff', border: '#3ef2ff' });

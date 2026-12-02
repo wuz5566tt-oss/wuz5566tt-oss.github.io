@@ -310,7 +310,9 @@ export async function installBeautyFx(ctx) {
   }
 
   /* ----- 隱藏夜景天空／改地面 ----- */
+  const isPlazaObj = (o) => { let n = o; while (n) { if (n.name === 'outdoorPlaza') return true; n = n.parent; } return false; };
   streetClassic.traverse((o) => {
+    if (isPlazaObj(o)) return;
     if (o.isPoints) o.visible = false;
     if (o.isMesh && o.material && o.material.side === THREE.BackSide && o.geometry && o.geometry.type === 'SphereGeometry') o.visible = false;
   });
@@ -409,7 +411,8 @@ export async function installBeautyFx(ctx) {
     const isGround = o.isMesh && o.geometry && o.geometry.type === 'PlaneGeometry' && o.geometry.parameters && o.geometry.parameters.width >= 200;
     const isSky = o.isMesh && o.material && o.material.side === THREE.BackSide;
     const isBull = o.isGroup && o.position && Math.abs(o.position.x + 9.5) < 0.3 && Math.abs(o.position.z - 9) < 0.3;
-    if (isGround || isSky || isBull) return;
+    const isPlaza = o.name === 'outdoorPlaza';
+    if (isGround || isSky || isBull || isPlaza) return;
     o.visible = false;
   });
 
