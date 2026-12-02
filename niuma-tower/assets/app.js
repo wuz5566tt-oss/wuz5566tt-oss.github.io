@@ -2,13 +2,14 @@ import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
 import { GM_HASH } from './gm.js';
+import { backend as socialBackend, tpeWeekKey } from './social.js';
 import { SHOP, TABS, itemById, itemsInTab, cssHex } from './shop-catalog.js';
 import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js';
 import { DESK_LEVELS, DESK_ITEMS, DESK_DECOR, GUESS_WIN, GUESS_STREAK_STEP, GUESS_STREAK_CAP, WEEK_PT, normOffice, nextDesk, deskOf, itemUnlocked, guessPick, tipFor, decorOf, ownsDecor } from './office.js';
 import { LAB_RENDER, LAB_ICON, initLab, labTodos } from './lab.js';
 import { ACAD_RENDER, initAcademy, renderLecturerQuiz, shouldTour, startTour, acadTodos, acad, giftFirstCard } from './academy.js';
 import { normAcademy, hallById, hallCards, CARDS, FIRST_CARD } from './academy-logic.js';
-import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js';
+import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, weekBoardMount, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js';
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
@@ -348,9 +349,33 @@ function weekMarks() {
   }
   return marks;
 }
+/* ---- 本週猜盤總榜：讀 Supabase week_board（真實玩家）；GM 只讀不寫；連不上就空榜，不編造 ---- */
+let weekRemote = { hooked: false, rows: [], status: 'unhooked' };
+let weekLoadP = null, weekSig = '';
+function loadWeekBoard() {
+  if (weekLoadP) return weekLoadP;
+  weekLoadP = socialBackend.getWeekBoard().then(rows => {
+    weekRemote = { hooked: rows.status === 'ok', rows: Array.from(rows), status: rows.status };
+    const sig = JSON.stringify(weekRemote);
+    if (sig !== weekSig) { weekSig = sig; world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office }); }
+    return weekRemote;
+  }).catch(() => { weekRemote = { hooked: false, rows: [], status: 'offline' }; return weekRemote; })
+    .finally(() => setTimeout(() => { weekLoadP = null; }, 8000));
+  return weekLoadP;
+}
+function weekSync() {
+  if (isGM() || (S.career && S.career.testHook)) return; // GM、測試帳號不上榜
+  const wk = tpeWeekKey();
+  if (wk !== weekKey()) return; // 本機日期與台北週界線不同週時先不送，避免寫錯週
+  const m = weekMarks();
+  if (!(m.tw.n + m.tw.pending + m.us.n + m.us.pending)) return; // 還沒猜過就不上榜
+  const st = (S.office && S.office.guessStat) || {};
+  socialBackend.syncWeek({ wk, nick: horseName(S), fallback: S.vid, tw: m.tw, us: m.us, streak: st.streak | 0 });
+}
 function boardRows() {
-  // 還沒有多人週榜欄位：不編造其他玩家，空榜不把自己寫成第一名。
-  return [];
+  // 只用真實玩家資料；沒資料就是空榜，不編造
+  const rows = weekRemote.hooked ? weekRemote.rows.slice(0, 6) : [];
+  return rows.map((r, i) => ({ name: r.name, pts: r.pts, tw: r.tw, us: r.us, me: !!r.me, rank: i + 1 }));
 }
 function meBoard() {
   const st = (S.office && S.office.guessStat) || {};
@@ -490,6 +515,7 @@ const DOCK_SKIP = new Set(['checkin', 'fortune', 'onboard']); // 打卡／心法
 function buildDock() {
   $('#dockTrack').innerHTML = `<button data-zone="quests" data-direct="1" class="dock-main">${ICON.quests}<span>任務</span></button>`
     + `<button data-zone="shop" data-direct="1">${ICON.shop}<span>服裝</span></button>`
+    + `<button data-zone="leader" data-direct="1" data-uk-weekdock>${ICON.leader}<span>週榜</span></button>`
     + `<button data-zone="lift_${floor}">${ICON.elevator}<span>電梯</span></button>`
     + `<button data-zone="acmenu" data-direct="1">${ICON.acmenu}<span>選單</span></button>`;
   $('#dockTrack').querySelectorAll('button').forEach(b => b.onclick = () => (b.dataset.direct) ? openPanel(b.dataset.zone) : world && world.go(b.dataset.zone));
@@ -517,6 +543,7 @@ function refreshHud() {
   world && world.setNpcs && world.setNpcs(floor, npcView(floor)); // 3D 場景裡的任務 NPC（含可領標記）
   syncNextHint();
   finSync(); // 排行榜同步（防抖、GM 不送、連不上也不影響）
+  weekSync(); loadWeekBoard();
 }
 function addXP(n, coins = 0, el) {
   if (isGM()) return;
@@ -1358,8 +1385,8 @@ const RENDER = {
       </article>
     </section>`;
   },
-  weekboard(el) { el.innerHTML = weekBoardHTML('f4'); },
-  obscreen(el) { el.innerHTML = weekBoardHTML('plaza'); },
+  weekboard(el) { weekBoardMount(el, 'f4'); },
+  obscreen(el) { weekBoardMount(el, 'plaza'); },
   obboard(el) { el.innerHTML = boardPanelHTML(); },
   ofountain(el) { el.innerHTML = fountainPanelHTML(); bindFountainQuiz(el); },
 
@@ -2240,7 +2267,7 @@ var careerCtx = { get S() { return S; }, save, addXP, toast, blip, isGM, block: 
   results: () => resultsInfo(), prices: () => pricesInfo(), settled: (d, m) => !!marketResult(d, m), tpe: () => tpeFin(), weekKey: () => weekKey(), weekPts: () => weekPts(), weekMarks: () => weekMarks(),
   guessStat: () => (S.office && S.office.guessStat) || {}, PUBLIC_REPORTS, IG: LINE_ADD, LINE_ADD, LINE_ID, LEO_HEAD, lookDraft: null,
   needsLookIntro, afterLookIntro, needsLook, ensureResults, lastSession, isPanicDay: () => isPanicSession(today()),
-  markReportViewed, testHook: () => !!(S.career && S.career.testHook), weekBoardRows: () => ({ hooked: false, rows: [], status: 'unhooked' }) };
+  markReportViewed, testHook: () => !!(S.career && S.career.testHook), weekBoardRows: () => weekRemote, weekBoardLoad: () => loadWeekBoard() };
 initCareer(careerCtx);
 addEventListener('niuma-ad', () => openPanel('ukwall')); // 點 3D 廣告屏 → 外牆影音看板（加入 LINE wuzakakak）
 initFin({ get S() { return S; }, save, addXP, toast, blip, isGM, block: blockGmProgress, esc, refreshHud, PUBLIC_REPORTS,
