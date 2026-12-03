@@ -2453,7 +2453,7 @@ export async function create3D(canvas, hooks) {
     },
     setRank(i, name) { drawInd(name); },
     refresh(info) { refresh(info); }, directoryLabels() { return (lastInfo && lastInfo.floors || []).map(f => ({ num: f.num, name: f.name, open: !!f.open, here: !!f.here, label: f.here ? '你在這裡' : f.open ? '已開放' : f.status })); },
-    setLowMotion(on, tier) { if (outdoor) outdoor.applyTier(tier || detectFxTier(!!on), !!on); },
+    setLowMotion(on, tier) { if (outdoor) outdoor.applyTier(tier || detectFxTier(!!on), !!on); if (beauty && beauty.setLedAnim) beauty.setLedAnim(!on && (tier || detectFxTier(!!on)) !== 'low'); },
     setSkyMood(mood) { if (outdoor) outdoor.applySky(mood, { skyMat: outdoorSky && outdoorSky.material, fog: scene.fog, hemi: hemiL, moon, renderer }); },
     setPathStep(i) { if (outdoor) outdoor.setPathStep(i); },
     setFireworks(on) { if (outdoor) outdoor.setFireworks(!!on); },
