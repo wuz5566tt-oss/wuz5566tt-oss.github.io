@@ -617,6 +617,125 @@ export async function installBeautyFx(ctx) {
     });
   }
 
+  /* ----- v6 金融大樓外觀：落地窗幕牆＋指數跑馬燈（程式生成 canvas，單一材質；跑馬燈 3 片平面）
+     深藍灰低反射玻璃、淡金窗框、每層樓板線、少量暖白窗光；跑馬燈只放指數名稱與 ▲▼ 裝飾，沒有任何數字或點位。 */
+  let glassTex = null, glassMat = null, tickerTexs = [], ledAnimOn = true;
+  const PANE = 3.2;             // 一格窗寬（世界單位）
+  const TILE_P = 8, TILE_F = 4; // 一張貼圖 8 格寬 × 4 層高
+  const PX = 128;               // 每格像素
+  if (tower) {
+    const glassC = cvTex(TILE_P * PX, TILE_F * PX, (g, w, h) => {
+      for (let f = 0; f < TILE_F; f++) for (let p = 0; p < TILE_P; p++) {
+        const x0 = p * PX, y0 = f * PX;
+        const v = hsh(p * 3.1 + f * 7.7 + 2.3);
+        const gr = g.createLinearGradient(0, y0, 0, y0 + PX);
+        const lift = v * 8;
+        gr.addColorStop(0, `rgb(${70 + lift},${120 + lift},${166 + lift})`);   // 上緣：青灰（天光）
+        gr.addColorStop(0.55, `rgb(${42 + lift},${84 + lift},${130 + lift})`);
+        gr.addColorStop(1, `rgb(${26 + lift},${56 + lift},${98 + lift})`);
+        g.fillStyle = gr; g.fillRect(x0, y0, PX, PX);
+        // 樓板（窗台）帶：每層底部深色，頂緣細淡金線
+        g.fillStyle = '#101c30'; g.fillRect(x0, y0 + PX - 24, PX, 24);
+        g.fillStyle = '#d6c58e'; g.fillRect(x0, y0 + PX - 28, PX, 4);
+      }
+      // 窗框：細淡金直框（每格邊緣）＋每層樓板橫線
+      g.fillStyle = '#c8bd9e';
+      for (let p = 0; p <= TILE_P; p++) g.fillRect(p * PX - 4, 0, 8, h);
+      for (let f = 0; f <= TILE_F; f++) { g.fillStyle = '#9a834a'; g.fillRect(0, f * PX - 6, w, 12); g.fillStyle = '#ecd99c'; g.fillRect(0, f * PX - 6, w, 3); }
+    });
+    // 窗光：少量（約 18%）暖白、很淡的光，其餘全黑；上亮下暗，不用彩色
+    const glowC = cvTex(TILE_P * PX, TILE_F * PX, (g, w, h) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      for (let f = 0; f < TILE_F; f++) for (let p = 0; p < TILE_P; p++) {
+        if (hsh(p * 5.9 + f * 13.1 + 4.4) > 0.18) continue;
+        const x0 = p * PX + 8, y0 = f * PX + 6;
+        const gr = g.createLinearGradient(0, y0, 0, y0 + PX - 34);
+        gr.addColorStop(0, 'rgba(255,236,205,0.55)'); gr.addColorStop(1, 'rgba(255,224,180,0.12)');
+        g.fillStyle = gr; g.fillRect(x0, y0, PX - 16, PX - 34);
+      }
+    });
+    glassTex = glassC; glassTex.anisotropy = 8;
+    glowC.anisotropy = 4;
+    glassMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, map: glassTex, metalness: 0.12, roughness: 0.38, envMapIntensity: 0.32,
+      emissive: 0xfff0d8, emissiveMap: glowC, emissiveIntensity: 0.5,
+    });
+    keep(glassMat); keep(glassTex); keep(glowC);
+    // 每個樓層外殼：UV 依實際尺寸取整格數（寬 = 整數窗格、高 = 整數樓層），框線在每面對齊
+    const faceDims = (w, h, d) => [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; // px,nx,py,ny,pz,nz
+    tower.traverse((o) => {
+      const m = o.material;
+      if (!(o.isMesh && m && m.emissiveMap && m.isMeshStandardMaterial && o.geometry && o.geometry.type === 'BoxGeometry')) return;
+      const geo = o.geometry.clone();
+      const uv = geo.getAttribute('uv');
+      const dims = faceDims(o.scale.x, o.scale.y, o.scale.z);
+      const nFloor = Math.max(1, Math.round(o.scale.y / 3.4));
+      for (let f = 0; f < 6; f++) {
+        const [fw] = dims[f];
+        const nP = Math.max(1, Math.round(fw / PANE));
+        const side = (f === 0 || f === 1 || f === 4 || f === 5);
+        const su = side ? nP / TILE_P : 0.0001, sv = side ? nFloor / TILE_F : 0.0001;
+        for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); }
+      }
+      uv.needsUpdate = true;
+      o.geometry = geo; keep(geo);
+      o.material = glassMat; o.castShadow = false; o.receiveShadow = true;
+    });
+    // 指數跑馬燈 v7：加粗加亮，大門那條緊貼招牌上方；3 片平面。只放指數名稱＋▲▼ 裝飾＋「非投資建議」，沒有數字。
+    {
+      const NAMES = ['加權指數', '那斯達克', '標普500', '道瓊', '費城半導體', '日經225', '恆生'];
+      const mkTicker = (shift) => {
+        const names = NAMES.slice(shift).concat(NAMES.slice(0, shift));
+        const t = cvTex(3072, 256, (g, w, h) => {
+          g.fillStyle = '#050914'; g.fillRect(0, 0, w, h);
+          g.textBaseline = 'middle';
+          const FNT = (px) => `900 ${px}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
+          const items = names.map((n) => [n, '#ffffff']).concat([['非投資建議', '#f3d27a']]);
+          g.font = FNT(150);
+          let L = 0; for (const [t2] of items) L += g.measureText(t2).width + 220;
+          const k = Math.min(1.05, w / L), px = 150 * k;
+          g.font = FNT(px);
+          let x = 16;
+          for (const [t2, c] of items) {
+            g.fillStyle = c; g.fillText(t2, x, h / 2 + 4); x += g.measureText(t2).width + 28 * k;
+            g.font = FNT(px * 0.48);
+            g.fillStyle = '#e8a0a0'; g.fillText('▲', x, h / 2 + 2); x += g.measureText('▲').width + 6 * k;
+            g.fillStyle = '#a8d4b8'; g.fillText('▼', x, h / 2 + 2); x += g.measureText('▼').width + 36 * k;
+            g.font = FNT(px);
+          }
+          // 淡金外框＋淡青內線，讓整棟遠看也是一條清楚的 LED 帶
+          g.fillStyle = '#e8d090'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+          g.fillStyle = '#9fd8ff'; g.globalAlpha = 0.7; g.fillRect(0, 10, w, 4); g.fillRect(0, h - 14, w, 4); g.globalAlpha = 1;
+        });
+        t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(0.48, 1); keep(t);
+        return t;
+      };
+      // 先把門口 Logo 上移，招牌（y=8.2、高 2.75，頂約 9.58）與 Logo 之間騰出跑馬燈位置
+      tower.traverse((o) => {
+        if (o.isMesh && Math.abs(o.position.y - 11.15) < 0.08 && Math.abs(o.position.x) < 0.08) o.position.y = 13.55;
+      });
+      // [y, z(前緣), 寬, 高, 名稱起點, 速度]
+      // 大門：招牌正上方、略為向前，廣場／大門近拍一定入畫；中段：第一層金腰帶上方並向前，避開櫻花樹；樓頂加粗。
+      [[10.72, 0.42, 15.2, 2.20, 0, 0.010], [32.90, -0.55, 14.0, 2.25, 3, -0.008], [66.10, -2.55, 10.2, 2.05, 5, 0.012]].forEach(([y, z, w, h, sh, spd]) => {
+        const t = mkTicker(sh); t.offset.x = hsh(sh * 9.1); t.userData = { spd };
+        tickerTexs.push(t);
+        const tm = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); keep(tm);
+        const pl = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), tm); pl.position.set(0, y, z); tower.add(pl);
+      });
+      // 入口上方藍色霓虹拱
+      const neon = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.05, 6, segR * 2, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.8, 1.0).multiplyScalar(0.9) }));
+      neon.position.set(0, 6.25, 3.6); neon.scale.set(1, 0.3, 1); keep(neon.material); keep(neon.geometry); dressing.add(neon);
+    }
+  }
+
+  let tickLastT = 0;
+  function tickLed(t) {
+    if (!tickerTexs.length) return;
+    const dtt = Math.min(0.25, Math.max(0, t - tickLastT)); tickLastT = t;
+    if (!ledAnimOn) return;   // 低動態：停住
+    for (const tx of tickerTexs) tx.offset.x = ((tx.offset.x + tx.userData.spd * dtt) % 1 + 1) % 1;
+  }
+
   /* ----- 鏡面水面：倒影扭曲、光斑、焦散 ----- */
   const reflSize = high ? 1024 : mid ? 512 : 256;
   const water = new Reflector(new THREE.PlaneGeometry(96, 70), {
@@ -2122,6 +2241,7 @@ export async function installBeautyFx(ctx) {
     if (causticsTex) causticsTex.offset.set(tAll * 0.02, tAll * 0.014);
     swirlMat.opacity = 0.36 + Math.sin(tAll * 0.25) * 0.05;
     shaftMat.uniforms.uTime.value = tAll;
+    tickLed(tAll);
 
     fxU.uTime.value = tAll;
     camera.updateMatrixWorld();
@@ -2255,6 +2375,7 @@ export async function installBeautyFx(ctx) {
     render() { composer.render(); },
     shouldStartWalk(introT) { return introT >= 14.2 && !walkStarted && (walkStarted = true); },
     fps: () => fps,
+    setLedAnim(on) { ledAnimOn = !!on; },
     dispose() {},
   };
   window.__FX_READY__ = true;
