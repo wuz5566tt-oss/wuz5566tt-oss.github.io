@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04070a">
+<title>盤後流水線</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="盤後流水線">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body data-mode="app">
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="stage">
+
+  <main class="phone" id="phone">
+    <div class="screen" id="screen">
+      <div class="scan" aria-hidden="true"></div>
+
+      <header class="top">
+        <div class="top-row">
+          <div class="brand">
+            <span class="dot"></span>
+            <div>
+              <h1>台股盤後流水線</h1>
+              <p class="sub">資料日 <b id="tradeDate">—</b> · <span id="genAt"></span></p>
+            </div>
+          </div>
+          <div class="hdr-stats" aria-hidden="false">
+            <div><span>今日異常訊號數</span><b id="hsTotal">0</b></div>
+            <div><span>強訊號</span><b id="hsStrong">0</b></div>
+            <div><span>類別完成</span><b id="hsCats">0/3</b></div>
+            <div><span>觀察檔數</span><b id="hsWatch">0</b></div>
+          </div>
+          <div class="top-right">
+            <span class="demo-badge" id="demoBadge">範例資料</span>
+            <div class="btnrow">
+              <button class="lowbtn" id="lowBtn" type="button" aria-pressed="false">低動態：關</button>
+            </div>
+            <div class="clock" id="clock" title="本機現在時間">--:--:--</div>
+          </div>
+        </div>
+        <div class="notice" id="notice" hidden></div>
+        <ol class="stages" id="stages"></ol>
+        <div class="tape" aria-hidden="true"><div class="tape-in" id="tapeIn"></div></div>
+      </header>
+
+      <nav class="theme-bar" id="themeBar" aria-label="球體主題"></nav>
+
+      <section class="panel hero" id="hero">
+        <canvas id="orb" aria-label="訊號匯聚核心動畫"></canvas>
+        <div class="hud tl">訊號匯聚核心</div>
+        <div class="hud tr"><span class="demo-tag">範例資料</span></div>
+        <div class="alert-banner" id="alertBanner" aria-live="polite" hidden></div>
+        <div class="deco-note">球體為裝飾動畫，不代表資料</div>
+        <div class="hero-num">
+          <div class="big" id="bigTotal">0</div>
+          <div class="cap">今日訊號總數</div>
+        </div>
+        <div class="hero-stats">
+          <div><b id="statStrong">0</b><span>強訊號</span></div>
+          <div><b id="statCats">0/3</b><span>類別完成</span></div>
+          <div><b id="statWatch">0</b><span>觀察檔數</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="pFlow">
+        <div class="ph"><h2>訊號流水</h2><span class="demo-tag">範例資料</span></div>
+        <ul class="flow" id="flow"></ul>
+      </section>
+
+      <section class="panel" id="replayPanel">
+        <div class="ph"><h2>大盤盤後回放 <i>^TWII</i></h2><span class="demo-tag">範例資料</span></div>
+        <div class="replay-top"><div class="rnum" id="replayNum">+0.00%</div><div class="rleg">相對開盤 · 紅漲綠跌 · 示意走勢</div></div>
+        <canvas id="candle" class="c-candle" aria-label="大盤回放K線"></canvas>
+      </section>
+
+      <p class="rule-note">強度為當日候選內相對位置，不能跨日比較。</p>
+
+      <section class="panel big-panel" id="pBig">
+        <div class="ph"><h2>今日異常訊號數</h2><span class="demo-tag">範例資料</span></div>
+        <div class="bigv" id="bigV">0</div>
+        <div class="bigsub" id="bigSub"></div>
+        <div class="bigstats">
+          <div><span>強訊號</span><b id="bsStrong">0</b></div>
+          <div><span>類別完成</span><b id="bsCats">0/3</b></div>
+          <div><span>觀察檔數</span><b id="bsWatch">0</b></div>
+        </div>
+        <div class="capbar"><i id="capBar"></i></div>
+        <div class="capcap">類別完成進度</div>
+      </section>
+
+      <section class="panel sig-panel" id="pVp" data-cat="volume_price">
+        <div class="ph"><h2><span class="no">01</span>異常量價</h2><span class="demo-tag">範例資料</span></div>
+        <div class="viz"><canvas id="cVp" class="c-hist" aria-label="量比分布"></canvas><div class="vz-cap" id="capVp"></div></div>
+        <div class="list" id="listVp"></div>
+      </section>
+
+      <section class="panel sig-panel" id="pIn" data-cat="institutional">
+        <div class="ph"><h2><span class="no">02</span>法人買超</h2><span class="demo-tag">範例資料</span></div>
+        <div class="viz"><canvas id="cIn" class="c-line" aria-label="法人累計買超折線"></canvas>
+          <div class="legend" id="legIn"><span class="l1">外資</span><span class="l2">投信</span><span class="l3">自營商</span></div></div>
+        <div class="list" id="listIn"></div>
+      </section>
+
+      <section class="panel sig-panel" id="pPt" data-cat="ptt_sentiment">
+        <div class="ph"><h2><span class="no">03</span>PTT 情緒極端值</h2><span class="demo-tag">範例資料</span></div>
+        <div class="pt-body" id="ptBody">
+          <div class="gauge"><canvas id="cGauge" aria-label="情緒儀表"></canvas><div class="gnum"><b id="gaugeNum">0</b><span>最高強度</span></div></div>
+          <div class="heatwrap" id="heatWrap">
+            <div class="heat-rows"><span class="r1">追高</span><span class="r2">害怕錯過</span><span class="r3">恐慌</span></div>
+            <canvas id="cHeat" class="c-heat" aria-label="情緒熱力圖"></canvas>
+          </div>
+        </div>
+        <div class="heat-x" id="heatX"><span>盤前</span><span>盤中</span><span>盤後</span></div>
+        <div class="list" id="listPt"></div>
+      </section>
+
+      <section class="panel" id="pWatch">
+        <div class="ph"><h2>今日觀察名單</h2><span class="demo-tag">範例資料</span></div>
+        <p class="hint">只列觀察，不是買賣建議。</p>
+        <div class="watch" id="watch"></div>
+      </section>
+
+      <section class="panel" id="pCheck">
+        <div class="ph"><h2>下單前檢查清單</h2><span class="demo-tag">自我提醒</span></div>
+        <div class="check-head">
+          <div class="ring" id="ring"><span id="ringTxt">0/0</span></div>
+          <p>逐項勾選＝我已確認。這是給自己的提醒，不是任何價位或進出建議。</p>
+        </div>
+        <div class="chk-group do"><h3>該做</h3><div id="chkDo"></div></div>
+        <div class="chk-group dont"><h3>不做</h3><div id="chkDont"></div></div>
+        <div class="done-msg" id="doneMsg" hidden>檢查完成。最後的決定，由你自己負責。</div>
+      </section>
+
+      <footer class="foot">
+        <div class="foot-tag"><span>非投資建議</span><span>系統不下單</span><span>僅供學習</span></div>
+        <p id="disc">僅供學習，非投資建議；系統不下單、不喚單、不給價位。</p>
+        <p class="dim" id="footNote"></p>
+      </footer>
+    </div>
+  </main>
+
+</div>
+
+<nav class="tabbar" id="tabbar" aria-label="分頁快速跳轉">
+  <button class="tab" type="button" data-go="hero" aria-current="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-20 12 12)"/></svg><span>首頁</span></button>
+  <button class="tab" type="button" data-go="pVp"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg><span>量價</span></button>
+  <button class="tab" type="button" data-go="pIn"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/></svg><span>法人</span></button>
+  <button class="tab" type="button" data-go="pPt"><svg viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-5"/></svg><span>情緒</span></button>
+  <button class="tab" type="button" data-go="pWatch"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>名單</span></button>
+  <button class="tab" type="button" data-go="pCheck"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/></svg><span>檢查</span></button>
+</nav>
+<div id="rotate" role="alert"><div class="ph-ico"></div><b>請直向使用</b><span>這個畫面只提供直式，請把手機轉回直向</span></div>
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('portrait').catch(function(){});}catch(e){}</script>
+<script src="data.js"></script>
+<script src="orbs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

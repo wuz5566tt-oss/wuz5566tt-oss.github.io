@@ -1,0 +1,33 @@
+/* 手機 App 版：永遠直式、全螢幕鋪滿、單欄卡片、底部分頁列、安全區域 */
+html,body{min-height:100dvh;overscroll-behavior-y:none}
+body[data-mode="app"]{overflow-x:hidden;padding:0}
+body[data-mode="app"] .stage{display:block;min-height:100dvh;padding:0}
+body[data-mode="app"] .side,body[data-mode="app"] .hdr-stats,body[data-mode="app"] .big-panel,body[data-mode="app"] .rule-note{display:none}
+body[data-mode="app"] .phone{width:100%;max-width:none;height:auto;padding:0;border:0;border-radius:0}
+body[data-mode="app"] .screen{padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 82px);min-height:100dvh;gap:12px}
+body[data-mode="app"] .scan{position:fixed;inset:0;z-index:20}
+body[data-mode="app"] .top{position:relative;margin:0;padding:0 0 4px;background:none;backdrop-filter:none}
+body[data-mode="app"] .hero{height:340px}
+body[data-mode="app"] .hero-num{bottom:60px}
+body[data-mode="app"] .big{font-size:72px}
+body[data-mode="app"] .panel,body[data-mode="app"] .hero{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 8px)}
+body[data-mode="app"] .flow{height:150px}
+body[data-mode="app"] .theme-bar{margin:0 -12px;padding:1px 12px 3px}
+body[data-mode="app"] .stages li{font-size:10px}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(6,1fr);
+  padding:4px 4px calc(env(safe-area-inset-bottom,0px) + 4px);background:rgba(4,7,10,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);
+  box-shadow:0 -6px 24px rgba(0,0,0,.5)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--dim2);font-size:10px;padding:5px 0 3px;min-height:48px;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-current="true"]{color:var(--g)}
+.tab[aria-current="true"] svg{filter:drop-shadow(0 0 6px var(--g))}
+.tab[aria-current="true"]::before{content:"";position:absolute;top:-5px;left:30%;right:30%;height:2px;background:var(--g);box-shadow:0 0 8px var(--g);border-radius:2px}
+.tab:focus-visible{outline:2px solid var(--c);outline-offset:-2px}
+
+#rotate{display:none;position:fixed;inset:0;z-index:100;background:#04070a;color:var(--ink);align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:20px}
+#rotate .ph-ico{width:54px;height:92px;border:3px solid var(--g);border-radius:10px;box-shadow:0 0 18px var(--g);animation:rot 2.4s ease-in-out infinite}
+#rotate b{font-size:20px;letter-spacing:.14em;color:#fff}
+#rotate span{font-size:12px;color:var(--dim)}
+@keyframes rot{0%,30%{transform:rotate(-90deg)}70%,100%{transform:rotate(0)}}
+@media (orientation:landscape) and (max-height:520px){#rotate{display:flex}body[data-mode="app"] .screen,body[data-mode="app"] .tabbar{visibility:hidden}}

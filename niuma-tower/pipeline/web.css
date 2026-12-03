@@ -1,0 +1,41 @@
+/* 網頁版：永遠是寬版多欄儀表板（不出現手機框、沒有直式切換）。
+   視窗比 1040 窄時維持寬版結構，改成橫向捲動。 */
+body[data-mode="web"]{overflow-x:auto;overflow-y:auto}
+body[data-mode="web"] .stage{display:block;height:auto;min-height:100vh;padding:14px 10px;min-width:1024px}
+body[data-mode="web"] .side{display:none}
+body[data-mode="web"] .phone{width:100%;max-width:1380px;min-width:1004px;height:auto;margin:0 auto;padding:0}
+@media (min-width:1700px){body[data-mode="web"] .phone{max-width:1640px}}
+body[data-mode="web"] .screen{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;height:auto;overflow:visible;padding:0;background:transparent;align-items:stretch}
+body[data-mode="web"] .scan{display:block;position:fixed;inset:0;z-index:20}
+body[data-mode="web"] .top{grid-column:1/-1;order:0;position:relative;top:0;margin:0;padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+body[data-mode="web"] .top-row{align-items:center}
+body[data-mode="web"] .hdr-stats{display:flex;gap:8px;margin:0 14px 0 auto}
+body[data-mode="web"] .hdr-stats div{border:1px solid rgba(var(--gr),.22);border-radius:4px;padding:3px 12px;background:rgba(0,0,0,.28);min-width:84px}
+body[data-mode="web"] .hdr-stats span{display:block;font-size:10px;color:var(--dim)}
+body[data-mode="web"] .hdr-stats b{font-size:22px;color:var(--g);font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(var(--gr),.6)}
+body[data-mode="web"] .rule-note{display:none}
+body[data-mode="web"] .stages{grid-template-columns:repeat(6,auto);margin-top:8px;gap:6px}
+body[data-mode="web"] .stages li{display:flex;justify-content:center;gap:6px;align-items:center;padding:5px 8px;font-size:11px}
+body[data-mode="web"] .stages li::before{display:inline}
+body[data-mode="web"] .tape{margin-top:8px}
+body[data-mode="web"] .viz{margin-bottom:6px}
+body[data-mode="web"] .theme-bar{grid-column:1/-1;order:2}
+body[data-mode="web"] .big-panel{display:block;order:3;grid-column:span 3}
+body[data-mode="web"] #pVp{order:4;grid-column:span 3}
+body[data-mode="web"] #pIn{order:4;grid-column:span 3}
+body[data-mode="web"] #pPt{order:5;grid-column:span 3}
+body[data-mode="web"] .hero{order:6;grid-column:span 8;height:540px}
+body[data-mode="web"] #replayPanel{order:8;grid-column:1/-1}
+body[data-mode="web"] #pFlow{order:7;grid-column:span 4}
+body[data-mode="web"] #pWatch{order:9;grid-column:span 8}
+body[data-mode="web"] #pCheck{order:10;grid-column:span 4}
+body[data-mode="web"] #pCheck .chk-group{display:block}
+body[data-mode="web"] .foot{order:12;grid-column:1/-1}
+body[data-mode="web"] .hero-num{display:none}
+body[data-mode="web"] .sig-panel .list{max-height:250px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--gr),.4) transparent}
+body[data-mode="web"] .flow{height:auto;min-height:250px;max-height:400px}
+body[data-mode="web"] .c-hist{height:84px}
+body[data-mode="web"] .c-line{height:100px}
+body[data-mode="web"] .big-panel .bigv{font-size:88px}
+body[data-mode="web"] .watch{grid-template-columns:repeat(4,1fr)}
+body[data-mode="web"] .tabbar,body[data-mode="web"] #rotate{display:none}
