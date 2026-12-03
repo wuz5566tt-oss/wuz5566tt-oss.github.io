@@ -31,9 +31,9 @@
   var CHECK_DONT = ['因為怕錯過而追高', '只聽別人報的明牌就動作', '一次把資金全部投入', '在情緒激動時做決定'];
 
   var D = null, usingDemo = true, fallbackNote = '';
-  var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reducedMq = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = !!(reducedMq && reducedMq.matches);
   var low = reduced;
-  try { if (localStorage.getItem('pl_low') === '1') low = true; if (localStorage.getItem('pl_low') === '0' && !reduced) low = false; } catch (e) {}
   var stageNow = 5, hasExtras = false;
 
   /* ---------- 工具 ---------- */
@@ -572,20 +572,17 @@
   var FONT = '10px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
 
   /* ---- 黑洞環球體 ---- */
-  var orbState = { mx: 0, my: 0 }, orbCv = null, theme = 'hole', wide = false;
+  var orbState = { mx: 0, my: 0 }, orbCv = null, theme = 'combo', wide = false;
   function orbMain(o, t) { if (theme === 'hole') orbDraw(o, t); else window.PL_ORBS[theme].draw(o, t, orbState); }
   function setTheme(id, persist) {
-    if (!(id === 'hole' || (window.PL_ORBS && window.PL_ORBS[id]))) id = 'hole';
+    if (!(id === 'hole' || (window.PL_ORBS && window.PL_ORBS[id]))) id = 'combo';
     theme = id; document.body.dataset.theme = id;
-    if (orbCv) { orbCv.ps = orbCv.ring = orbCv.pu = orbCv.dc = orbCv.ob = orbCv.fl = null; if (low) orbCv.draw(orbCv, 8.0); }
+    if (orbCv) { orbCv.ps = orbCv.ring = orbCv.pu = orbCv.dc = orbCv.ob = orbCv.fl = orbCv.cb = null; if (low) orbCv.draw(orbCv, 8.0); }
     document.querySelectorAll('.tchip[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.t === id); });
     $('#hero').classList.toggle('ecg-mode', id === 'ecg');
     if (persist) { try { localStorage.setItem('pl_theme', id); } catch (e) {} }
   }
-  function buildThemeBar() {
-    $('#themeBar').innerHTML = window.PL_ORB_ORDER.map(function (k) { return '<button type="button" class="tchip" data-t="' + k + '" aria-pressed="false">' + window.PL_ORB_NAMES[k] + '</button>'; }).join('');
-    $('#themeBar').addEventListener('click', function (e) { var b = e.target.closest('.tchip'); if (b) setTheme(b.dataset.t, true); });
-  }
+  function buildThemeBar() { /* 畫面不再提供主題切換 */ }
   function setWide(v, persist) {
     wide = v; document.body.classList.toggle('wide', v);
     setTimeout(function () { cvs.forEach(function (o) { o.resize && o.resize(); }); }, 60);
@@ -823,12 +820,10 @@
     tick(); if (!low) setInterval(function () { if (!document.hidden) tick(); }, 1100);
   }
 
-  /* ---------- 低動態開關 ---------- */
-  function setLow(v, persist) {
-    low = v; document.body.classList.toggle('low', v);
-    var b = $('#lowBtn'); b.setAttribute('aria-pressed', v); b.textContent = '低動態：' + (v ? '開' : '關');
-    if (persist) { try { localStorage.setItem('pl_low', v ? '1' : '0'); } catch (e) {} }
-    if (v) { staticAll(); } else { start(); }
+  /* ---------- 低動態：只跟系統「減少動態」走 ---------- */
+  function setLow(v) {
+    low = !!v; document.body.classList.toggle('low', low);
+    if (low) { staticAll(); } else { start(); }
   }
 
   /* ---------- 啟動 ---------- */
@@ -843,10 +838,13 @@
     } else if (!(D.demo_extras && D.demo_extras.ptt_heat)) {
       $('#heatWrap').style.display = 'none'; $('#heatX').style.display = 'none'; $('#ptBody').style.gridTemplateColumns = '1fr'; $('#ptBody').querySelector('.gauge').style.margin = '0 auto'; $('#ptBody').querySelector('.gauge').style.width = '150px';
     }
-    var b = $('#lowBtn'); b.addEventListener('click', function () { setLow(!low, true); });
-    buildThemeBar(); var qs = new URLSearchParams(location.search), th = qs.get('theme'), sv = null;
-    try { sv = localStorage.getItem('pl_theme'); } catch (e) {}
+    if (reducedMq) {
+      var onReduce = function (e) { setLow(!!(e && e.matches)); };
+      if (reducedMq.addEventListener) reducedMq.addEventListener('change', onReduce);
+      else if (reducedMq.addListener) reducedMq.addListener(onReduce);
+    }
     if ($('#tabbar')) initTabs();
+    var qs = new URLSearchParams(location.search), th = qs.get('theme');
     tickClock(); setInterval(tickClock, 1000);
     setInterval(showAlert, 11000); setTimeout(showAlert, 3500);
     orbCv = mkCanvas($('#orb'), orbMain);
@@ -857,8 +855,9 @@
       if (D.demo_extras && D.demo_extras.ptt_heat) mkCanvas($('#cHeat'), heatDraw);
     }
     var sc = $('#hero'); sc.addEventListener('pointermove', function (e) { var r = sc.getBoundingClientRect(); orbState.mx = (e.clientX - r.left) / r.width * 2 - 1; orbState.my = (e.clientY - r.top) / r.height * 2 - 1; });
-    setTheme(th || sv || 'hole', false); setWide(document.body.dataset.mode === 'web', false);
-    setLow(low, false);
+    setTheme((th && (th === 'hole' || (window.PL_ORBS && window.PL_ORBS[th]))) ? th : 'combo', false);
+    setWide(document.body.dataset.mode === 'web', false);
+    setLow(low);
     window.__ready = true;
   });
 })();

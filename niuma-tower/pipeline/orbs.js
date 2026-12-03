@@ -238,7 +238,102 @@
       c.globalCompositeOperation = 'source-over';
     }
   };
+
+  /* 合成預設：粒子環球的環帶材質 + 多環軌道與繞行光點，單一效果自動播放 */
+  ORBS.combo = {
+    name: '軌道環球',
+    draw: function (o, t, st) {
+      var c = o.ctx, W = o.w, H = o.h;
+      if (!o.cb) {
+        var r = rng(31), i, N = mobile() ? 1600 : 3200, ps = [], ls = [];
+        for (i = 0; i < N; i++) ps.push({ th: r() * TAU, ph: r() * TAU, rho: 0.55 + 0.45 * Math.sqrt(r()), sp: 0.12 + r() * 0.22, s: 0.7 + r() * 1.4, w: r() });
+        for (i = 0; i < 72; i++) ls.push({ ph: i / 72 * TAU, w: r() });
+        var rings = [], Nd = mobile() ? 220 : 480, dust = [];
+        for (i = 0; i < 7; i++) rings.push({ a: .62 + r() * .48, b: .32 + r() * .42, rx: r() * 3, ry: r() * 3, rz: r() * 3, vx: (r() - .5) * .4, vy: (r() - .5) * .4, vz: (r() - .5) * .28, v: (r() > .5 ? 1 : -1) * (.45 + r() * .7), gold: r() > .4, th: 1.3 + r() * 1.8 });
+        for (i = 0; i < Nd; i++) { var a = r() * TAU, rr = .35 + Math.pow(r(), .6) * 1.15; dust.push({ x: Math.cos(a) * rr, y: (r() - .5) * .9, z: Math.sin(a) * rr, w: r() }); }
+        o.cb = { ps: ps, ls: ls, rings: rings, dust: dust };
+      }
+      var cx = W * 0.5 + st.mx * 9, cy = H * 0.48 + st.my * 7, m = Math.min(W, H);
+      var Ro = m * 0.46, Rt = m * 0.30, rr = Rt * 0.48, f = m * 2.4;
+      var ax = 0.58 + 0.12 * Math.sin(t * 0.41) + st.my * 0.12;
+      var ay = t * 0.11 + 0.22 * Math.sin(t * 0.29) + st.mx * 0.16;
+      var i, k, p, q, prev, cur;
+      c.clearRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over';
+      var bg = c.createRadialGradient(cx, cy, 0, cx, cy, Ro * 1.25);
+      bg.addColorStop(0, 'rgba(80,70,90,.55)'); bg.addColorStop(.45, 'rgba(30,36,60,.4)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = bg; c.beginPath(); c.arc(cx, cy, Ro * 1.25, 0, TAU); c.fill();
+      c.globalCompositeOperation = 'lighter';
+      var g = c.createRadialGradient(cx, cy, Rt * 0.2, cx, cy, Ro * 1.15);
+      g.addColorStop(0, 'rgba(160,180,255,.16)'); g.addColorStop(.55, 'rgba(255,170,70,.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+      // 粒子環帶：細絲
+      c.lineWidth = 0.6;
+      for (i = 0; i < o.cb.ls.length; i++) {
+        var L = o.cb.ls[i], ph = L.ph + t * (0.18 + L.w * 0.1);
+        c.beginPath();
+        for (k = 0; k <= 22; k++) {
+          var th = k / 22 * TAU, rad = Rt + rr * Math.cos(th);
+          q = proj(rad * Math.cos(ph), rr * Math.sin(th), rad * Math.sin(ph), ax, ay, cx, cy, f);
+          if (k === 0) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]);
+        }
+        c.strokeStyle = 'rgba(200,222,255,' + (0.14 + 0.12 * L.w) + ')'; c.stroke();
+      }
+      // 粒子環帶：粒子
+      for (i = 0; i < o.cb.ps.length; i++) {
+        p = o.cb.ps[i]; var ph2 = p.ph + t * p.sp, rad2 = Rt + rr * p.rho * Math.cos(p.th);
+        q = proj(rad2 * Math.cos(ph2), rr * p.rho * Math.sin(p.th), rad2 * Math.sin(ph2), ax, ay, cx, cy, f);
+        var a = Math.max(0.10, Math.min(1, 0.75 - q[2] / (Rt * 2.4))) * (0.55 + 0.45 * Math.sin(t * 1.5 + p.w * 30));
+        c.fillStyle = p.w > .85 ? 'rgba(255,255,255,' + a + ')' : p.w > .35 ? 'rgba(205,220,255,' + a * .8 + ')' : 'rgba(150,170,230,' + a * .7 + ')';
+        var sz = p.s * q[3] * 1.35; c.fillRect(q[0], q[1], sz, sz);
+      }
+
+      // 疏星塵（襯軌道）
+      for (i = 0; i < o.cb.dust.length; i++) {
+        var d = o.cb.dust[i];
+        q = proj(d.x * Ro, d.y * Ro, d.z * Ro, ax, ay + t * .03 * (d.w + .3), cx, cy, f);
+        c.fillStyle = 'rgba(255,220,170,' + (0.08 + 0.24 * d.w * (0.6 + 0.4 * Math.sin(t * 2 + d.w * 40))) + ')';
+        c.fillRect(q[0], q[1], 1.15, 1.15);
+      }
+
+      // 多環軌道 + 繞行光點
+      c.lineCap = 'round';
+      for (k = 0; k < o.cb.rings.length; k++) {
+        var rg = o.cb.rings[k], head = t * rg.v * 1.8, seg = 84;
+        var rx = rg.rx + t * rg.vx * 2, ry = rg.ry + t * rg.vy * 2, rz = rg.rz + t * rg.vz * 2;
+        var cxr = Math.cos(rx), sxr = Math.sin(rx), cyr = Math.cos(ry), syr = Math.sin(ry), czr = Math.cos(rz), szr = Math.sin(rz);
+        prev = null;
+        var hx, hy, hd, glow = 0;
+        for (i = 0; i <= seg; i++) {
+          var u = i / seg * TAU, x = rg.a * Ro * Math.cos(u), y = rg.b * Ro * Math.sin(u), z = 0;
+          var y1 = y * cxr, z1 = y * sxr, x2 = x * cyr + z1 * syr, z2 = -x * syr + z1 * cyr, x3 = x2 * czr - y1 * szr, y3 = x2 * szr + y1 * czr;
+          q = proj(x3, y3, z2, ax, ay, cx, cy, f);
+          cur = [q[0], q[1], q[2], q[3]];
+          if (prev) {
+            var d2 = ((u - head) % TAU + TAU) % TAU; if (rg.v < 0) d2 = TAU - d2;
+            var al = 0.12 + 0.88 * Math.exp(-d2 * 0.9), depth = Math.max(.35, 1 - cur[2] / (Ro * 2.2));
+            c.strokeStyle = (rg.gold ? 'rgba(255,150,40,' : 'rgba(255,200,120,') + (al * .22 * depth) + ')';
+            c.lineWidth = rg.th * 4.0; c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(cur[0], cur[1]); c.stroke();
+            c.strokeStyle = (rg.gold ? 'rgba(255,225,170,' : 'rgba(255,255,255,') + (al * depth) + ')';
+            c.lineWidth = rg.th * (0.6 + al); c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(cur[0], cur[1]); c.stroke();
+            if (al > glow) { glow = al; hx = cur[0]; hy = cur[1]; hd = depth; }
+          }
+          prev = cur;
+        }
+        if (hx != null) {
+          var bead = 2.4 + glow * 4.2;
+          c.fillStyle = rg.gold ? 'rgba(255,230,180,' + (0.55 + 0.4 * glow) + ')' : 'rgba(255,255,255,' + (0.6 + 0.4 * glow) + ')';
+          c.beginPath(); c.arc(hx, hy, bead, 0, TAU); c.fill();
+          c.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.4 * glow) + ')';
+          c.beginPath(); c.arc(hx, hy, bead * 0.35, 0, TAU); c.fill();
+        }
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+  };
+
   window.PL_ORBS = ORBS;
-  window.PL_ORB_ORDER = ['hole', 'ring', 'pulse', 'disc', 'orbits', 'field', 'ecg'];
-  window.PL_ORB_NAMES = { hole: '黑洞環', ring: '粒子環球', pulse: '脈動球', disc: '吸積盤', orbits: '多環軌道', field: '磁力線', ecg: '心電波' };
+  window.PL_ORB_ORDER = ['combo', 'hole', 'ring', 'pulse', 'disc', 'orbits', 'field', 'ecg'];
+  window.PL_ORB_NAMES = { combo: '軌道環球', hole: '黑洞環', ring: '粒子環球', pulse: '脈動球', disc: '吸積盤', orbits: '多環軌道', field: '磁力線', ecg: '心電波' };
 })();

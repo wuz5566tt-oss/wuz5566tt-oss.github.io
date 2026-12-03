@@ -275,3 +275,6 @@ body[data-theme="field"] .bg-grid{background:radial-gradient(60% 50% at 50% 0%,r
 .ptt-d i{display:block;width:70%;max-width:16px;min-height:2px;background:linear-gradient(180deg,var(--c),rgba(var(--cr),.3));box-shadow:0 0 8px rgba(var(--cr),.4)}
 .ptt-d em{font-size:9px;color:var(--ink);font-style:normal;margin-top:2px}
 .ptt-d s{font-size:9px;color:var(--dim2);text-decoration:none}
+
+/* 不再提供日常切換：主題列與低動態鈕已自頁面移除 */
+.theme-bar,.lowbtn,.tchip{display:none !important}
