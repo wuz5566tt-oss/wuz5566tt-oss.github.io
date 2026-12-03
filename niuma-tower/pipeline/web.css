@@ -32,10 +32,16 @@ body[data-mode="web"] #pCheck{order:10;grid-column:span 4}
 body[data-mode="web"] #pCheck .chk-group{display:block}
 body[data-mode="web"] .foot{order:12;grid-column:1/-1}
 body[data-mode="web"] .hero-num{display:none}
-body[data-mode="web"] .sig-panel .list{max-height:250px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--gr),.4) transparent}
+body[data-mode="web"] .sig-panel .list{max-height:340px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(var(--gr),.4) transparent}
 body[data-mode="web"] .flow{height:auto;min-height:250px;max-height:400px}
 body[data-mode="web"] .c-hist{height:84px}
 body[data-mode="web"] .c-line{height:100px}
 body[data-mode="web"] .big-panel .bigv{font-size:88px}
 body[data-mode="web"] .watch{grid-template-columns:repeat(4,1fr)}
 body[data-mode="web"] .tabbar,body[data-mode="web"] #rotate{display:none}
+body[data-mode="web"] #pAux{order:5;grid-column:1/-1}
+body[data-mode="web"] .aux-grid{grid-template-columns:repeat(3,1fr)}
+body[data-mode="web"] .hero .taiex,body[data-mode="web"] #heroTaiex{display:none !important}
+body[data-mode="web"] .meta-line{margin-top:8px}
+body[data-mode="web"] .demo-badge{max-width:22em}
+body[data-mode="web"] #pPt .list{max-height:none}

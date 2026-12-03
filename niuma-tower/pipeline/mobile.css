@@ -31,3 +31,8 @@ body[data-mode="app"] .stages li{font-size:10px}
 #rotate span{font-size:12px;color:var(--dim)}
 @keyframes rot{0%,30%{transform:rotate(-90deg)}70%,100%{transform:rotate(0)}}
 @media (orientation:landscape) and (max-height:520px){#rotate{display:flex}body[data-mode="app"] .screen,body[data-mode="app"] .tabbar{visibility:hidden}}
+body[data-mode="app"] .hero.has-taiex{height:380px}
+body[data-mode="app"] .hero.has-taiex .hero-num{bottom:96px}
+body[data-mode="app"] #bigTaiex{display:none !important}
+body[data-mode="app"] .demo-badge{max-width:42vw;font-size:10px}
+body[data-mode="app"] .aux-grid{grid-template-columns:1fr}

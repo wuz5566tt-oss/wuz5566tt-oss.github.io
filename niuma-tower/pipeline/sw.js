@@ -1,5 +1,5 @@
 /* 離線快取：只快取本機（同源）檔案。資料檔採「網路優先、失敗用快取」，其餘採「快取優先、背景更新」。 */
-var VER = 'pipeline-v4';
+var VER = 'pipeline-v5';
 var FILES = ['./mobile.html', './style.css', './mobile.css', './app.js', './orbs.js', './data.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/icon-180.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VER).then(function (c) { return c.addAll(FILES).then(function () { return c.add('./postclose_latest.json').catch(function () {}); }); }).then(function () { return self.skipWaiting(); })); });

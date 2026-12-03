@@ -13,19 +13,19 @@
   var METRIC_LABEL = {
     close: '收盤價', pct_change: '漲跌幅', vol_ratio: '量比', volume_lots: '成交量', avg20_volume_lots: '20日均量',
     trading_value: '成交值', margin_balance_lots: '融資餘額', margin_balance_chg_lots: '融資增減',
-    net_buy_lots: '買超張數', vol_share_pct: '占成交量', est_net_buy_amount: '估算買超金額',
-    consecutive_buy_days: '連續買超', three_inst_net_lots: '三大法人合計', institution: '法人別',
+    net_buy_lots: '買超張數', vol_share_pct: '買超占成交比', est_net_buy_amount: '估算買超金額',
+    consecutive_buy_days: '連買天數', three_inst_net_lots: '三大法人合計', institution: '法人別',
     foreign_streak: '外資連買', trust_streak: '投信連買', dealer_streak: '自營商連買',
-    // 範例資料舊 key（相容）
-    volume_ratio: '量比', change_pct: '漲跌幅', net_buy_amount: '買超金額', consecutive_days: '連買', mention_rate: '討論度'
+    vs_index_pct: '超額漲跌',
+    volume_ratio: '量比', change_pct: '漲跌幅', net_buy_amount: '買超金額', consecutive_days: '連買天數', mention_rate: '討論度'
   };
   var INST_NAME = { foreign: '外資', trust: '投信', dealer: '自營商' };
   var PRIMARY = {
-    volume_price: ['pct_change', 'vol_ratio', 'close', 'trading_value', 'change_pct', 'volume_ratio'],
-    institutional: ['net_buy_lots', 'est_net_buy_amount', 'consecutive_buy_days', 'pct_change', 'net_buy_amount', 'consecutive_days'],
+    volume_price: ['vol_ratio', 'pct_change', 'volume_ratio', 'change_pct', 'close', 'trading_value'],
+    institutional: ['vol_share_pct', 'consecutive_buy_days', 'consecutive_days', 'net_buy_lots', 'est_net_buy_amount', 'pct_change'],
     ptt_sentiment: ['mention_rate']
   };
-  var SIGN_KEYS = { pct_change: 1, change_pct: 1, margin_balance_chg_lots: 1 };
+  var SIGN_KEYS = { pct_change: 1, change_pct: 1, margin_balance_chg_lots: 1, vs_index_pct: 1 };
   var IS_WEB = document.body.dataset.mode === 'web', PANEL_LIMIT = IS_WEB ? 99 : 5, WATCH_LIMIT = IS_WEB ? 99 : 8;
   var CHECK_DO = ['先看過今日盤後戰報', '確認資料日期是最近一個交易日', '寫下自己能承受的最大虧損', '寫下這次觀察的理由'];
   var CHECK_DONT = ['因為怕錯過而追高', '只聽別人報的明牌就動作', '一次把資金全部投入', '在情緒激動時做決定'];
@@ -44,6 +44,31 @@
   function lvl(label) { return label === '強' ? 's' : label === '中' ? 'm' : 'w'; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function safePath(p) { return typeof p === 'string' && /^(\.{1,2}\/)*[\w\-.\/]+$/.test(p) && !/^[a-z][a-z0-9+.-]*:/i.test(p) && p.indexOf('//') !== 0; }
+
+  function hasVal(v) { return v !== undefined && v !== null && v !== ''; }
+  function num(v) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v);
+    return null;
+  }
+  function pick(obj, keys) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    for (var i = 0; i < keys.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(obj, keys[i]) && hasVal(obj[keys[i]])) return obj[keys[i]];
+    }
+    return undefined;
+  }
+  function pickNum(obj, keys) { return num(pick(obj, keys)); }
+  function firstObj(list) {
+    for (var i = 0; i < list.length; i++) { if (list[i] && typeof list[i] === 'object' && !Array.isArray(list[i])) return list[i]; }
+    return null;
+  }
+  function chgClass(v) { return v > 0 ? 'up' : v < 0 ? 'dn' : 'flat'; }
+  function dispCode(s) {
+    if (s && hasVal(s.code)) return String(s.code);
+    if (s && (s.target_type === 'market' || /加權/.test(s.name || ''))) return 'TAIEX';
+    return '';
+  }
 
   /* ---------- 載入資料 ---------- */
   function applyDemoVariant(d, v) {
@@ -66,7 +91,7 @@
     }
     return fetch(path, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (j) { if (!valid(j)) throw 1; return { d: j, demo: CFG.treatFileAsLive === true ? false : j.mode !== 'live', note: '' }; })
-      .catch(function () { return { d: clone(window.PIPELINE_DEMO), demo: true, note: '未讀到盤後資料檔，已改用範例資料' }; });
+      .catch(function () { return { d: clone(window.PIPELINE_DEMO), demo: true, note: '未讀到盤後資料檔，已改用內建示範內容' }; });
   }
 
   /* ---------- 渲染：文字區 ---------- */
@@ -77,39 +102,182 @@
     if (typeof v !== 'number') return '';
     var un = (u && u[k]) || '';
     var plus = SIGN_KEYS[k] && v > 0 ? '+' : '';
-    return '<span>' + (METRIC_LABEL[k] || '指標') + ' <b>' + plus + fmt(v) + esc(un) + '</b></span>';
+    var lab = METRIC_LABEL[k];
+    if (!lab) return '';
+    var cls = SIGN_KEYS[k] ? ' class="chg ' + chgClass(v) + '"' : '';
+    return '<span>' + lab + ' <b' + cls + '>' + plus + fmt(v) + esc(un) + '</b></span>';
+  }
+  function vsIndexVal(s) {
+    var v = pickNum(s, ['vs_index_pct']);
+    if (v == null) v = pickNum(s.metrics || {}, ['vs_index_pct']);
+    return v;
+  }
+  function yesterdayFlag(s) {
+    var keys = ['appeared_yesterday', 'seen_yesterday', 'also_yesterday', 'in_yesterday', 'yesterday_also', 'repeat_yesterday', 'hit_yesterday'];
+    var v = pick(s, keys);
+    if (v == null) v = pick(s.metrics || {}, keys);
+    return v === true || v === 1 || v === 'true' || v === '是';
+  }
+  var TYPE_LABEL = {
+    volume_spike: '放量', price_volume_divergence: '價量背離', big_move: '大幅漲跌',
+    inst_foreign_buy: '外資買超', inst_trust_buy: '投信買超', inst_dealer_buy: '自營商買超',
+    inst_consecutive_buy: '法人連續買超', ptt_chase_extreme: '追高極端',
+    ptt_fomo_extreme: '害怕錯過極端', ptt_panic_extreme: '恐慌極端'
+  };
+  function yesterdayHtml(s) {
+    if (!yesterdayFlag(s)) return '';
+    var labs = [];
+    (s.yesterday_signal_types || []).forEach(function (tp) { if (TYPE_LABEL[tp]) labs.push(TYPE_LABEL[tp]); });
+    return '<span class="yday">昨日也出現' + (labs.length ? '（' + labs.join('、') + '）' : '') + '</span>';
   }
   function sigRow(s, cat) {
-    var code = s.code ? esc(s.code) : '^TWII';
+    var code = dispCode(s);
+    var codeHtml = code ? '<i>' + esc(code) + '</i>' : '';
     if (s.status !== 'ok') {
-      return '<div class="sig failed"><div class="sig-h"><b>' + esc(s.name) + '</b><i>' + code + '</i><span class="lbl">' + esc(s.signal_label || '') + '</span></div>' +
+      return '<div class="sig failed"><div class="sig-h"><b>' + esc(s.name) + '</b>' + codeHtml + '<span class="lbl">' + esc(s.signal_label || '') + '</span></div>' +
         '<div class="sig-m"><span class="fail">抓取失敗</span><span>不補舊資料，等待下次更新</span></div></div>';
     }
-    var m = s.metrics || {}, u = s.metrics_units || {}, pri = (PRIMARY[cat] || []).filter(function (k) { return k in m; }).slice(0, 4);
-    var rest = Object.keys(m).filter(function (k) { return pri.indexOf(k) < 0; });
+    var m = s.metrics || {}, u = s.metrics_units || {}, pri = (PRIMARY[cat] || []).filter(function (k) { return k in m; });
+    var rest = Object.keys(m).filter(function (k) { return pri.indexOf(k) < 0 && k !== 'vs_index_pct'; });
     var L = lvl(s.strength_label);
-    return '<div class="sig"><div class="sig-h"><b>' + esc(s.name) + '</b><i>' + code + '</i><span class="lbl">' + esc(s.signal_label) + '</span></div>' +
-      '<div class="sig-b"><div class="bar st-' + L + '"><span style="--w:' + s.strength + '%"></span></div><em class="st st-' + L + '">' + esc(s.strength_label) + ' ' + s.strength + '</em></div>' +
-      '<div class="sig-m">' + pri.map(function (k) { return metricChip(k, m[k], u); }).join('') +
+    var vs = vsIndexVal(s);
+    var yday = yesterdayFlag(s);
+    var priHtml = pri.map(function (k) { return metricChip(k, m[k], u); }).join('');
+    var extraBits = '';
+    if (vs != null) extraBits += '<span>超額漲跌 <b class="chg ' + chgClass(vs) + '">' + (vs > 0 ? '+' : '') + fmt(vs) + '%</b></span>';
+    extraBits += yesterdayHtml(s);
+    var ref = '';
+    var hasStr = typeof s.strength === 'number' && isFinite(s.strength) && s.strength_label;
+    if (hasStr) {
+      ref = '<div class="sig-ref"><div class="bar st-' + L + '"><span style="--w:' + s.strength + '%"></span></div><em class="st st-' + L + '">參考強度 ' + esc(s.strength_label) + ' ' + s.strength + '</em><span>不能跨日比較</span></div>';
+    }
+    return '<div class="sig"><div class="sig-h"><b>' + esc(s.name) + '</b>' + codeHtml + '<span class="lbl">' + esc(s.signal_label) + '</span></div>' +
+      '<div class="sig-pri">' + priHtml + extraBits + '</div>' +
+      '<div class="sig-m">' +
       (rest.length ? '<button type="button" class="sig-more" aria-expanded="false">更多指標</button>' : '') +
-      (s.backtest_ref == null ? '<span class="nb">尚未回測</span>' : '<span class="nb">已回測</span>') + '</div>' +
+      (s.backtest_ref == null ? '<span class="nb">尚未回測</span>' : '') + '</div>' +
+      ref +
       (rest.length ? '<div class="sig-x" hidden>' + rest.map(function (k) { return metricChip(k, m[k], u); }).join('') + '</div>' : '') + '</div>';
+  }
+  function catSummary(k) {
+    var st = (D.category_status || {})[k] || {};
+    var sumCat = (D.summary && D.summary.categories && D.summary.categories[k]) || {};
+    if (D.summary && D.summary[k] && typeof D.summary[k] === 'object') sumCat = Object.assign({}, D.summary[k], sumCat);
+    var obj = Object.assign({}, sumCat, st);
+    var trig = pickNum(obj, ['triggered', 'triggered_count', 'trigger_count', 'n_triggered', 'triggers', 'n_trigger']);
+    var shown = pickNum(obj, ['displayed', 'displayed_count', 'display_count', 'kept_count', 'shown_count', 'listed_count', 'kept', 'n_displayed', 'n_shown']);
+    var dist = obj.strength_counts || obj.strength_dist || obj.counts || obj.strength_breakdown || obj.by_strength;
+    var w, mid, s, nnull;
+    if (dist && typeof dist === 'object') {
+      w = pickNum(dist, ['弱', 'weak']);
+      mid = pickNum(dist, ['中', 'mid', 'medium', 'middle']);
+      s = pickNum(dist, ['強', 'strong']);
+      nnull = pickNum(dist, ['null', '未標', 'none']);
+    }
+    if (w == null) w = pickNum(obj, ['weak_count', 'n_weak', 'count_weak']);
+    if (mid == null) mid = pickNum(obj, ['mid_count', 'medium_count', 'n_mid', 'count_mid']);
+    if (s == null) s = pickNum(obj, ['strong_count', 'n_strong', 'count_strong']);
+    var parts = [];
+    if (trig != null) parts.push('觸發 ' + trig + ' 筆');
+    if (shown != null) parts.push('顯示 ' + shown + ' 筆');
+    var labeled = (w || 0) + (mid || 0) + (s || 0);
+    var buckets = [];
+    if (nnull > 0 && labeled === 0) {
+      buckets.push('未標強度 ' + nnull);
+    } else if (labeled > 0) {
+      if (w != null) buckets.push('弱 ' + w);
+      if (mid != null) buckets.push('中 ' + mid);
+      if (s != null) buckets.push('強 ' + s);
+      if (nnull > 0) buckets.push('未標 ' + nnull);
+    }
+    if (buckets.length) parts.push(buckets.join('／') + ' 筆');
+    return parts.join(' · ');
+  }
+  function renderCatSums() {
+    [['volume_price', 'sumVp'], ['institutional', 'sumIn'], ['ptt_sentiment', 'sumPt']].forEach(function (pair) {
+      var el = $('#' + pair[1]); if (!el) return;
+      var txt = catSummary(pair[0]);
+      if (txt) { el.hidden = false; el.textContent = txt; }
+      else { el.hidden = true; el.textContent = ''; }
+    });
+  }
+  function pttInfo() {
+    var st = (D.category_status || {}).ptt_sentiment || {};
+    var sm = st.sample || {};
+    var postsTodayKnown = Object.prototype.hasOwnProperty.call(sm, 'posts_today');
+    var posts = postsTodayKnown ? num(sm.posts_today) : null;
+    return {
+      status: st.status,
+      note: st.note || '',
+      posts: posts,
+      postsMissing: postsTodayKnown && sm.posts_today == null,
+      threshold: pickNum(sm, ['posts_threshold']),
+      valid: pickNum(sm, ['valid_days']),
+      window: pickNum(sm, ['valid_days_required']),
+      recent: sm.recent_post_counts || null
+    };
+  }
+  function renderRecentPosts(rec) {
+    if (!rec) return '';
+    var items = [];
+    if (Array.isArray(rec)) {
+      rec.forEach(function (x) {
+        if (typeof x === 'number') items.push({ d: '', n: x });
+        else if (x && num(x.count != null ? x.count : (x.posts != null ? x.posts : x.n)) != null)
+          items.push({ d: x.date || x.trade_date || x.day || '', n: num(x.count != null ? x.count : (x.posts != null ? x.posts : x.n)) });
+      });
+    } else if (typeof rec === 'object') {
+      Object.keys(rec).sort().forEach(function (k) {
+        var n = num(rec[k]);
+        if (n != null) items.push({ d: k, n: n });
+      });
+    }
+    if (!items.length) return '';
+    var max = 1;
+    items.forEach(function (x) { if (x.n > max) max = x.n; });
+    return '<div class="ptt-recent"><div class="ptt-recent-cap">近幾日發文數（樣本狀況，不是情緒訊號）</div><div class="ptt-bars">' +
+      items.map(function (x) {
+        var h = Math.max(4, Math.round(x.n / max * 100));
+        return '<div class="ptt-d"><i style="height:' + h + '%"></i><em>' + x.n + '</em><s>' + esc(String(x.d).replace(/^\d{4}-/, '')) + '</s></div>';
+      }).join('') + '</div></div>';
+  }
+  function pttStateHtml() {
+    var p = pttInfo();
+    var main = '樣本不足，不計算極端值';
+    var bits = [];
+    if (p.postsMissing) {
+      bits.push('當日發文數尚未產出' + (p.threshold != null ? '，門檻 ' + p.threshold + ' 篇' : ''));
+    } else if (p.posts != null && p.threshold != null) {
+      bits.push('當日 ' + p.posts + '/' + p.threshold + ' 篇');
+    } else if (p.posts != null) {
+      bits.push('當日 ' + p.posts + ' 篇');
+    } else if (p.threshold != null) {
+      bits.push('門檻 ' + p.threshold + ' 篇');
+    }
+    if (p.valid != null && p.window != null) bits.push('有效日 ' + p.valid + '/' + p.window);
+    else if (p.valid != null) bits.push('有效日 ' + p.valid);
+    var line = main + (bits.length ? '；' + bits.join('，') : '');
+    return '<div class="state-box">樣本不足<small>' + esc(line) + '</small>' +
+      '<small class="ptt-caveat">這是樣本狀況，不是情緒訊號。PTT 為全市場情緒，不對應個股。</small>' +
+      renderRecentPosts(p.recent) + '</div>';
   }
   function renderLists() {
     CAT.forEach(function (c) {
       var el = $(c.list), st = D.category_status[c.k] || { status: 'failed' }, arr = D.signals[c.k] || [];
       if (st.status === 'insufficient') {
-        el.innerHTML = '<div class="state-box">樣本不足<small>' + esc(clean(st.note) || '資料量未達門檻，這一類先不判斷') + '</small></div>';
+        el.innerHTML = c.k === 'ptt_sentiment' ? pttStateHtml() : '<div class="state-box">樣本不足<small>' + esc(clean(st.note) || '資料量未達門檻，這一類先不判斷') + '</small></div>';
       } else if (st.status === 'failed') {
         el.innerHTML = '<div class="state-box bad">資料更新中<small>抓取失敗，不顯示舊資料</small></div>';
       } else if (!arr.length) {
-        el.innerHTML = '<div class="state-box">今日沒有達門檻的訊號<small>這不代表有或沒有機會</small></div>';
+        el.innerHTML = '<div class="state-box">今日沒有達門檻的訊號<small>這不代表有或沒有機會</small>' + (c.k === 'ptt_sentiment' ? renderRecentPosts(pttInfo().recent) : '') + '</div>';
       } else {
         var h = arr.map(function (s, i) { return '<div class="rowwrap' + (i >= PANEL_LIMIT ? ' extra' : '') + '"' + (i >= PANEL_LIMIT ? ' hidden' : '') + '>' + sigRow(s, c.k) + '</div>'; }).join('');
         if (arr.length > PANEL_LIMIT) h += '<button type="button" class="more-btn" data-n="' + arr.length + '" aria-expanded="false">展開全部 ' + arr.length + ' 筆</button>';
+        if (c.k === 'ptt_sentiment') h += renderRecentPosts(pttInfo().recent);
         el.innerHTML = h;
       }
     });
+    renderCatSums();
   }
   function clean(t) { return String(t == null ? '' : t).replace(/老闆/g, '').replace(/；\s*；/g, '；'); }
   function watchlist() {
@@ -153,23 +321,170 @@
     });
     upd();
   }
+  function strengthCaption() {
+    var texts = [];
+    function add(v) { if (typeof v === 'string' && v) texts.push(v); }
+    add(D.strength_basis); add(D.strength_definition); add(D.strength_note); add(D.strength_method);
+    if (D.meta) { add(D.meta.strength_basis); add(D.meta.strength_definition); add(D.meta.strength_note); }
+    if (D.summary && typeof D.summary === 'object') add(D.summary.strength_basis);
+    if (D.category_status) {
+      Object.keys(D.category_status).forEach(function (k) { var c = D.category_status[k]; if (c) add(c.note); });
+    }
+    var n = pickNum(D, ['strength_window_days', 'percentile_days', 'strength_lookback']);
+    if (n == null && D.meta) n = pickNum(D.meta, ['strength_window_days', 'percentile_days', 'strength_lookback']);
+    var text = texts.join(' ');
+    var m = text.match(/近\s*(\d+)\s*日/);
+    if (m || n != null || /分位/.test(text)) {
+      if (m || n != null) return '強度為該股近 ' + (m ? m[1] : n) + ' 日分位，不能跨日比較。歷史不足則不標強度。';
+      return '強度為該股近時段分位，不能跨日比較。歷史不足則不標強度。';
+    }
+    return '強度為當日候選內相對位置，不能跨日比較。';
+  }
+  function badgeText() {
+    var rec = D.official_recheck === true;
+    var demoMode = (D.mode === 'demo') || usingDemo;
+    if (demoMode && rec) return '示範資料・官數已複核・尚未回測';
+    if (demoMode) return '示範資料・尚未回測・尚未官數複核';
+    if (rec) return '官數已複核・尚未回測';
+    return '尚未回測・尚未官數複核';
+  }
+  function renderMeta() {
+    var el = $('#metaLine'); if (!el) return;
+    var rec = D.official_recheck === true ? '是' : (D.official_recheck === false ? '否' : '');
+    var parts = [];
+    if (D.mode) parts.push('模式：' + (D.mode === 'demo' ? '示範' : D.mode === 'live' ? '即時' : D.mode));
+    if (rec) parts.push('官數複核：' + rec);
+    if (D.trade_date) parts.push('交易日 ' + D.trade_date);
+    if (D.generated_at) parts.push('產製 ' + String(D.generated_at).replace('T', ' ').slice(0, 16));
+    el.textContent = parts.join('  ·  ');
+  }
+  function marketData() {
+    var roots = [D.market, D.market_summary, D.taiex, D.index, D.indexes, D.TAIEX];
+    if (D.market && typeof D.market === 'object') {
+      roots.push(D.market.taiex, D.market.TAIEX, D.market.index, D.market.summary);
+    }
+    var i, t, close, chg, pct;
+    for (i = 0; i < roots.length; i++) {
+      t = roots[i];
+      if (!t || typeof t !== 'object') continue;
+      if (t.status === 'failed') continue;
+      close = pickNum(t, ['close', 'taiex_close', 'close_price', 'last', 'value', 'price']);
+      chg = pickNum(t, ['change_pts', 'change', 'chg', 'diff', 'taiex_change', 'change_points', 'points', 'change_pt']);
+      pct = pickNum(t, ['change_pct', 'pct_change', 'chg_pct', 'taiex_pct', 'taiex_change_pct']);
+      if (close != null || chg != null || pct != null) return { close: close, change: chg, pct: pct };
+    }
+    close = pickNum(D, ['taiex_close']);
+    chg = pickNum(D, ['taiex_change']);
+    pct = pickNum(D, ['taiex_change_pct', 'taiex_pct']);
+    if (close != null || chg != null || pct != null) return { close: close, change: chg, pct: pct };
+    return null;
+  }
+  function taiexHtml(md) {
+    var bits = ['<span class="nm">加權指數</span><span class="code">TAIEX</span>'];
+    if (md.close != null) bits.push('<span class="px">' + fmt(md.close) + '</span>');
+    var chgTxt = '';
+    if (md.change != null) chgTxt += (md.change > 0 ? '+' : '') + fmt(md.change);
+    if (md.pct != null) chgTxt += (chgTxt ? '  ' : '') + (md.pct > 0 ? '+' : '') + fmt(md.pct) + '%';
+    if (chgTxt) {
+      var cls = md.pct != null ? chgClass(md.pct) : (md.change != null ? chgClass(md.change) : 'flat');
+      bits.push('<span class="chg ' + cls + '">' + chgTxt + '</span>');
+    }
+    return bits.join('');
+  }
+  function renderTaiex() {
+    var md = marketData();
+    ['heroTaiex', 'bigTaiex'].forEach(function (id) {
+      var el = $('#' + id); if (!el) return;
+      if (!md) { el.hidden = true; el.innerHTML = ''; }
+      else { el.hidden = false; el.innerHTML = taiexHtml(md); }
+    });
+    var hero = $('#hero');
+    if (hero) hero.classList.toggle('has-taiex', !!(md && !IS_WEB));
+  }
+  function parseBreadth(b) {
+    if (!b || typeof b !== 'object' || b.status === 'failed') return null;
+    var up = pickNum(b, ['up', 'up_count', 'advances', 'n_up', '上漲']);
+    var down = pickNum(b, ['down', 'down_count', 'declines', 'n_down', '下跌']);
+    var flat = pickNum(b, ['unchanged', 'flat', 'unch', 'n_flat', '平盤']);
+    var untr = pickNum(b, ['untraded', 'n_untraded', '未成交']);
+    var lu = pickNum(b, ['limit_up', 'limitUp', 'n_limit_up', '漲停']);
+    var ld = pickNum(b, ['limit_down', 'limitDown', 'n_limit_down', '跌停']);
+    if (up == null && down == null && lu == null && ld == null && flat == null && untr == null) return null;
+    return { up: up, down: down, flat: flat, untraded: untr, limit_up: lu, limit_down: ld };
+  }
+  function auxData() {
+    var breadth = parseBreadth(D.market_breadth);
+    var opt = null, fut = null;
+    var dp = D.derivatives_positioning;
+    if (dp && typeof dp === 'object' && dp.status !== 'failed') {
+      var vol = pickNum(dp, ['pc_volume_ratio']);
+      var oi = pickNum(dp, ['pc_oi_ratio']);
+      if (vol != null || oi != null) opt = { vol: vol, oi: oi };
+      var net = pickNum(dp, ['foreign_tx_net_oi_lots']);
+      if (net != null) fut = { net: net, unit: '口' };
+    }
+    return { breadth: breadth, opt: opt, fut: fut };
+  }
+  function kv(label, val, cls) {
+    if (val == null) return '';
+    return '<div class="kv"><s>' + esc(label) + '</s><b class="' + (cls || '') + '">' + val + '</b></div>';
+  }
+  function renderAux() {
+    var el = $('#pAux'), grid = $('#auxGrid');
+    if (!el || !grid) return;
+    var a = auxData(), cards = [];
+    if (a.breadth) {
+      var b = a.breadth;
+      cards.push('<article class="aux-card"><h3>上市漲跌家數與漲跌停</h3><div class="row">' +
+        kv('上漲', b.up != null ? b.up : null, 'chg up') +
+        kv('下跌', b.down != null ? b.down : null, 'chg dn') +
+        kv('平盤', b.flat != null ? b.flat : null, 'chg flat') +
+        kv('未成交', b.untraded != null ? b.untraded : null, 'chg flat') +
+        kv('漲停', b.limit_up != null ? b.limit_up : null, 'chg up') +
+        kv('跌停', b.limit_down != null ? b.limit_down : null, 'chg dn') +
+        '</div></article>');
+    }
+    if (a.opt) {
+      var o = a.opt, row = '';
+      if (o.vol != null) row += kv('成交量買賣權比', fmt(o.vol));
+      if (o.oi != null) row += kv('未平倉買賣權比', fmt(o.oi));
+      cards.push('<article class="aux-card"><h3>選擇權 P/C</h3><div class="row">' + row + '</div></article>');
+    }
+    if (a.fut) {
+      var f = a.fut, abs = fmt(Math.abs(f.net)), unit = f.unit || '口', lab, txt, cls;
+      if (f.net < 0) { lab = '外資台指期淨空'; txt = abs + unit; cls = 'chg dn'; }
+      else if (f.net > 0) { lab = '外資台指期淨多'; txt = abs + unit; cls = 'chg up'; }
+      else { lab = '外資台指期淨部位'; txt = '0' + unit; cls = 'chg flat'; }
+      cards.push('<article class="aux-card"><h3>外資台指期淨部位</h3><div class="row">' + kv(lab, txt, cls) + '</div></article>');
+    }
+    if (!cards.length) { el.hidden = true; grid.innerHTML = ''; return; }
+    el.hidden = false;
+    grid.innerHTML = cards.join('') + '<p class="aux-note" style="grid-column:1/-1">以上是市場統計，與 PTT 鄉民情緒分開，不是情緒訊號。</p>';
+  }
   function renderTop() {
     $('#tradeDate').textContent = D.trade_date || '—';
     var g = D.generated_at ? String(D.generated_at).replace('T', ' ').slice(0, 16) : '';
     $('#genAt').textContent = g ? '產出 ' + g : '';
     var badge = $('#demoBadge');
-    if (usingDemo) { badge.textContent = '範例資料'; } else { badge.textContent = '實際資料'; badge.style.borderColor = 'var(--g)'; badge.style.color = 'var(--g)'; badge.style.background = 'rgba(57,255,136,.08)'; }
-    document.querySelectorAll('.demo-tag').forEach(function (t) {
-      if (t.closest('#pCheck')) return;
-      if (usingDemo) t.textContent = '範例資料'; else t.style.display = 'none';
+    badge.textContent = badgeText();
+    badge.style.borderColor = 'var(--y)';
+    badge.style.color = 'var(--y)';
+    badge.style.background = 'rgba(255,210,63,.08)';
+    document.querySelectorAll('.demo-tag').forEach(function (tg) {
+      if (tg.closest('#pCheck')) return;
+      tg.style.display = 'none';
     });
+    renderMeta();
     var n = $('#notice');
-    if (fallbackNote) { n.hidden = false; n.textContent = fallbackNote + '（畫面上的數字都是示意）'; }
+    if (fallbackNote) { n.hidden = false; n.textContent = fallbackNote; }
     else if (D.data_status === 'failed') { n.hidden = false; n.textContent = '資料更新中：目前沒有可用的盤後資料，不顯示舊資料'; }
-    else if (D.data_status === 'partial') { n.hidden = false; n.textContent = '部分資料暫缺，缺的類別已標示'; }
+    else if (D.data_status === 'partial') { n.hidden = false; n.textContent = '部分資料尚未齊全'; }
     else n.hidden = true;
     $('#disc').textContent = '僅供學習，非投資建議；系統不下單、不喚單、不給價位。';
-    $('#footNote').textContent = usingDemo ? '本頁所有數字皆為範例資料，不是真實行情。' : '強度為當日候選內相對位置，不能跨日比較。';
+    var cap = strengthCaption();
+    $('#footNote').textContent = cap;
+    var rn = document.querySelector('.rule-note');
+    if (rn) rn.textContent = cap;
     var sig = allSignals().filter(function (s) { return s.status === 'ok'; });
     var tot = D.summary && typeof D.summary.total === 'number' ? D.summary.total : sig.length;
     $('#statStrong').textContent = sig.filter(function (s) { return s.strength_label === '強'; }).length;
@@ -178,7 +493,9 @@
     var strongN = sig.filter(function (s) { return s.strength_label === '強'; }).length, catN = CAT.filter(function (c) { return catOk(c.k); }).length;
     $('#hsTotal').textContent = tot; $('#hsStrong').textContent = strongN; $('#hsCats').textContent = catN + '/3';
     $('#bsStrong').textContent = strongN; $('#bsCats').textContent = catN + '/3'; $('#capBar').style.width = Math.round(catN / 3 * 100) + '%';
-    $('#bigSub').textContent = '資料日 ' + (D.trade_date || '—') + (usingDemo ? '・範例資料' : '');
+    $('#bigSub').textContent = '資料日 ' + (D.trade_date || '—');
+    renderTaiex();
+    renderAux();
   }
   function countUp(el, to) {
     if (low) { el.textContent = to; return; }
@@ -198,9 +515,9 @@
   }
   function renderTape() {
     var sig = allSignals().filter(function (s) { return s.status === 'ok'; });
-    var parts = ['資料日 <em>' + esc(D.trade_date) + '</em>', usingDemo ? '範例資料，非真實行情' : '當日候選內相對強度，不能跨日比較', '收盤資料 → 異常量價 → 法人 → 情緒 → 觀察名單 → 檢查清單']
+    var parts = ['資料日 <em>' + esc(D.trade_date) + '</em>', strengthCaption(), '收盤資料 → 異常量價 → 法人 → 情緒 → 觀察名單 → 檢查清單']
       .concat(CAT.map(function (c) { var s = D.category_status[c.k]; return c.name + '：' + (s.status === 'ok' ? (D.signals[c.k] || []).filter(function (x) { return x.status === 'ok'; }).length + ' 筆' : s.status === 'insufficient' ? '樣本不足' : '資料更新中'); }))
-      .concat(sig.slice(0, 5).map(function (s) { return esc(s.name) + ' ' + (s.code || '^TWII') + ' ' + esc(s.signal_label) + ' 強度 ' + s.strength; }))
+      .concat(sig.slice(0, 5).map(function (s) { return esc(s.name) + (dispCode(s) ? ' ' + dispCode(s) : '') + ' ' + esc(s.signal_label) + (s.strength != null ? ' 參考強度 ' + s.strength : ''); }))
       .concat(['僅供學習，非投資建議', '系統不下單']);
     var h = parts.map(function (p) { return '<span>◆ ' + p + '</span>'; }).join('');
     $('#tapeIn').innerHTML = h + h;
@@ -215,7 +532,7 @@
     var t = usingDemo ? hh + ':' + String(mm % 60).padStart(2, '0') + ':' + String(ss).padStart(2, '0') : String(D.trade_date || '').slice(5);
     var L = lvl(s.strength_label);
     var li = document.createElement('li');
-    li.innerHTML = '<span class="t">' + t + '</span><span class="n">' + esc(s.name) + ' <i>' + (s.code || '^TWII') + '</i> ' + esc(s.signal_label) + '</span><span class="s st-' + L + '">' + esc(s.strength_label) + ' ' + s.strength + '</span>';
+    li.innerHTML = '<span class="t">' + t + '</span><span class="n">' + esc(s.name) + (dispCode(s) ? ' <i>' + esc(dispCode(s)) + '</i>' : '') + ' ' + esc(s.signal_label) + '</span><span class="s st-' + L + '">' + esc(s.strength_label || '') + ' ' + (s.strength != null ? s.strength : '') + '</span>';
     var ul = $('#flow'); ul.insertBefore(li, ul.firstChild);
     while (ul.children.length > 9) ul.removeChild(ul.lastChild);
   }
@@ -280,7 +597,7 @@
     var sig = allSignals().filter(function (s) { return s.status === 'ok' && s.strength != null; }).sort(function (x, y) { return y.strength - x.strength; }).slice(0, 8);
     if (!sig.length) return;
     var s = sig[alertIdx++ % sig.length], b = $('#alertBanner'), hero = $('#hero');
-    b.innerHTML = esc(s.name) + ' ' + (s.code ? esc(s.code) : '^TWII') + ' ' + esc(s.signal_label) + '<small>強度 ' + s.strength + '・只是觀察提示，不是買賣建議</small>';
+    b.innerHTML = esc(s.name) + (dispCode(s) ? ' ' + esc(dispCode(s)) : '') + ' ' + esc(s.signal_label) + '<small>參考強度 ' + s.strength + '・只是觀察提示，不是買賣指示</small>';
     b.hidden = false; b.classList.remove('show'); hero.classList.remove('flash'); void b.offsetWidth; b.classList.add('show'); hero.classList.add('flash');
     setTimeout(function () { b.hidden = true; b.classList.remove('show'); hero.classList.remove('flash'); }, 3300);
   }
@@ -414,7 +731,7 @@
       var h = (s.strength / 100) * (H - 22) * (low ? 1 : 0.95 + 0.05 * Math.sin(t * 2 + i)), x = 4 + i * bw;
       var g = c.createLinearGradient(0, H - 14 - h, 0, H - 14); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,.08)');
       c.fillStyle = g; c.fillRect(x + bw * .2, H - 14 - h, bw * .6, h);
-      if (bw >= 30 || i % 2 === 0) { c.fillStyle = 'rgba(230,255,241,.9)'; c.textAlign = 'center'; c.fillText(s.code || '^TWII', x + bw / 2, H - 2); }
+      if (bw >= 30 || i % 2 === 0) { c.fillStyle = 'rgba(230,255,241,.9)'; c.textAlign = 'center'; c.fillText(dispCode(s) || s.name || '', x + bw / 2, H - 2); }
     });
   }
 

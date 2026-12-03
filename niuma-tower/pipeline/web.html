@@ -33,13 +33,14 @@
             <div><span>觀察檔數</span><b id="hsWatch">0</b></div>
           </div>
           <div class="top-right">
-            <span class="demo-badge" id="demoBadge">範例資料</span>
+            <span class="demo-badge" id="demoBadge">示範資料・尚未回測・尚未官數複核</span>
             <div class="btnrow">
               <button class="lowbtn" id="lowBtn" type="button" aria-pressed="false">低動態：關</button>
             </div>
             <div class="clock" id="clock" title="本機現在時間">--:--:--</div>
           </div>
         </div>
+        <p class="meta-line" id="metaLine"></p>
         <div class="notice" id="notice" hidden></div>
         <ol class="stages" id="stages"></ol>
         <div class="tape" aria-hidden="true"><div class="tape-in" id="tapeIn"></div></div>
@@ -50,7 +51,7 @@
       <section class="panel hero" id="hero">
         <canvas id="orb" aria-label="訊號匯聚核心動畫"></canvas>
         <div class="hud tl">訊號匯聚核心</div>
-        <div class="hud tr"><span class="demo-tag">範例資料</span></div>
+        <div class="hud tr"><span class="demo-tag"></span></div>
         <div class="alert-banner" id="alertBanner" aria-live="polite" hidden></div>
         <div class="deco-note">球體為裝飾動畫，不代表資料</div>
         <div class="hero-num">
@@ -62,10 +63,11 @@
           <div><b id="statCats">0/3</b><span>類別完成</span></div>
           <div><b id="statWatch">0</b><span>觀察檔數</span></div>
         </div>
+        <div class="taiex" id="heroTaiex" hidden></div>
       </section>
 
       <section class="panel" id="replayPanel">
-        <div class="ph"><h2>大盤盤後回放 <i>^TWII</i></h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2>大盤盤後回放</h2><span class="demo-tag"></span></div>
         <div class="replay-top"><div class="rnum" id="replayNum">+0.00%</div><div class="rleg">相對開盤 · 紅漲綠跌 · 示意走勢</div></div>
         <canvas id="candle" class="c-candle" aria-label="大盤回放K線"></canvas>
       </section>
@@ -73,7 +75,7 @@
       <p class="rule-note">強度為當日候選內相對位置，不能跨日比較。</p>
 
       <section class="panel big-panel" id="pBig">
-        <div class="ph"><h2>今日異常訊號數</h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2>今日異常訊號數</h2><span class="demo-tag"></span></div>
         <div class="bigv" id="bigV">0</div>
         <div class="bigsub" id="bigSub"></div>
         <div class="bigstats">
@@ -83,23 +85,27 @@
         </div>
         <div class="capbar"><i id="capBar"></i></div>
         <div class="capcap">類別完成進度</div>
+        <div class="taiex" id="bigTaiex" hidden></div>
       </section>
 
       <section class="panel sig-panel" id="pVp" data-cat="volume_price">
-        <div class="ph"><h2><span class="no">01</span>異常量價</h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2><span class="no">01</span>異常量價</h2><span class="demo-tag"></span></div>
+        <p class="cat-sum" id="sumVp" hidden></p>
         <div class="viz"><canvas id="cVp" class="c-hist" aria-label="量比分布"></canvas><div class="vz-cap" id="capVp"></div></div>
         <div class="list" id="listVp"></div>
       </section>
 
       <section class="panel sig-panel" id="pIn" data-cat="institutional">
-        <div class="ph"><h2><span class="no">02</span>法人買超</h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2><span class="no">02</span>法人買超</h2><span class="demo-tag"></span></div>
+        <p class="cat-sum" id="sumIn" hidden></p>
         <div class="viz"><canvas id="cIn" class="c-line" aria-label="法人累計買超折線"></canvas>
           <div class="legend" id="legIn"><span class="l1">外資</span><span class="l2">投信</span><span class="l3">自營商</span></div></div>
         <div class="list" id="listIn"></div>
       </section>
 
       <section class="panel sig-panel" id="pPt" data-cat="ptt_sentiment">
-        <div class="ph"><h2><span class="no">03</span>PTT 情緒極端值</h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2><span class="no">03</span>PTT 情緒極端值</h2><span class="demo-tag"></span></div>
+        <p class="cat-sum" id="sumPt" hidden></p>
         <div class="pt-body" id="ptBody">
           <div class="gauge"><canvas id="cGauge" aria-label="情緒儀表"></canvas><div class="gnum"><b id="gaugeNum">0</b><span>最高強度</span></div></div>
           <div class="heatwrap" id="heatWrap">
@@ -111,14 +117,20 @@
         <div class="list" id="listPt"></div>
       </section>
 
+      <section class="panel" id="pAux" hidden>
+        <div class="ph"><h2>市場輔助觀察</h2></div>
+        <p class="hint">以下為市場統計，與 PTT 情緒無關。</p>
+        <div class="aux-grid" id="auxGrid"></div>
+      </section>
+
       <section class="panel" id="pFlow">
-        <div class="ph"><h2>訊號流水</h2><span class="demo-tag">範例資料</span></div>
+        <div class="ph"><h2>訊號流水</h2><span class="demo-tag"></span></div>
         <ul class="flow" id="flow"></ul>
       </section>
 
       <section class="panel" id="pWatch">
-        <div class="ph"><h2>今日觀察名單</h2><span class="demo-tag">範例資料</span></div>
-        <p class="hint">只列觀察，不是買賣建議。</p>
+        <div class="ph"><h2>今日觀察名單</h2><span class="demo-tag"></span></div>
+        <p class="hint">只列觀察，系統不下單。</p>
         <div class="watch" id="watch"></div>
       </section>
 
@@ -126,7 +138,7 @@
         <div class="ph"><h2>下單前檢查清單</h2><span class="demo-tag">自我提醒</span></div>
         <div class="check-head">
           <div class="ring" id="ring"><span id="ringTxt">0/0</span></div>
-          <p>逐項勾選＝我已確認。這是給自己的提醒，不是任何價位或進出建議。</p>
+          <p>逐項勾選＝我已確認。這是給自己的提醒，不是任何價位或進出指示。</p>
         </div>
         <div class="chk-group do"><h3>該做</h3><div id="chkDo"></div></div>
         <div class="chk-group dont"><h3>不做</h3><div id="chkDont"></div></div>

@@ -237,3 +237,41 @@ body[data-theme="field"] .bg-grid{background:radial-gradient(60% 50% at 50% 0%,r
 .capcap{font-size:10px;color:var(--dim2);margin-top:3px}
 .hero.ecg-mode{background:linear-gradient(120deg,rgba(10,40,32,.8),rgba(4,10,12,.9) 60%,rgba(60,10,26,.7))}
 
+
+/* —— 新欄位區塊（無資料時以 hidden 隱藏，不佔位） —— */
+.meta-line{font-size:10px;color:var(--dim);margin-top:6px;letter-spacing:0;line-height:1.5}
+.demo-badge{white-space:normal;text-align:right;max-width:18em;line-height:1.35}
+.cat-sum{font-size:11px;color:var(--c);margin:-2px 0 8px}
+.cat-sum[hidden]{display:none}
+.sig-pri{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:2px 0 4px}
+.sig-pri b{color:#fff;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+.sig-ref{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;color:var(--dim2);margin-top:3px}
+.sig-ref .bar{flex:0 0 72px;height:3px;margin:0}
+.sig-m b.chg.up,.sig-pri b.chg.up,.chg.up,.taiex .chg.up{color:var(--r)}
+.sig-m b.chg.dn,.sig-pri b.chg.dn,.chg.dn,.taiex .chg.dn{color:var(--g)}
+.sig-m b.chg.flat,.sig-pri b.chg.flat,.chg.flat,.taiex .chg.flat{color:var(--dim)}
+.yday{font-size:10px;color:var(--y);border:1px solid rgba(255,210,63,.4);padding:0 5px;border-radius:2px;line-height:16px;letter-spacing:.04em}
+.taiex{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 12px;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(var(--gr),.2)}
+.taiex[hidden]{display:none}
+.taiex .nm{font-size:11px;color:var(--dim)}
+.taiex .code{font-size:11px;color:var(--c)}
+.taiex .px{font-size:22px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(var(--gr),.4)}
+.taiex .chg{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.hero .taiex{position:absolute;left:12px;right:12px;bottom:46px;z-index:2;margin:0;padding:6px 0 0;border-top:1px solid rgba(var(--gr),.2);background:transparent}
+.hero.has-taiex .hero-num{bottom:92px}
+.aux-grid{display:grid;grid-template-columns:1fr;gap:10px}
+.aux-card{border:1px solid rgba(var(--gr),.18);border-radius:3px;padding:8px 10px;background:rgba(0,0,0,.25)}
+.aux-card h3{font-size:12px;color:var(--dim);font-weight:600;margin-bottom:6px;letter-spacing:.06em}
+.aux-card .row{display:flex;flex-wrap:wrap;gap:8px 16px}
+.aux-card .kv{display:flex;flex-direction:column;gap:1px}
+.aux-card .kv s{font-size:10px;color:var(--dim2);text-decoration:none}
+.aux-card .kv b{font-size:18px;font-variant-numeric:tabular-nums}
+.aux-note{font-size:10px;color:var(--dim2);margin-top:8px}
+.state-box .ptt-caveat{display:block;color:var(--dim);font-weight:400;font-size:11px;letter-spacing:0;margin-top:6px}
+.ptt-recent{margin-top:12px;text-align:left}
+.ptt-recent-cap{font-size:10px;color:var(--dim2);letter-spacing:0;font-weight:400;margin-bottom:6px}
+.ptt-bars{display:flex;align-items:flex-end;gap:6px;height:64px}
+.ptt-d{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:18px}
+.ptt-d i{display:block;width:70%;max-width:16px;min-height:2px;background:linear-gradient(180deg,var(--c),rgba(var(--cr),.3));box-shadow:0 0 8px rgba(var(--cr),.4)}
+.ptt-d em{font-size:9px;color:var(--ink);font-style:normal;margin-top:2px}
+.ptt-d s{font-size:9px;color:var(--dim2);text-decoration:none}
