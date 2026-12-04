@@ -90,7 +90,7 @@ function renderGate(el) {
     const got = (A.lit || []).includes(FIRST_CARD);
     el.innerHTML = wrap(`<div class="ac-panel" data-mode="entrance"><p class="ac-kicker">8 樓・STAR史塔財商學院</p>
       <h2 class="ac-h2">明天再來做程度測驗</h2>
-      <p class="ac-sub">第一天不必上 8 樓。第一張知識卡${got ? '「學交易是學生存」已在 1 樓接引櫃台送給你' : '請到 1 樓接引櫃台，打卡後領取「學交易是學生存」'}。學交易是學生存：平時靠紀律，恐慌時再進場有價資產。這不是進場指令，不保證獲利。</p>
+      <p class="ac-sub">第一天不必上 8 樓。第一張知識卡${got ? '「學交易是學生存」已在 1 樓接引櫃台送給你' : '請到 1 樓接引櫃台，打卡後領取「學交易是學生存」'}。學交易是學生存：平時靠紀律，恐慌時再看有價資產。這不是布局指令，不保證獲利。</p>
       <div class="ac-row" style="margin-top:14px"><button type="button" class="ac-btn" id="acBackGuide">回 1 樓接引櫃台</button></div></div>${NA}`);
     el.querySelector('#acBackGuide').onclick = () => X.goZone ? X.goZone('guide') : (X.close && X.close(), X.open && X.open('guide'));
     return;
@@ -175,7 +175,7 @@ function renderHall(el, hallId, opt) {
   const tool = day1 ? '' : (lv.tool === 'compound' || (h.id === 'intro' && L.levelOpen(A, 'intro', 'money', gm()) && lv.id !== 'index') ? 'compound' : lv.tool === 'ma' ? 'ma' : '');
   const surviveHTML = h.id !== 'intro' ? '' : `<section class="uk-root uk-survive" data-uk="survive" aria-label="生存課">
       <header class="uk-plaque"><small>入門館・生存課</small><b>生存課</b></header>
-      <p class="uk-f1__lead">只要三張卡。記住三句：學交易是學生存、平時靠紀律、恐慌時再進場有價資產。這不是進場指令，不保證獲利。</p>
+      <p class="uk-f1__lead">只要三張卡。記住三句：學交易是學生存、平時靠紀律、恐慌時再看有價資產。這不是布局指令，不保證獲利。</p>
       <ol class="uk-survive__cards">${['sv1','sv2','sv3'].map((id, i) => {
         const sc = L.CARDS[id]; const open = L.cardOpen(A, id, gm(), { panic: panic && id === 'sv3' });
         return `<li class="${L.cardDone(A, id) ? 'is-done' : ''} ${id === cid ? 'is-now' : ''}"><button type="button" data-goto="${id}" ${open ? '' : 'disabled'}><em>第 ${i + 1} 張</em><b>${esc(sc.title)}</b><span>${esc(sc.lead)}</span></button></li>`;

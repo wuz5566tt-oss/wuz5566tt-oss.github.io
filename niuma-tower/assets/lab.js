@@ -168,9 +168,9 @@ function draw(cv, bars, an, o = {}) {
     if (s.dir > 0) { g.moveTo(X, Y - 6); g.lineTo(X - 5, Y + 3); g.lineTo(X + 5, Y + 3); } else { g.moveTo(X, Y + 6); g.lineTo(X - 5, Y - 3); g.lineTo(X + 5, Y - 3); }
     g.fill(); g.shadowBlur = 0; pill(g, X, Y + (s.dir > 0 ? 14 : -14), '結構延續', GD, 9, true);
   });
-  // 演練的進場／停損／目標
+  // 演練的布局／停損／目標
   if (o.lines) {
-    const Lz = [['target', '目標', TL], ['entry', '進場', GD], ['stop', '停損', '#ff8a4c']];
+    const Lz = [['target', '目標', TL], ['entry', '布局', GD], ['stop', '停損', '#ff8a4c']];
     Lz.forEach(([k, n, col]) => { const Y = y(o.lines[k]); g.strokeStyle = col; g.lineWidth = o.drag === k ? 2.6 : 1.6; g.setLineDash(k === 'entry' ? [] : [7, 4]); g.beginPath(); g.moveTo(o.lineFrom != null ? x(o.lineFrom) : 0, Y); g.lineTo(W - padR, Y); g.stroke(); g.setLineDash([]);
       g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(W - padR, Y - 9, padR - 2, 18, 5) : g.rect(W - padR, Y - 9, padR - 2, 18); g.fill();
       g.fillStyle = '#04121a'; g.font = `800 9.5px ${FONT()}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, W - padR / 2 - 1, Y - .5);
@@ -280,7 +280,7 @@ function simulate(D) {
     const b = bars[i];
     if (fill == null) {
       if (near || (b.l <= L.entry && b.h >= L.entry)) { fill = i; if (near) L.entry = b.o; }
-      else if ((s > 0 && L.entry > last && b.o > L.entry) || (s < 0 && L.entry < last && b.o < L.entry)) { fill = i; } // 跳空越過進場價：以開盤成交
+      else if ((s > 0 && L.entry > last && b.o > L.entry) || (s < 0 && L.entry < last && b.o < L.entry)) { fill = i; } // 跳空越過布局價：以開盤成交
       else continue;
       const hitStop = s > 0 ? b.l <= L.stop : b.h >= L.stop; if (hitStop) { exit = i; out = 'stop'; exitPx = L.stop; break; }
       continue;
@@ -305,7 +305,7 @@ export function scoreTrade(D, res) {
   let tS = sd === L.side ? 20 : sd === 0 ? 10 : 3; if (recentSb) tS = Math.min(25, tS + 5);
   items.push({ n: '順著結構', v: tS, max: 25, t: (sd === L.side ? `順著${STATE_TXT[D.an0.state]}方向` : sd === 0 ? '區間震盪中，方向優勢較小' : `逆著${STATE_TXT[D.an0.state]}做`) + (recentSb ? '，而且剛出現二次突破訊號' : '') });
   const oS = res.out === 'target' ? 30 : res.out === 'time' ? (res.pnl > 0 ? 18 : 8) : res.out === 'nofill' ? 10 : 8;
-  items.push({ n: '結果', v: oS, max: 30, t: res.out === 'target' ? `碰到目標，賺 ${res.R.toFixed(1)} 倍停損距離` : res.out === 'stop' ? '碰到停損，照計畫出場，賠 1 倍停損距離是事先算好的成本' : res.out === 'nofill' ? '價格沒到進場價，沒有成交，沒賺也沒賠' : `時間到以最後一根收盤出場，${res.R >= 0 ? '賺' : '賠'} ${Math.abs(res.R).toFixed(1)} 倍停損距離` });
+  items.push({ n: '結果', v: oS, max: 30, t: res.out === 'target' ? `碰到目標，賺 ${res.R.toFixed(1)} 倍停損距離` : res.out === 'stop' ? '碰到停損，照計畫出場，賠 1 倍停損距離是事先算好的成本' : res.out === 'nofill' ? '價格沒到布局價，沒有成交，沒賺也沒賠' : `時間到以最後一根收盤出場，${res.R >= 0 ? '賺' : '賠'} ${Math.abs(res.R).toFixed(1)} 倍停損距離` });
   const score = Math.max(0, Math.min(100, items.reduce((s, i) => s + i.v, 0)));
   const grade = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 40 ? 'C' : 'D';
   const gname = { S: '特優', A: '優秀', B: '良好', C: '及格', D: '再練' }[grade];
@@ -320,8 +320,8 @@ function labdrill(el, opt) {
   const up = rest[rest.length - 1].c >= seen[seen.length - 1].c;
   let answered = false;
   const cvId = 'drCv';
-  el.innerHTML = `<div class="row between"><b>結構觀察</b><span class="tag">只看結構，不練習進出場</span></div>
-    <p class="note" style="margin:8px 0 0">看左邊這段走勢，判斷後面比較可能偏多還是偏空，再按播放對答案。這是看結構的練習，不設進場、停損或目標。</p>
+  el.innerHTML = `<div class="row between"><b>結構觀察</b><span class="tag">只看結構，不練習布局</span></div>
+    <p class="note" style="margin:8px 0 0">看左邊這段走勢，判斷後面比較可能偏多還是偏空，再按播放對答案。這是看結構的練習，不設布局、停損或目標。</p>
     <canvas id="${cvId}" class="lab-cv" width="640" height="300" style="width:100%;margin-top:10px"></canvas>
     <div class="row" style="gap:8px;margin-top:10px">
       <button type="button" class="btn up" style="flex:1" data-side="1">偏多</button>
@@ -351,7 +351,7 @@ function labdrill(el, opt) {
       C.save();
     }
     el.querySelector('#drRes').innerHTML = `<div class="card"><b>${ok ? '方向看對了' : '這段走勢跟判斷不一樣'}</b>　本局 ${score} 分
-      <p class="note" style="margin:6px 0 0">後面實際收在「${up ? '偏多' : '偏空'}」。練的是把結構看清楚，不是預測或進出場。${C.isGM() ? 'GM 預覽不發薪水。' : ''}</p></div>
+      <p class="note" style="margin:6px 0 0">後面實際收在「${up ? '偏多' : '偏空'}」。練的是把結構看清楚，不是預測或布局。${C.isGM() ? 'GM 預覽不發薪水。' : ''}</p></div>
       <button type="button" class="btn primary" id="drAgain" style="width:100%;margin-top:8px">再觀察一局</button>`;
     el.querySelector('#drAgain').onclick = () => labdrill(el);
     C.toast(C.isGM() ? `GM 預覽：本局 ${score} 分（不發薪水）` : `結構觀察 ${score} 分`);
