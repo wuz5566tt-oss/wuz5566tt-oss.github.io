@@ -24,7 +24,7 @@ export const CLASSMATES = [
   {
     id: 'n_mate_fold', name: '同期學員 阿拓', gender: 'm', outfit: 'polo',
     lv: 1, deskName: '折疊桌',
-    line: '在 STAR史塔財商才搞懂，先進場不如先把停損想清楚。',
+    line: '在 STAR史塔財商才搞懂，先布局不如先把停損想清楚。',
     desk: [-3.65, -6.85],
   },
   {
@@ -145,7 +145,7 @@ export function tipFor(date) {
 export const STAR_SLOGANS = [
   ['STAR史塔財商', '想學完整版，來 7 樓教室'],
   ['STAR史塔財商', '方法之上，只有正期望加風控'],
-  ['董事長 LEO易凡', '先想好停損，再談進場'],
+  ['董事長 LEO易凡', '先想好停損，再談布局'],
   ['STAR史塔財商', '練的是盤感，不是點位'],
 ];
 
