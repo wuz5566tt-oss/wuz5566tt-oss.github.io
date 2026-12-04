@@ -428,6 +428,7 @@ export async function installBeautyFx(ctx) {
     const t = new THREE.CanvasTexture(c);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t._g = g; t._canvas = c;
     return t;
   }
   // 石材＋拱窗（顏色）與窗內暖光（自發光）
@@ -463,8 +464,8 @@ export async function installBeautyFx(ctx) {
   const stoneTex = cvTex(256, 512, (g, w, h) => drawArchWindows(g, w, h, false));
   const stoneGlow = cvTex(256, 512, (g, w, h) => drawArchWindows(g, w, h, true));
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff, map: stoneTex, roughness: 0.62, metalness: 0.02,
-    emissive: 0xffffff, emissiveMap: stoneGlow, emissiveIntensity: 0.32, envMapIntensity: 0.8,
+    color: 0xffffff, map: stoneTex, roughness: 0.42, metalness: 0.06,
+    emissive: 0xffffff, emissiveMap: stoneGlow, emissiveIntensity: 0.38, envMapIntensity: 1.15,
   });
   const stoneCache = new Map();
   function stoneFor(r, h) {
@@ -478,7 +479,7 @@ export async function installBeautyFx(ctx) {
     }
     return stoneCache.get(key);
   }
-  const plainStone = new THREE.MeshStandardMaterial({ color: 0xf0e2cf, roughness: 0.6, metalness: 0.02, envMapIntensity: 0.8 });
+  const plainStone = new THREE.MeshStandardMaterial({ color: 0xf3e8d8, roughness: 0.40, metalness: 0.05, envMapIntensity: 1.1 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe2b864, metalness: 1.0, roughness: 0.24, envMapIntensity: 1.5 });
   const goldGlowM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.75), toneMapped: true });
   // 青銅綠洋蔥圓頂＋金色肋條
@@ -618,47 +619,54 @@ export async function installBeautyFx(ctx) {
   }
 
   /* ----- v6 金融大樓外觀：落地窗幕牆＋指數跑馬燈（程式生成 canvas，單一材質；跑馬燈 3 片平面）
-     深藍灰低反射玻璃、淡金窗框、每層樓板線、少量暖白窗光；跑馬燈只放指數名稱與 ▲▼ 裝飾，沒有任何數字或點位。 */
+     深藍灰低反射玻璃、淡金窗框、每層樓板線、少量暖白窗光；跑馬燈 v8：台股＋美股真實收盤／漲跌（或資料更新中）；「非投資建議」獨立固定。 */
   let glassTex = null, glassMat = null, tickerTexs = [], ledAnimOn = true;
   const PANE = 3.2;             // 一格窗寬（世界單位）
   const TILE_P = 8, TILE_F = 4; // 一張貼圖 8 格寬 × 4 層高
   const PX = 128;               // 每格像素
   if (tower) {
+    // 透光窗格：內凹玻璃面＋金框進深，暖窗光更密，不做扁一塊深藍
     const glassC = cvTex(TILE_P * PX, TILE_F * PX, (g, w, h) => {
       for (let f = 0; f < TILE_F; f++) for (let p = 0; p < TILE_P; p++) {
         const x0 = p * PX, y0 = f * PX;
         const v = hsh(p * 3.1 + f * 7.7 + 2.3);
-        const gr = g.createLinearGradient(0, y0, 0, y0 + PX);
-        const lift = v * 8;
-        gr.addColorStop(0, `rgb(${70 + lift},${120 + lift},${166 + lift})`);   // 上緣：青灰（天光）
-        gr.addColorStop(0.55, `rgb(${42 + lift},${84 + lift},${130 + lift})`);
-        gr.addColorStop(1, `rgb(${26 + lift},${56 + lift},${98 + lift})`);
-        g.fillStyle = gr; g.fillRect(x0, y0, PX, PX);
-        // 樓板（窗台）帶：每層底部深色，頂緣細淡金線
-        g.fillStyle = '#101c30'; g.fillRect(x0, y0 + PX - 24, PX, 24);
-        g.fillStyle = '#d6c58e'; g.fillRect(x0, y0 + PX - 28, PX, 4);
+        const lift = v * 14;
+        // 外框底
+        g.fillStyle = '#1a2a44'; g.fillRect(x0, y0, PX, PX);
+        // 內凹玻璃（留邊＝進深感）
+        const inset = 10;
+        const gr = g.createLinearGradient(x0, y0, x0, y0 + PX);
+        gr.addColorStop(0, `rgb(${120 + lift},${170 + lift},${210 + lift})`);
+        gr.addColorStop(0.45, `rgb(${78 + lift},${130 + lift},${178 + lift})`);
+        gr.addColorStop(1, `rgb(${48 + lift},${92 + lift},${140 + lift})`);
+        g.fillStyle = gr; g.fillRect(x0 + inset, y0 + inset, PX - inset * 2, PX - inset * 2 - 18);
+        // 高光斜面
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x0 + inset, y0 + inset, PX - inset * 2, 5);
+        g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(x0 + inset, y0 + inset, 4, PX - inset * 2 - 18);
+        // 樓板窗台＋淡金線
+        g.fillStyle = '#152238'; g.fillRect(x0, y0 + PX - 22, PX, 22);
+        g.fillStyle = '#e6d4a0'; g.fillRect(x0, y0 + PX - 26, PX, 4);
       }
-      // 窗框：細淡金直框（每格邊緣）＋每層樓板橫線
-      g.fillStyle = '#c8bd9e';
-      for (let p = 0; p <= TILE_P; p++) g.fillRect(p * PX - 4, 0, 8, h);
-      for (let f = 0; f <= TILE_F; f++) { g.fillStyle = '#9a834a'; g.fillRect(0, f * PX - 6, w, 12); g.fillStyle = '#ecd99c'; g.fillRect(0, f * PX - 6, w, 3); }
+      g.fillStyle = '#d4c49a';
+      for (let p = 0; p <= TILE_P; p++) g.fillRect(p * PX - 5, 0, 10, h);
+      for (let f = 0; f <= TILE_F; f++) { g.fillStyle = '#a88c4a'; g.fillRect(0, f * PX - 7, w, 14); g.fillStyle = '#f0e0b0'; g.fillRect(0, f * PX - 7, w, 3); }
     });
-    // 窗光：少量（約 18%）暖白、很淡的光，其餘全黑；上亮下暗，不用彩色
     const glowC = cvTex(TILE_P * PX, TILE_F * PX, (g, w, h) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       for (let f = 0; f < TILE_F; f++) for (let p = 0; p < TILE_P; p++) {
-        if (hsh(p * 5.9 + f * 13.1 + 4.4) > 0.18) continue;
-        const x0 = p * PX + 8, y0 = f * PX + 6;
-        const gr = g.createLinearGradient(0, y0, 0, y0 + PX - 34);
-        gr.addColorStop(0, 'rgba(255,236,205,0.55)'); gr.addColorStop(1, 'rgba(255,224,180,0.12)');
-        g.fillStyle = gr; g.fillRect(x0, y0, PX - 16, PX - 34);
+        // 約 42% 窗格有暖光，透光感
+        if (hsh(p * 5.9 + f * 13.1 + 4.4) > 0.42) continue;
+        const x0 = p * PX + 12, y0 = f * PX + 12;
+        const gr = g.createLinearGradient(0, y0, 0, y0 + PX - 40);
+        gr.addColorStop(0, 'rgba(255,240,210,0.85)'); gr.addColorStop(1, 'rgba(255,210,150,0.22)');
+        g.fillStyle = gr; g.fillRect(x0, y0, PX - 24, PX - 40);
       }
     });
     glassTex = glassC; glassTex.anisotropy = 8;
     glowC.anisotropy = 4;
     glassMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: glassTex, metalness: 0.12, roughness: 0.38, envMapIntensity: 0.32,
-      emissive: 0xfff0d8, emissiveMap: glowC, emissiveIntensity: 0.5,
+      color: 0xffffff, map: glassTex, metalness: 0.18, roughness: 0.22, envMapIntensity: 0.85,
+      emissive: 0xfff0d8, emissiveMap: glowC, emissiveIntensity: 0.72,
     });
     keep(glassMat); keep(glassTex); keep(glowC);
     // 每個樓層外殼：UV 依實際尺寸取整格數（寬 = 整數窗格、高 = 整數樓層），框線在每面對齊
@@ -681,59 +689,116 @@ export async function installBeautyFx(ctx) {
       o.geometry = geo; keep(geo);
       o.material = glassMat; o.castShadow = false; o.receiveShadow = true;
     });
-    // 指數跑馬燈 v7：加粗加亮，大門那條緊貼招牌上方；3 片平面。只放指數名稱＋▲▼ 裝飾＋「非投資建議」，沒有數字。
+    // 指數跑馬燈 v9：縮進拱門可見寬；一檔（名稱＋代號＋收盤／漲跌）在可視範圍一次看完，不中間切斷。
+    // 警語只留拱門下方固定牌（無右側端蓋）。日經／恆生／A 股不出現。低動態停輪播、畫面仍完整。
     {
-      const NAMES = ['加權指數', '那斯達克', '標普500', '道瓊', '費城半導體', '日經225', '恆生'];
-      const mkTicker = (shift) => {
-        const names = NAMES.slice(shift).concat(NAMES.slice(0, shift));
-        const t = cvTex(3072, 256, (g, w, h) => {
-          g.fillStyle = '#050914'; g.fillRect(0, 0, w, h);
-          g.textBaseline = 'middle';
-          const FNT = (px) => `900 ${px}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
-          const items = names.map((n) => [n, '#ffffff']).concat([['非投資建議', '#f3d27a']]);
-          g.font = FNT(150);
-          let L = 0; for (const [t2] of items) L += g.measureText(t2).width + 220;
-          const k = Math.min(1.05, w / L), px = 150 * k;
-          g.font = FNT(px);
-          let x = 16;
-          for (const [t2, c] of items) {
-            g.fillStyle = c; g.fillText(t2, x, h / 2 + 4); x += g.measureText(t2).width + 28 * k;
-            g.font = FNT(px * 0.48);
-            g.fillStyle = '#e8a0a0'; g.fillText('▲', x, h / 2 + 2); x += g.measureText('▲').width + 6 * k;
-            g.fillStyle = '#a8d4b8'; g.fillText('▼', x, h / 2 + 2); x += g.measureText('▼').width + 36 * k;
-            g.font = FNT(px);
-          }
-          // 淡金外框＋淡青內線，讓整棟遠看也是一條清楚的 LED 帶
-          g.fillStyle = '#e8d090'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
-          g.fillStyle = '#9fd8ff'; g.globalAlpha = 0.7; g.fillRect(0, 10, w, 4); g.fillRect(0, h - 14, w, 4); g.globalAlpha = 1;
-        });
-        t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(0.48, 1); keep(t);
+      const UP = '#f0a0a0', DN = '#8fd4b0', WH = '#ffffff', GOLD = '#f3d27a';
+      const ROWS = [
+        { name: '加權指數', symbol: '^TWII', close: null, ch: null, pct: null, date: null, dir: null },
+        { name: '那斯達克綜合指數', symbol: '^IXIC', close: '24,773.02', ch: '+84.01', pct: '+0.34%', date: '2026/12/03', dir: 'up' },
+        { name: '標普500', symbol: '^GSPC', close: '7,405.98', ch: '+4.72', pct: '+0.06%', date: '2026/12/03', dir: 'up' },
+        { name: '道瓊', symbol: '^DJI', close: '51,156.87', ch: '-100.45', pct: '-0.20%', date: '2026/12/03', dir: 'down' },
+        { name: '費城半導體', symbol: '^SOX', close: '10,002.29', ch: '+375.50', pct: '+3.90%', date: '2026/12/03', dir: 'up' },
+      ];
+      const ITEMS = ROWS.map((r) => {
+        const title = `${r.name}（${r.symbol}）`;
+        if (!r.close) return { title, quote: '資料更新中', date: '', dir: null };
+        const arrow = r.dir === 'up' ? '▲' : r.dir === 'down' ? '▼' : '－';
+        // quote＝收盤＋漲跌（紅／綠）；date 分開用白／金，不跟漲幅同色
+        return { title, quote: `${r.close}  ${arrow}${r.ch}（${r.pct}）`, date: r.date, dir: r.dir };
+      });
+      // 單檔完整繪製：整張貼圖只放一檔，拱門平面寬≈雨遮，左右不被塔柱裁切
+      const paintOne = (g, w, h, it) => {
+        g.fillStyle = '#050914'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#e8d090'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
+        g.fillStyle = '#9fd8ff'; g.globalAlpha = 0.65; g.fillRect(0, 12, w, 4); g.fillRect(0, h - 16, w, 4); g.globalAlpha = 1;
+        const FNT = (px) => `900 ${px}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        let px1 = 92, px2 = 78;
+        const line2 = it.date ? `${it.quote}  ${it.date}` : it.quote;
+        g.font = FNT(px1);
+        while (px1 > 48 && g.measureText(it.title).width > w - 48) { px1 -= 2; g.font = FNT(px1); }
+        g.font = FNT(px2);
+        while (px2 > 42 && g.measureText(line2).width > w - 48) { px2 -= 2; g.font = FNT(px2); }
+        g.font = FNT(px1); g.fillStyle = WH; g.fillText(it.title, w / 2, h * 0.36);
+        // 下行：漲跌紅／綠，日期白金分開畫，避免跟漲幅同紅
+        g.font = FNT(px2);
+        const qW = g.measureText(it.quote).width;
+        const gap = it.date ? g.measureText('  ').width : 0;
+        const dW = it.date ? g.measureText(it.date).width : 0;
+        const total = qW + gap + dW;
+        let x = (w - total) / 2;
+        g.textAlign = 'left';
+        g.fillStyle = it.dir === 'up' ? UP : it.dir === 'down' ? DN : GOLD;
+        g.fillText(it.quote, x, h * 0.68);
+        x += qW + gap;
+        if (it.date) { g.fillStyle = '#f3e0a8'; g.fillText(it.date, x, h * 0.68); }
+        g.textAlign = 'center';
+      };
+      const mkCarouselTex = (startIdx) => {
+        const t = cvTex(2048, 320, (g, w, h) => paintOne(g, w, h, ITEMS[startIdx % ITEMS.length]));
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        t.repeat.set(1, 1); t.offset.set(0, 0);
+        t.userData = { kind: 'carousel', idx: startIdx % ITEMS.length, paintOne, items: ITEMS, g: t._g };
+        keep(t);
         return t;
       };
-      // 先把門口 Logo 上移，招牌（y=8.2、高 2.75，頂約 9.58）與 Logo 之間騰出跑馬燈位置
+      // Logo 上移，招牌與 Logo 之間放跑馬燈
       tower.traverse((o) => {
         if (o.isMesh && Math.abs(o.position.y - 11.15) < 0.08 && Math.abs(o.position.x) < 0.08) o.position.y = 13.55;
       });
-      // [y, z(前緣), 寬, 高, 名稱起點, 速度]
-      // 大門：招牌正上方、略為向前，廣場／大門近拍一定入畫；中段：第一層金腰帶上方並向前，避開櫻花樹；樓頂加粗。
-      [[10.72, 0.42, 15.2, 2.20, 0, 0.010], [32.90, -0.55, 14.0, 2.25, 3, -0.008], [66.10, -2.55, 10.2, 2.05, 5, 0.012]].forEach(([y, z, w, h, sh, spd]) => {
-        const t = mkTicker(sh); t.offset.x = hsh(sh * 9.1); t.userData = { spd };
+      // 大門燈帶寬對齊雨遮／拱門（約 8.2），中段／樓頂略窄於外牆可見面
+      // [y, z, 寬, 高, 起始檔]
+      [[10.72, 0.48, 7.6, 1.55, 0], [32.90, -0.55, 7.4, 1.45, 2], [66.10, -2.55, 6.8, 1.35, 4]].forEach(([y, z, w, h, sh]) => {
+        const t = mkCarouselTex(sh);
         tickerTexs.push(t);
         const tm = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); keep(tm);
-        const pl = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), tm); pl.position.set(0, y, z); tower.add(pl);
+        const pl = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), tm);
+        pl.position.set(0, y, z); pl.renderOrder = 2; tower.add(pl);
       });
-      // 入口上方藍色霓虹拱
-      const neon = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.05, 6, segR * 2, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.8, 1.0).multiplyScalar(0.9) }));
+      // 固定「非投資建議」：貼在樓名下方橫樑／雨遮一線（牆面），不掛大廳正中擋目錄；無右側端蓋
+      {
+        const discTex = cvTex(1024, 192, (g, w, h) => {
+          g.fillStyle = '#0a1220'; g.fillRect(0, 0, w, h);
+          g.strokeStyle = '#e8d090'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
+          g.fillStyle = '#f3d27a';
+          g.font = '900 96px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('非投資建議', w / 2, h / 2 + 4);
+        });
+        discTex.wrapS = discTex.wrapT = THREE.ClampToEdgeWrapping; keep(discTex);
+        const dm = new THREE.MeshBasicMaterial({ map: discTex, toneMapped: false, fog: false }); keep(dm);
+        // 招牌底約 y=6.825、雨遮 y=6.15；貼牆 z≈0.45，不伸進門洞
+        const dpl = new THREE.Mesh(keep(new THREE.PlaneGeometry(4.2, 0.52)), dm);
+        dpl.position.set(0, 6.48, 0.46); dpl.renderOrder = 5; tower.add(dpl);
+      }
+      const neon = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.05, 6, segR * 2, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.78, 0.42).multiplyScalar(0.95) }));
       neon.position.set(0, 6.25, 3.6); neon.scale.set(1, 0.3, 1); keep(neon.material); keep(neon.geometry); dressing.add(neon);
     }
   }
 
-  let tickLastT = 0;
+  let tickLastT = 0, tickerPage = 0, tickerPageAt = 0;
+  function redrawCarousel(tx, idx) {
+    const ud = tx.userData; if (!ud || ud.kind !== 'carousel') return;
+    const it = ud.items[idx % ud.items.length];
+    const g = ud.g || tx._g; if (!g) return; ud.paintOne(g, g.canvas.width, g.canvas.height, it);
+    ud.idx = idx % ud.items.length;
+    tx.needsUpdate = true;
+  }
   function tickLed(t) {
     if (!tickerTexs.length) return;
-    const dtt = Math.min(0.25, Math.max(0, t - tickLastT)); tickLastT = t;
-    if (!ledAnimOn) return;   // 低動態：停住
-    for (const tx of tickerTexs) tx.offset.x = ((tx.offset.x + tx.userData.spd * dtt) % 1 + 1) % 1;
+    tickLastT = t;
+    if (!ledAnimOn) return;   // 低動態：停在當前完整一檔
+    // 約 3.2 秒換一檔；三條帶錯開，永遠顯示完整名稱＋代號＋收盤漲跌
+    const page = Math.floor(t / 3.2);
+    if (page === tickerPage) return;
+    tickerPage = page;
+    tickerTexs.forEach((tx, i) => {
+      const base = (tx.userData && tx.userData.idx != null) ? tx.userData.idx : i;
+      // 每條帶各自往下一檔
+      const start = (tx.userData && tx.userData.items) ? (page + i * 2) % tx.userData.items.length : 0;
+      redrawCarousel(tx, start);
+    });
   }
 
   /* ----- 鏡面水面：倒影扭曲、光斑、焦散 ----- */
@@ -742,7 +807,7 @@ export async function installBeautyFx(ctx) {
     clipBias: 0.003,
     textureWidth: reflSize,
     textureHeight: Math.round(reflSize * 0.65),
-    color: 0x4aa8bc,
+    color: 0x6ec8dc,
     multisample: high ? 4 : 0,
   });
   water.rotation.x = -Math.PI / 2;
@@ -750,7 +815,7 @@ export async function installBeautyFx(ctx) {
   water.name = 'beautyWater';
   dressing.add(water);
 
-  const waterU = { uTime: { value: 0 }, uNormalMap: { value: waterNrm }, uDistort: { value: high ? 0.05 : 0.032 } };
+  const waterU = { uTime: { value: 0 }, uNormalMap: { value: waterNrm }, uDistort: { value: high ? 0.038 : 0.026 } };
   water.material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = waterU.uTime;
     shader.uniforms.uNormalMap = waterU.uNormalMap;
@@ -772,7 +837,7 @@ export async function installBeautyFx(ctx) {
         vec4 base = texture2DProj( tDiffuse, uv2 );
         vec3 col = blendOverlay(base.rgb, color);
         float spark = pow(max(0.0, nrm.x * 0.4 + nrm.y * 0.8), 8.0);
-        col += vec3(1.0, 0.95, 0.8) * spark * 0.55;
+        col += vec3(1.0, 0.96, 0.82) * spark * 0.85;
         gl_FragColor = vec4(col, 1.0);
       `);
   };
@@ -781,10 +846,10 @@ export async function installBeautyFx(ctx) {
   const swirlMat = new THREE.MeshPhysicalMaterial({
     map: waterSwirl,
     transparent: true,
-    opacity: 0.42,
-    roughness: 0.18,
-    metalness: 0.12,
-    envMapIntensity: 1.15,
+    opacity: 0.28,
+    roughness: 0.10,
+    metalness: 0.18,
+    envMapIntensity: 1.55,
     depthWrite: false,
   });
   const swirlPlane = new THREE.Mesh(new THREE.PlaneGeometry(96, 70), swirlMat);
@@ -1441,6 +1506,24 @@ export async function installBeautyFx(ctx) {
     plane.lookAt(sunWorld);
     plane.rotation.z += (i - 2.5) * 0.12;
     shaftGroup.add(plane);
+  }
+  // 門口一道暖金體積光（從樓後／上方打下，對齊進場片）
+  const doorShaftGrp = new THREE.Group();
+  dressing.add(doorShaftGrp);
+  {
+    const doorShaftMat = shaftMat.clone();
+    doorShaftMat.uniforms = {
+      uTime: shaftMat.uniforms.uTime,
+      uOpacity: { value: high ? 0.16 : 0.11 },
+      uColor: { value: new THREE.Color(1.0, 0.90, 0.68) },
+    };
+    keep(doorShaftMat);
+    for (let i = 0; i < 2; i++) {
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4 + i * 0.8, 18), doorShaftMat);
+      pl.position.set((i - 0.5) * 1.1, 10.5, 5.5);
+      pl.lookAt(0, 2, 8);
+      doorShaftGrp.add(pl);
+    }
   }
 
   /* ----- 絲緞飄帶 v3：扁平帶狀、沿長度扭轉，取代圓管 ----- */
@@ -2212,15 +2295,16 @@ export async function installBeautyFx(ctx) {
     setOutdoor(isLobby && !isCyber);
     // 戶外廣場：降低曝光／bloom／陽光與步道反光，避免彩虹路過曝；室內維持原參數
     const outLook = !!state.outdoor && !isCyber;
-    bloom.strength = outLook ? (high ? 0.20 : 0.14) : bloomStr0;
-    bloom.threshold = outLook ? 1.78 : bloomThr0;
-    bloom.radius = outLook ? 0.45 : bloomRad0;
-    renderer.toneMappingExposure = outLook ? (high ? 0.66 : 0.70) : exp0;
-    grade.uniforms.uSat.value = outLook ? 1.10 : sat0;
-    grade.uniforms.uSoft.value = outLook ? 0.012 : soft0;
-    if (moon) moon.intensity = outLook ? moonI0 * 0.58 : moonI0;
-    sunCore.material.opacity = outLook ? 0.50 : sunOp0;
-    sunHalo.material.opacity = outLook ? 0.10 : haloOp0;
+    // 花園質感對 18s 範例：略回暖金曝光／神光，仍比室內溫和、不做賽博夜景
+    bloom.strength = outLook ? (high ? 0.30 : 0.20) : bloomStr0;
+    bloom.threshold = outLook ? 1.62 : bloomThr0;
+    bloom.radius = outLook ? 0.52 : bloomRad0;
+    renderer.toneMappingExposure = outLook ? (high ? 0.80 : 0.84) : exp0;
+    grade.uniforms.uSat.value = outLook ? 1.14 : sat0;
+    grade.uniforms.uSoft.value = outLook ? 0.016 : soft0;
+    if (moon) moon.intensity = outLook ? moonI0 * 0.62 : moonI0;
+    sunCore.material.opacity = outLook ? 0.78 : sunOp0;
+    sunHalo.material.opacity = outLook ? 0.20 : haloOp0;
     if (entL) entL.intensity = outLook ? Math.min(entI0, 16) : entI0;
     pathMat.clearcoat = outLook ? 0.22 : pathLook0.clearcoat;
     pathMat.sheen = outLook ? 0.10 : pathLook0.sheen;
@@ -2233,8 +2317,12 @@ export async function installBeautyFx(ctx) {
       m.envMapIntensity = outLook ? 0.20 : o.env;
       m.roughness = outLook ? 0.46 : o.rough;
     });
-    // v4b：光柱只在進場動畫出現；遊玩時不讓光柱蓋住角色與服裝字樣
-    { const cine = mode === 'intro'; for (const b of beams) b.visible = cine; if (beamDustPts) beamDustPts.visible = cine; if (!cine) shaftGroup.visible = false; }
+    // 進場強光柱；廣場遊玩保留弱暖金神光（對齊 18s），門口另有 doorShaft
+    { const cine = mode === 'intro'; for (const b of beams) b.visible = cine; if (beamDustPts) beamDustPts.visible = cine;
+      shaftGroup.visible = outLook || cine;
+      if (typeof doorShaftGrp !== 'undefined' && doorShaftGrp) doorShaftGrp.visible = outLook || cine;
+      shaftMat.uniforms.uOpacity.value = cine ? (high ? 0.22 : 0.14) : (high ? 0.10 : 0.07);
+    }
 
     waterU.uTime.value = tAll;
     if (waterSwirl) waterSwirl.offset.set(tAll * 0.006, tAll * 0.003);
@@ -2313,9 +2401,13 @@ export async function installBeautyFx(ctx) {
       u.uSunDir.value.copy(sunDirW);
       u.uSunFacing.value = inFront ? 1 : 0;
       // v4b：遊玩（室內）不加光芒與霧霾，保留正式版角色與服裝字樣的對比
-      u.uRayStrength.value = isLobby && !isCyber && outdoor ? (high ? 1.1 : 0.8) : 0;
-      u.uFogAmt.value = isLobby && !isCyber && outdoor ? 1 : 0;
-      u.uFogDensity.value = high ? 0.0012 : 0.0012;
+      // 廣場遊玩也留一點神光（弱於進場），對齊 18s 範例暖金 God Rays
+      const plazaRays = isLobby && !isCyber && !!state.outdoor;
+      u.uRayStrength.value = isLobby && !isCyber && outdoor ? (high ? 1.20 : 0.90) : (plazaRays ? (high ? 0.78 : 0.52) : 0);
+      u.uFogAmt.value = isLobby && !isCyber && outdoor ? 1 : (plazaRays ? 0.72 : 0);
+      u.uFogDensity.value = high ? 0.0016 : 0.0018;
+      u.uFogCol.value.set(0.55, 0.68, 0.92);
+      u.uSunCol.value.set(1.0, 0.88, 0.62);
       u.uAperture.value = outdoor && high ? shotAp : 0.0;
       u.uTime.value = tAll;
     }
@@ -2376,6 +2468,15 @@ export async function installBeautyFx(ctx) {
     shouldStartWalk(introT) { return introT >= 14.2 && !walkStarted && (walkStarted = true); },
     fps: () => fps,
     setLedAnim(on) { ledAnimOn = !!on; },
+    /** 本機截圖用：指定輪播檔（0-based）；低動態時仍顯示完整一檔。 */
+    setTickerOffset(x) {
+      const n = (tickerTexs[0] && tickerTexs[0].userData && tickerTexs[0].userData.items) ? tickerTexs[0].userData.items.length : 5;
+      const idx = ((Math.floor(Number(x) * n) % n) + n) % n;
+      tickerTexs.forEach((tx, i) => redrawCarousel(tx, (idx + i * 2) % n));
+    },
+    getTickerSnapshot() {
+      return tickerTexs.map((tx, i) => ({ i, idx: tx.userData && tx.userData.idx, title: tx.userData && tx.userData.items && tx.userData.items[tx.userData.idx] && tx.userData.items[tx.userData.idx].title }));
+    },
     dispose() {},
   };
   window.__FX_READY__ = true;
