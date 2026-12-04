@@ -2033,10 +2033,12 @@ const hooks = {
       b.onclick = () => { world.sitAtDesk && world.sitAtDesk(); };
       return;
     }
-    if (z.id === 'ogate_in' || (z.id === 'ogate' && world && world.isOutdoor && world.isOutdoor())) {
+    // 只在門口附近顯示「走進大樓」，廣場中央不重複／不擋大廳目錄視線
+    if (z.id === 'ogate_in') {
       b.textContent = '走進大樓'; b.onclick = () => world && world.enterBuilding && world.enterBuilding(); return;
     }
-    if (z.id === 'ogate_out' || z.id === 'ogate') { b.textContent = '走回戶外'; b.onclick = () => world && world.exitToPlaza && world.exitToPlaza(); return; }
+    if (z.id === 'ogate_out') { b.textContent = '走回戶外'; b.onclick = () => world && world.exitToPlaza && world.exitToPlaza(); return; }
+    if (z.id === 'ogate') { b.hidden = true; return; }
     if (z.id === 'omail') { b.textContent = '打開郵筒・打卡'; b.onclick = () => world && world.go(z.id); return; }
     b.textContent = z.id.startsWith('lift_') ? '打開電梯' : '打開' + z.name;
     b.onclick = () => world && world.go(z.id);
