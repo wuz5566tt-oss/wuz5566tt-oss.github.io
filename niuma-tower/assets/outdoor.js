@@ -4,10 +4,11 @@
 export const OUT_VER = 2;
 
 export const OUT_POS = {
-  board: { x: -8.6, y: 1.6, z: 12.2 },
-  screen: { x: 8.8, y: 3.6, z: 12.0 },
-  fountain: { x: -4.8, y: 0, z: 11.4 },
-  mail: { x: 5.0, y: 0, z: 8.8 },
+  // 看板／週榜往兩側收，中間留給彩虹路與大門（對齊 18s 進場片空路）
+  board: { x: -13.2, y: 1.6, z: 14.5 },
+  screen: { x: 13.4, y: 3.6, z: 14.2 },
+  fountain: { x: -9.2, y: 0, z: 13.0 },
+  mail: { x: 9.4, y: 0, z: 11.2 },
   firework: { x: 0, y: 16, z: 18 },
   spawn: { x: 0, y: 0, z: 13.5 },
   exitStand: { x: 0, y: 0, z: 4.5 },
@@ -19,10 +20,10 @@ export const OUT_POS = {
 
 // 站位：面向物件（站在預設鏡頭能看到的位置）
 export const OUT_SPOTS = {
-  obboard: { spot: [-6.4, 12.2], f: [-1, 0], name: '每日戰報公告欄' },
-  obscreen: { spot: [6.6, 12.0], f: [1, 0], name: '本週猜盤總榜' },
-  ofountain: { spot: [-3.0, 12.2], f: [-1, 0], name: '噴泉心法' },
-  omail: { spot: [5.0, 10.6], f: [0, -1], name: '戶外郵筒' },
+  obboard: { spot: [-11.0, 14.5], f: [-1, 0], name: '每日戰報公告欄' },
+  obscreen: { spot: [11.2, 14.2], f: [1, 0], name: '本週猜盤總榜' },
+  ofountain: { spot: [-7.2, 13.2], f: [-1, 0], name: '噴泉心法' },
+  omail: { spot: [9.4, 12.6], f: [0, -1], name: '戶外郵筒' },
   ogate: { spot: [0, 13.5], f: [0, -1], name: '戶外廣場' },
   ogate_in: { spot: [0, 4.5], f: [0, -1], name: '走進大樓' },
   ogate_out: { spot: [0, 4.5], f: [0, 1], name: '走回戶外' },
@@ -483,9 +484,7 @@ export function installOutdoor(ctx) {
   plane(1.45, .6, mailSign, 0, 2.52, 0.40, mail);
   hit('omail', OUT_POS.mail.x, 1.2, OUT_POS.mail.z, 2.8, 3.4, 2.8);
 
-  // 門口提示柱（不改既有門扇）
-  const gateSign = textTex(['走進大樓', '也可再走回戶外'], { w: 768, h: 256, size: 84, color: '#9ff4ff', border: '#3ef2ff' });
-  plane(2.1, .7, gateSign, -3.3, 2.35, 3.6, group);
+  // 門口可點進門（不放「走進大樓」立體字牌，避免廣場／大門視線壓住大廳目錄）
   hit('ogate_in', 0, 1.2, 4.5, 4.4, 3, 3.2);
 
   // 發光小路加強點（沿既有步道中線，不另做固體擋路）
