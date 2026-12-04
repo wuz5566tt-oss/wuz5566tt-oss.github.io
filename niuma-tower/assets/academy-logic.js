@@ -10,7 +10,7 @@ Object.assign(CARDS, SURVIVE_CARDS);
 const introHall = D.halls.find(h => h.id === 'intro');
 if (introHall && !introHall.levels.some(l => l.id === 'survive')) {
   introHall.levels.push(SURVIVE_LEVEL);
-  introHall.desc = '先記住：學交易是學生存。平時靠紀律，恐慌時再進場有價資產。這不是進場指令，不保證獲利。' + introHall.desc;
+  introHall.desc = '先記住：學交易是學生存。平時靠紀律，恐慌時再看有價資產。這不是布局指令，不保證獲利。' + introHall.desc;
 }
 export const FIRST_CARD = 'sv1';
 export const HALLS = D.halls;
@@ -66,7 +66,7 @@ export function levelOpen(A, hallId, levelId, gm = false) {
 export function cardOpen(A, cardId, gm = false, { panic = false } = {}) {
   if (gm) return true;
   const c = CARDS[cardId]; if (!c) return false;
-  if (cardId === 'sv3' && panic) return true; // 今日恐慌課可直接看第三張；不是進場指令
+  if (cardId === 'sv3' && panic) return true; // 今日恐慌課可直接看第三張；不是布局指令
   if (!levelOpen(A, c.hall, c.level)) return false;
   const lv = hallById(c.hall).levels.find(l => l.id === c.level);
   if (lv.layout === 'vs') return true; // 左右對照區一次全開
