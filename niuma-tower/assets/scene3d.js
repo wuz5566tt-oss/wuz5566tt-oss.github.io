@@ -266,7 +266,7 @@ export async function create3D(canvas, hooks) {
   const beams = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 4, 70, -8.2); const c = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, 7, 90, 16, 1, true)), beamMat); c.position.y = 45; g.add(c); tower.add(g); return g; });
   // 招牌與雨遮
   const signTex = textTex(['史塔金融大樓', '牛馬交易上班日・交易大廳'], { w: 1024, h: 300, size: 132 });
-  plane(9.4, 2.75, signTex, 0, 8.2, 0.12, tower);
+  const signPl = plane(9.4, 2.75, signTex, 0, 8.2, 0.28, tower); if (signPl) signPl.renderOrder = 4;
   ukScreen([LEO_HEAD], 5.2, 2.92, '外牆・加入 LINE', -6.3, 15, 0.16, tower);
   ukScreen([LEO_HEAD], 5.2, 2.92, '外牆・加入 LINE', 6.3, 15, 0.16, tower);
   box(8.6, .3, 3.4, armor2, 0, 6.15, 1.7, tower);
@@ -299,17 +299,17 @@ export async function create3D(canvas, hooks) {
           keep(new THREE.PlaneGeometry(4.2, 4.2)),
           keep(new THREE.MeshBasicMaterial({ map: vig, transparent: true, depthWrite: false }))
         );
-        halo.position.set(0, 11.15, 0.14); tower.add(halo);
+        halo.position.set(0, 11.15, 0.30); tower.add(halo); halo.renderOrder = 5;
         logoMesh = new THREE.Mesh(
           keep(new THREE.PlaneGeometry(3.15, 3.15)),
           keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }))
         );
-        logoMesh.position.set(0, 11.15, 0.22); tower.add(logoMesh);
+        logoMesh.position.set(0, 11.15, 0.38); tower.add(logoMesh); logoMesh.renderOrder = 6;
       } else {
         const halo = new THREE.Mesh(keep(new THREE.CircleGeometry(1.55, 28)), keep(new THREE.MeshBasicMaterial({ color: 0x3ef2ff, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false })));
-        halo.position.set(0, 11.15, 0.14); tower.add(halo);
+        halo.position.set(0, 11.15, 0.30); tower.add(halo); halo.renderOrder = 5;
         logoMesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.55, 2.55)), keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })));
-        logoMesh.position.set(0, 11.15, 0.22); tower.add(logoMesh);
+        logoMesh.position.set(0, 11.15, 0.38); tower.add(logoMesh); logoMesh.renderOrder = 6;
       }
     }
   }
@@ -1116,14 +1116,22 @@ export async function create3D(canvas, hooks) {
   const dirTex = canvasTex(1024, 640, () => {});
   { const g = zoneGroup('directory', 'G', L); box(6.4, 4, .14, armor, 0, 3, .06, g); plane(6.2, 3.88, dirTex, 0, 3, .15, g); box(6.6, .1, .2, goldGlow, 0, 5.05, .08, g); }
   function drawDir(info) {
-    const g = dirTex._g, w = 1024, h = 640; g.clearRect(0, 0, w, h); g.fillStyle = '#060c1c'; g.fillRect(0, 0, w, h);
-    g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ffe3a0'; g.font = `900 64px ${FONT}`; g.shadowColor = '#ffc85a'; g.shadowBlur = 16; g.fillText('樓層導覽', 48, 64); g.shadowBlur = 0;
+    const g = dirTex._g, w = 1024, h = 640; g.clearRect(0, 0, w, h);
+    // 暗底金字：廣場透過玻璃遠看也要對比夠
+    g.fillStyle = '#040810'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#e8d090'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = 'rgba(232,208,144,0.12)'; g.fillRect(24, 24, w - 48, 88);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffe6a8'; g.font = `900 68px ${FONT}`; g.shadowColor = '#ffc85a'; g.shadowBlur = 18; g.fillText('樓層導覽', 48, 68); g.shadowBlur = 0;
     (info && info.floors || []).forEach((f, i) => {
-      const n = info.floors.length, step = Math.min(82, 500 / n), y = 146 + i * step; g.fillStyle = f.here ? 'rgba(62,242,255,.16)' : 'rgba(255,255,255,.04)'; g.fillRect(40, y - step * .43, w - 80, step * .86);
-      g.fillStyle = '#ffd68a'; g.font = `900 46px ${FONT}`; g.fillText(f.num + 'F', 64, y);
-      g.fillStyle = '#e9f3ff'; g.font = `800 40px ${FONT}`; g.fillText(f.name, 200, y);
-      g.textAlign = 'right'; g.font = `700 32px ${FONT}`;
-      g.fillStyle = f.here ? '#3ef2ff' : f.open ? '#2fd38a' : '#ffc85a'; g.fillText(f.here ? '你在這裡' : f.open ? '已開放' : f.status, w - 64, y); g.textAlign = 'left';
+      const n = info.floors.length, step = Math.min(86, 500 / Math.max(1, n)), y = 150 + i * step;
+      g.fillStyle = f.here ? 'rgba(255,200,90,.18)' : 'rgba(255,230,170,.06)';
+      g.fillRect(40, y - step * .42, w - 80, step * .84);
+      g.fillStyle = '#ffd27a'; g.font = `900 48px ${FONT}`; g.fillText(f.num + 'F', 64, y);
+      g.fillStyle = '#ffe9b0'; g.font = `800 42px ${FONT}`; g.fillText(f.name, 200, y);
+      g.textAlign = 'right'; g.font = `800 34px ${FONT}`;
+      g.fillStyle = f.here ? '#ffe082' : f.open ? '#f0d080' : '#c9a86a';
+      g.fillText(f.here ? '你在這裡' : f.open ? '已開放' : f.status, w - 64, y); g.textAlign = 'left';
     });
     dirTex.needsUpdate = true;
   }
@@ -1979,12 +1987,12 @@ export async function create3D(canvas, hooks) {
       return { el: b, anchor, z };
     });
     if (floorNow === 'lobby') {
+      // 廣場不放「走進大樓」浮標（會壓住大廳目錄）；進門只靠底部 zonePrompt
       const outs = [
         ['obboard', OUT_POS.board.x, 2.8, OUT_POS.board.z, '每日戰報'],
         ['obscreen', OUT_POS.screen.x, 5.2, OUT_POS.screen.z, '猜盤總榜'],
         ['ofountain', OUT_POS.fountain.x, 2.4, OUT_POS.fountain.z, '噴泉心法'],
         ['omail', OUT_POS.mail.x, 2.1, OUT_POS.mail.z, '郵筒打卡'],
-        ['ogate_in', 0, 2.35, 3.6, '走進大樓'],
       ];
       outs.forEach(([id, x, y, z, name]) => {
         const b = document.createElement('button'); b.className = 'zlabel gold'; b.dataset.zone = id;
@@ -2454,6 +2462,8 @@ export async function create3D(canvas, hooks) {
     setRank(i, name) { drawInd(name); },
     refresh(info) { refresh(info); }, directoryLabels() { return (lastInfo && lastInfo.floors || []).map(f => ({ num: f.num, name: f.name, open: !!f.open, here: !!f.here, label: f.here ? '你在這裡' : f.open ? '已開放' : f.status })); },
     setLowMotion(on, tier) { if (outdoor) outdoor.applyTier(tier || detectFxTier(!!on), !!on); if (beauty && beauty.setLedAnim) beauty.setLedAnim(!on && (tier || detectFxTier(!!on)) !== 'low'); },
+    setTickerOffset(x) { if (beauty && beauty.setTickerOffset) beauty.setTickerOffset(x); },
+    getTickerSnapshot() { return beauty && beauty.getTickerSnapshot ? beauty.getTickerSnapshot() : []; },
     setSkyMood(mood) { if (outdoor) outdoor.applySky(mood, { skyMat: outdoorSky && outdoorSky.material, fog: scene.fog, hemi: hemiL, moon, renderer }); },
     setPathStep(i) { if (outdoor) outdoor.setPathStep(i); },
     setFireworks(on) { if (outdoor) outdoor.setFireworks(!!on); },
