@@ -698,3 +698,51 @@ body.uk-lowmotion .od-fw-cap--on{opacity:.9}
 .uk-rank .uk-f1__panel{padding:4px 0 0}
 .uk-rank .uk-facts{display:grid;gap:8px}
 @media (min-width:900px){.panel.uk-wide,.panel:has(.uk-rank){width:460px}}
+
+/* 開場「開始上班」載入中／就緒亮起（#btnStart 大小位置不變） */
+.start-slow-hint{margin:0;color:var(--mute);font-size:.8rem;line-height:1.4;text-align:center}
+#btnStart{position:relative;overflow:hidden;--p:0}
+#btnStart .btn-progress{display:none;position:absolute;left:12%;right:12%;bottom:6px;height:3px;border-radius:2px;background:rgba(42,23,0,.25);pointer-events:none;overflow:hidden;z-index:2}
+#btnStart.is-loading.has-progress .btn-progress{display:block}
+#btnStart .btn-progress::after{content:"";position:absolute;inset:0;border-radius:2px;background:linear-gradient(90deg,#fff3c4,var(--gold));transform:scaleX(var(--p,0));transform-origin:left center;transition:transform .3s}
+#btnStart.btn.primary.big.is-loading,
+#btnStart.btn.primary.big.is-loading[disabled]{
+  background:linear-gradient(180deg,#ffe08f,var(--gold) 45%,var(--gold2));
+  color:#2a1700;
+  filter:saturate(.55) brightness(.75);
+  opacity:.92;
+  box-shadow:0 0 0 1px rgba(255,220,140,.35);
+  cursor:progress;
+  transform:none;
+  pointer-events:auto;
+}
+#btnStart.btn.primary.big.is-loading:hover,
+#btnStart.btn.primary.big.is-loading:active,
+#btnStart.btn.primary.big.is-loading[disabled]:hover,
+#btnStart.btn.primary.big.is-loading[disabled]:active{
+  transform:none;
+  filter:saturate(.55) brightness(.75);
+  box-shadow:0 0 0 1px rgba(255,220,140,.35);
+  opacity:.92;
+}
+#btnStart.is-loading::before{
+  content:"";position:absolute;top:0;bottom:0;left:-45%;width:40%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);
+  transform:skewX(-20deg);animation:startBtnShine 2.4s linear infinite;
+  pointer-events:none;z-index:1;
+}
+@keyframes startBtnShine{from{transform:skewX(-20deg) translateX(0)}to{transform:skewX(-20deg) translateX(380%)}}
+#btnStart.is-ready{animation:startBtnReady .5s var(--ease-out) 1 both}
+@keyframes startBtnReady{
+  0%{filter:saturate(.55) brightness(.75);box-shadow:0 0 0 1px rgba(255,220,140,.35)}
+  40%{filter:none;box-shadow:0 0 0 1px rgba(255,220,140,.6),0 8px 30px rgba(255,190,70,.55)}
+  100%{filter:none;box-shadow:0 0 0 1px rgba(255,220,140,.6),0 0 24px rgba(255,190,70,.45),0 10px 30px rgba(255,190,70,.3)}
+}
+@media (prefers-reduced-motion:reduce){
+  #btnStart.is-loading::before{animation:none!important;display:none}
+  #btnStart .btn-progress::after{transition:none!important}
+  #btnStart.is-ready{animation:none!important}
+}
+body.uk-lowmotion #btnStart.is-loading::before{animation:none!important;display:none}
+body.uk-lowmotion #btnStart .btn-progress::after{transition:none!important}
+body.uk-lowmotion #btnStart.is-ready{animation:none!important}
