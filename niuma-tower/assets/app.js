@@ -1,3 +1,4 @@
+import { attachStartButton, releaseStartButton } from './boot-progress.js';
 import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
@@ -2450,5 +2451,8 @@ function setTestProgress(opt = {}) {
 }
 
 window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
+attachStartButton();
+document.body.classList.toggle('uk-lowmotion', isLowMotionOn());
 ready = (async () => { await restoreInsider(); await ensureResults(); await switchTo(startFlat ? 'flat' : '3d', false); maybeGmGate(); })();
+ready.then(() => releaseStartButton({ reduced: isLowMotionOn() }), () => releaseStartButton({ reduced: isLowMotionOn() }));
 if (qs.has('lobby')) skip();
