@@ -25,7 +25,6 @@ body[data-mode="web"] #pVp{order:4;grid-column:span 3}
 body[data-mode="web"] #pIn{order:4;grid-column:span 3}
 body[data-mode="web"] #pPt{order:5;grid-column:span 3}
 body[data-mode="web"] .hero{order:6;grid-column:span 8;height:540px}
-body[data-mode="web"] #replayPanel{order:8;grid-column:1/-1}
 body[data-mode="web"] #pFlow{order:7;grid-column:span 4}
 body[data-mode="web"] #pWatch{order:9;grid-column:span 8}
 body[data-mode="web"] #pCheck{order:10;grid-column:span 4}
@@ -45,3 +44,14 @@ body[data-mode="web"] .hero .taiex,body[data-mode="web"] #heroTaiex{display:none
 body[data-mode="web"] .meta-line{margin-top:8px}
 body[data-mode="web"] .demo-badge{max-width:22em}
 body[data-mode="web"] #pPt .list{max-height:none}
+body[data-mode="web"] #pReplay{order:2;grid-column:1/-1}
+body[data-mode="web"] .replay-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;grid-template-areas:"path path path" "lim turn flow";align-items:stretch}
+body[data-mode="web"] #rvPath{grid-area:path}
+body[data-mode="web"] #rvLimit{grid-area:lim}
+body[data-mode="web"] #rvTurn{grid-area:turn}
+body[data-mode="web"] #rvFlow{grid-area:flow}
+body[data-mode="web"] #cPath{height:188px}
+body[data-mode="web"] #cTurn,body[data-mode="web"] #cFlow{height:236px}
+body[data-mode="web"] .rv-limit{min-height:236px}
+body[data-mode="web"] .rv-chips{max-height:220px}
+body[data-mode="web"] #replayPanel{display:none}

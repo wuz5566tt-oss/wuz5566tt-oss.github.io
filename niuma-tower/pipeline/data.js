@@ -7,6 +7,7 @@ window.PIPELINE_CONFIG = {
   // 請把該檔複製或軟連結到本資料夾（或改成能被同源伺服器提供的相對路徑）。
   // 也可在網址加 ?src=相對路徑 臨時指定。只接受相對路徑，不接受 http(s):// 或 // 開頭。
   livePath: "./postclose_latest.json",
+  reviewPath: "./review_intraday_latest.json",
   // true：讀到檔就當真實資料（不標範例）。檔內 mode 若仍寫 demo 也照樣當真實；要嚴格依 mode 就改 false。
   treatFileAsLive: true,
   // 範例資料每一步流水線高亮間隔（毫秒），純展示用

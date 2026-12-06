@@ -44,6 +44,71 @@
       </header>
 
 
+
+      <section class="panel replay-hud" id="pReplay">
+        <div class="ph">
+          <h2>今日盤中走勢復盤</h2>
+          <span class="replay-date" id="replayDate"></span>
+        </div>
+        <p class="hint" id="replayHint">只復盤當天收盤後的盤中走勢。缺漏標示尚未產出，不沿用舊日、不編造路徑或名單。</p>
+        <div class="replay-grid">
+          <article class="rv-card" id="rvPath">
+            <div class="rv-h">
+              <h3>加權指數分時路徑</h3>
+              <div class="rv-idx" id="rvIdx"></div>
+            </div>
+            <div class="rv-ohlc" id="rvOhlc"></div>
+            <div class="rv-stage">
+              <canvas id="cPath" aria-label="加權指數分時路徑"></canvas>
+              <div class="rv-clock" id="rvPathTime">
+                <span class="tz">台北</span>
+                <b id="rvPathTimeVal">—</b>
+              </div>
+              <div class="rv-empty" id="rvPathEmpty">分時路徑尚未產出</div>
+            </div>
+          </article>
+          <article class="rv-card" id="rvLimit">
+            <div class="rv-h">
+              <h3>收盤漲停／跌停</h3>
+              <div class="rv-counts" id="rvLimitCounts"></div>
+            </div>
+            <p class="rv-note">只列收盤仍鎖在漲停或跌停的上市股票，不是全日曾觸及的清單。</p>
+            <div class="rv-limit">
+              <div class="rv-col up">
+                <div class="rv-col-h">收盤漲停 <b id="rvLuN">—</b></div>
+                <div class="rv-chips" id="rvLu"></div>
+              </div>
+              <div class="rv-col dn">
+                <div class="rv-col-h">收盤跌停 <b id="rvLdN">—</b></div>
+                <div class="rv-chips" id="rvLd"></div>
+              </div>
+            </div>
+          </article>
+          <article class="rv-card" id="rvTurn">
+            <div class="rv-h">
+              <h3>類股成交</h3>
+            </div>
+            <p class="rv-note">依成交金額排序，為各類股當日成交與漲跌。</p>
+            <div class="rv-stage">
+              <canvas id="cTurn" aria-label="類股成交"></canvas>
+              <div class="rv-empty" id="rvTurnEmpty">類股成交尚未產出</div>
+            </div>
+          </article>
+          <article class="rv-card" id="rvFlow">
+            <div class="rv-h">
+              <h3>法人類股淨買賣超</h3>
+              <span class="rv-est">估算</span>
+            </div>
+            <p class="rv-note">依淨額估算排序，流入為正、流出為負。</p>
+            <div class="rv-stage">
+              <canvas id="cFlow" aria-label="法人類股淨買賣超估算"></canvas>
+              <div class="rv-empty" id="rvFlowEmpty">法人類股淨買賣超尚未產出</div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+
       <section class="panel hero" id="hero">
         <canvas id="orb" aria-label="訊號匯聚核心動畫"></canvas>
         <div class="hud tl">訊號匯聚核心</div>
@@ -62,11 +127,6 @@
         <div class="taiex" id="heroTaiex" hidden></div>
       </section>
 
-      <section class="panel" id="replayPanel">
-        <div class="ph"><h2>大盤盤後回放</h2><span class="demo-tag"></span></div>
-        <div class="replay-top"><div class="rnum" id="replayNum">+0.00%</div><div class="rleg">相對開盤 · 紅漲綠跌 · 示意走勢</div></div>
-        <canvas id="candle" class="c-candle" aria-label="大盤回放K線"></canvas>
-      </section>
 
       <p class="rule-note">強度為當日候選內相對位置，不能跨日比較。</p>
 

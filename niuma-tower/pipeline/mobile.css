@@ -36,3 +36,10 @@ body[data-mode="app"] .hero.has-taiex .hero-num{bottom:96px}
 body[data-mode="app"] #bigTaiex{display:none !important}
 body[data-mode="app"] .demo-badge{max-width:42vw;font-size:10px}
 body[data-mode="app"] .aux-grid{grid-template-columns:1fr}
+body[data-mode="app"] .tabbar{grid-template-columns:repeat(7,1fr)}
+body[data-mode="app"] .tab{font-size:9px;padding:4px 0 2px}
+body[data-mode="app"] #cPath{height:156px}
+body[data-mode="app"] #cTurn,body[data-mode="app"] #cFlow{height:176px}
+body[data-mode="app"] .rv-limit{min-height:188px}
+body[data-mode="app"] .rv-chips{max-height:156px}
+body[data-mode="app"] #pReplay{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 8px)}
