@@ -20,7 +20,10 @@ export const LADDER = [
   { name: '目標值系統', where: `第 ${TARGET_DAYS} 天`, rule: `累積打卡 ${TARGET_DAYS} 天・5 樓目標值研究室`, need: TARGET_DAYS, best: true },
   { name: '掌門面試收徒', where: `第 ${MASTER_DAYS} 天`, rule: `累積打卡 ${MASTER_DAYS} 天・加官方 LINE 申請面試`, need: MASTER_DAYS, last: true },
 ];
-export const RANK_NAMES = ['實習牛馬', '正職牛馬', '組長', '經理', '總監', '董事'];
+export const RANK_NAMES = ['實習專員', '助理專員', '專員', '資深專員', '主任', '組長', '副理', '經理', '資深經理', '協理', '副總監', '總監', '資深總監', '執行總監', '事業協理', '資深副總'];
+// 第 3 版資格碼（1 位職級）對應舊 6 階名稱，僅供驗證舊碼
+export const RANK_NAMES_V3 = ['實習牛馬', '正職牛馬', '組長', '經理', '總監', '董事'];
+
 export const VALID_DAYS = 30, RULE_MIN = 5;
 const pad = (n, l = 2) => String(n).padStart(l, '0');
 export const dstr = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -66,21 +69,46 @@ async function hmac8(msg) {
   const b = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
   return pad((((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0) % 100000000, 8);
 }
-// 資格碼第 3 版：全數字 56 碼，七碼一組
+// 資格碼第 3 版：全數字 56 碼，職級 1 位（舊碼仍可驗證）
+const N3 = 20 + MODELS.length * 7 + 8;
+// 資格碼第 4 版：全數字 57 碼，職級改 2 位，可容納 16 階
+const N4 = 21 + MODELS.length * 7 + 8;
+function packModels(models) {
+  return (models || []).map(m => String(m.state) + yymmdd(m.state >= 2 ? m.exp : null)).join('');
+}
 export async function encodeQual({ vid, total, streak, rank, issued, models }) {
-  let body = '3' + pad(vid, 6) + pad(Math.min(999, total), 3) + pad(Math.min(999, streak), 3) + String(rank) + yymmdd(issued);
-  models.forEach(m => { body += String(m.state) + yymmdd(m.state >= 2 ? m.exp : null); });
+  let body = '4' + pad(vid, 6) + pad(Math.min(999, total), 3) + pad(Math.min(999, streak), 3) + pad(Math.min(99, Math.max(0, rank | 0)), 2) + yymmdd(issued);
+  body += packModels(models);
   const all = body + await hmac8(body);
   return all.match(/.{1,7}/g).join('-');
 }
-export async function decodeQual(code) {
-  const d = String(code || '').replace(/\D/g, '');
-  const N = 20 + MODELS.length * 7 + 8;
-  if (d.length === 49 && (d[0] === '1' || d[0] === '2')) return { ok: false, reason: '這是舊版資格碼，請對方重新產生一組' };
-  if (d.length !== N || d[0] !== '3') return { ok: false, reason: `格式不對（應為 ${N} 位數字）` };
-  const body = d.slice(0, N - 8), sig = d.slice(N - 8);
+// 僅供驗證舊碼相容：仍可產生第 3 版（1 位職級）
+export async function encodeQualV3({ vid, total, streak, rank, issued, models }) {
+  let body = '3' + pad(vid, 6) + pad(Math.min(999, total), 3) + pad(Math.min(999, streak), 3) + String(Math.min(9, Math.max(0, rank | 0))) + yymmdd(issued);
+  body += packModels(models);
+  const all = body + await hmac8(body);
+  return all.match(/.{1,7}/g).join('-');
+}
+async function decodeV3(d) {
+  const body = d.slice(0, N3 - 8), sig = d.slice(N3 - 8);
   const genuine = (await hmac8(body)) === sig;
-  const out = { ok: true, genuine, vid: body.slice(1, 7), total: +body.slice(7, 10), streak: +body.slice(10, 13), rank: +body[13], issued: fromYY(body.slice(14, 20)), models: [] };
+  const rank = +body[13];
+  const out = { ok: true, ver: 3, genuine, vid: body.slice(1, 7), total: +body.slice(7, 10), streak: +body.slice(10, 13), rank, rankName: RANK_NAMES_V3[rank] || '未知', issued: fromYY(body.slice(14, 20)), models: [] };
   for (let i = 0; i < MODELS.length; i++) { const p = body.slice(20 + i * 7, 27 + i * 7); out.models.push({ ...MODELS[i], state: +p[0], exp: fromYY(p.slice(1)) }); }
   return out;
+}
+async function decodeV4(d) {
+  const body = d.slice(0, N4 - 8), sig = d.slice(N4 - 8);
+  const genuine = (await hmac8(body)) === sig;
+  const rank = +body.slice(13, 15);
+  const out = { ok: true, ver: 4, genuine, vid: body.slice(1, 7), total: +body.slice(7, 10), streak: +body.slice(10, 13), rank, rankName: RANK_NAMES[rank] || '未知', issued: fromYY(body.slice(15, 21)), models: [] };
+  for (let i = 0; i < MODELS.length; i++) { const p = body.slice(21 + i * 7, 28 + i * 7); out.models.push({ ...MODELS[i], state: +p[0], exp: fromYY(p.slice(1)) }); }
+  return out;
+}
+export async function decodeQual(code) {
+  const d = String(code || '').replace(/\D/g, '');
+  if (d.length === 49 && (d[0] === '1' || d[0] === '2')) return { ok: false, reason: '這是舊版資格碼，請對方重新產生一組' };
+  if (d.length === N3 && d[0] === '3') return decodeV3(d);
+  if (d.length === N4 && d[0] === '4') return decodeV4(d);
+  return { ok: false, reason: `格式不對（新碼應為 ${N4} 位，舊碼 ${N3} 位）` };
 }

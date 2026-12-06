@@ -31,7 +31,7 @@ $('#go').onclick = async () => {
     <div class="card"><table>
       <tr><th>訪客編號</th><td>${r.vid}</td></tr><tr><th>產生日期</th><td>${fmt(r.issued)}</td></tr>
       <tr><th>累積打卡</th><td>${r.total} 天</td></tr><tr><th>連續打卡</th><td>${r.streak} 天</td></tr>
-      <tr><th>職級</th><td>${RANK_NAMES[r.rank] || '未知'}</td></tr></table></div>
+      <tr><th>職級</th><td>${r.rankName || RANK_NAMES[r.rank] || '未知'}</td></tr></table></div>
     <div class="card"><table><tr><th>項目</th><th>資格</th><th>到期日</th><th>今天</th></tr>${rows}</table>
       <p class="note">台美股戰報免登記，不在資格碼裡。到期前要再送出新的資格碼才算續用；暫停後，近 7 天再打卡 5 天以上會顯示「可重新啟動」。</p></div>`;
 };
