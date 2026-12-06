@@ -558,22 +558,14 @@
 
   /* ---------- 盤中走勢復盤（review_intraday_latest.json，欄位依 v1 契約） ---------- */
   var RV = null;
-  function taipeiYmd(d) {
-    try {
-      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d || new Date());
-    } catch (e) {
-      var x = d || new Date(), m = x.getMonth() + 1, day = x.getDate();
-      return x.getFullYear() + '-' + String(m).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-    }
-  }
   function loadReview() {
     var path = CFG.reviewPath || './review_intraday_latest.json';
     if (!safePath(path)) return Promise.resolve(null);
     return fetch(path, { cache: 'no-store' }).then(function (r) { if (!r.ok) return null; return r.json(); })
       .then(function (j) {
         if (!j || typeof j !== 'object') return null;
-        // 不用舊日檔充當今天；今日尚未收盤產出則維持空態
-        if (j.trade_date !== taipeiYmd()) return null;
+        // 只接受檔案上標的交易日（YYYY-MM-DD），並照實顯示該日；不因日曆已翻頁就隱藏最近一筆復盤。
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(j.trade_date || '')) return null;
         return j;
       })
       .catch(function () { return null; });
