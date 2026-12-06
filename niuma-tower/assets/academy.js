@@ -281,7 +281,7 @@ function renderStar(el) {
 /* ---------- 知識卡圖鑑＋徽章／稱號 ---------- */
 function renderBook(el) {
   const A = acad(), tot = L.totalProgress(A), got = L.badgesOf(A);
-  el.innerHTML = wrap(`<div class="ac-dexhead"><div class="ac-badgecard">${UI.niuma('guide')}<div><small>我的工牌</small><b>${esc(A.title || '實習牛馬')}</b><p>收集 ${tot.lit} / ${tot.total} 張・連續打卡 ${X.streak()} 天・徽章 ${got.length} 枚</p><p style="color:#8fa3c4">拿到的徽章點一下就能當稱號</p></div></div>
+  el.innerHTML = wrap(`<div class="ac-dexhead"><div class="ac-badgecard">${UI.niuma('guide')}<div><small>我的工牌</small><b>${esc(A.title || '尚未設定稱號')}</b><p>收集 ${tot.lit} / ${tot.total} 張・連續打卡 ${X.streak()} 天・徽章 ${got.length} 枚</p><p style="color:#8fa3c4">拿到的徽章點一下就能當稱號</p></div></div>
     <div class="ac-panel">${UI.progressBar(tot.lit, tot.total, '全部知識卡')}<div style="height:14px"></div>
       <div class="ac-badges">${L.BADGES.map(b => { const on = got.some(x => x.id === b.id), cur = A.title === b.name;
         return `<button type="button" class="ac-badgebtn${on ? ' is-on' : ''}${cur ? ' is-cur' : ''}" data-badge="${esc(b.name)}" ${on ? '' : 'disabled'}>${UI.badge({ name: b.name, hint: on ? (cur ? '使用中・再點取消' : '點一下當稱號') : b.how, got: on })}</button>`; }).join('')}</div></div></div>
@@ -381,7 +381,7 @@ export function renderLecturerQuiz(el, n) {
 export function shareStats() {
   const A = acad(), td = X.today(), d = A.daily && A.daily.date === td ? A.daily : null;
   return { streak: X.streak(), month: X.monthDays(), quiz: d && L.dailyAllDone(d) ? `${L.dailyScore(d)}/3` : d ? `${d.ans.filter(v => v >= 0).length}/3 作答中` : '尚未作答',
-    cards: A.lit.length, total: Object.keys(L.CARDS).length, title: A.title || '實習牛馬', badges: L.badgesOf(A).length, coins: X.isGM() ? 0 : (X.S.coins | 0), date: td };
+    cards: A.lit.length, total: Object.keys(L.CARDS).length, title: A.title || '尚未設定稱號', badges: L.badgesOf(A).length, coins: X.isGM() ? 0 : (X.S.coins | 0), date: td };
 }
 export function drawShare(cv, st) {
   const W = 1080, H = 1920; cv.width = W; cv.height = H; const x = cv.getContext('2d');

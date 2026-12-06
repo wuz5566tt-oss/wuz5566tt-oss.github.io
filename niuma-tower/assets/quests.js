@@ -26,7 +26,7 @@ export const NPCS = [
     quest: { id: 'q_daily_guess', kind: 'daily', title: '今天先猜台股漲跌（美股夜班第二天開始）', check: 'guessToday', target: 2, action: 'guess', reward: { coins: 40, xp: 2 } } },
   { id: 'n_tea', floor: 'f2', gender: 'f', outfit: 'apron', avatar: '☕', name: '茶水間阿姨', line: '連續來上班，阿姨就知道你是認真的。', pose: 'stand', station: 'tea',
     quest: { id: 'q_once_streak3', kind: 'once', title: '連續打卡 3 天', check: 'streak', target: 3, action: 'checkin', reward: { coins: 150, xp: 5 } } },
-  { id: 'n_admin', floor: 'f2', gender: 'f', outfit: 'office', avatar: '📒', name: '行政小芳', line: '累積打卡滿 7 天，三樓訓練場就開了喔。', pose: 'desk', slot: 'A',
+  { id: 'n_admin', floor: 'f2', gender: 'f', outfit: 'office', avatar: '📒', name: '行政小芳', line: '三樓訓練場第二天就開了。累積打卡滿 7 天，來找我領獎勵。', pose: 'desk', slot: 'A',
     quest: { id: 'q_once_days7', kind: 'once', title: '累積打卡 7 天', check: 'days', target: 7, action: 'checkin', reward: { coins: 200, xp: 8 } } },
   // 3 樓・訓練場
   { id: 'n_kcoach', floor: 'f3', gender: 'm', outfit: 'polo', avatar: '🕯️', name: 'K線教練老周', line: '別急，看清楚再猜下一根。', pose: 'stand', station: 'kline',
@@ -41,7 +41,7 @@ export const NPCS = [
   { id: 'n_honor', floor: 'lobby', gender: 'f', outfit: 'curator', avatar: '🏅', name: '升職之路管理員', line: '看自己現在在哪一階。升職靠每天來上班，不是把名字掛上牆。', pose: 'stand', station: 'honor',
     quest: { id: 'q_once_days14', kind: 'once', title: '累積打卡 14 天', check: 'days', target: 14, action: 'rank', reward: { coins: 350, xp: 10 } } },
   { id: 'n_hr', floor: 'lobby', gender: 'f', outfit: 'skirtsuit', avatar: '👩‍💼', name: '人資主管', line: '錄取和升職在這裡辦。官方帳號在旁邊的接引櫃台。', pose: 'desk', station: 'hr',
-    quest: { id: 'q_once_rank2', kind: 'once', title: '職級升到「組長」', check: 'rank', target: 2, action: 'rank', reward: { coins: 250, xp: 0 } } },
+    quest: { id: 'q_once_rank2', kind: 'once', title: '職級升到「組長」', check: 'rankName', target: '組長', action: 'rank', reward: { coins: 250, xp: 0 } } },
   // 5 樓・目標值研究室
   { id: 'n_lab', floor: 'f5', gender: 'm', outfit: 'labcoat', avatar: '🔭', name: '研究員林博士', line: '長期的紀律，比一次的好運重要。', pose: 'desk', station: 'target',
     quest: { id: 'q_once_streak14', kind: 'once', title: '連續打卡 14 天', check: 'streak', target: 14, action: 'checkin', reward: { coins: 500, xp: 15 } } },
@@ -60,7 +60,7 @@ export const NPCS = [
   { id: 'n_keeper', floor: 'insider', gender: 'f', outfit: 'hanfu', avatar: '📚', name: '藏經閣管理員', line: '複盤累積十篇，功力就看得出來。', pose: 'stand', station: 'library',
     quest: { id: 'q_once_review10', kind: 'once', title: '累積寫 10 天複盤', check: 'reviews', target: 10, action: 'review', reward: { coins: 400, xp: 10 } } },
   { id: 'n_senior', floor: 'insider', gender: 'm', outfit: 'gi', avatar: '🥋', name: '演武場師兄', line: '升到經理，才算真正站穩腳步。', pose: 'stand', station: 'arena',
-    quest: { id: 'q_once_rank3', kind: 'once', title: '職級升到「經理」', check: 'rank', target: 3, action: 'rank', reward: { coins: 500, xp: 0 } } },
+    quest: { id: 'q_once_rank3', kind: 'once', title: '職級升到「經理」', check: 'rankName', target: '經理', action: 'rank', reward: { coins: 500, xp: 0 } } },
   // STAR史塔財商講師馬：只說話、沒有任務（避免影響既有任務列）
   { id: 'n_lec_f2', floor: 'f2', gender: 'f', outfit: 'skirtsuit', avatar: '🐴', name: 'STAR史塔財商講師 心蘭', line: '猜方向不如等結構確認。', pose: 'stand', slot: 'C', talk: 'academy' },
   { id: 'n_lec_f3', floor: 'f3', gender: 'm', outfit: 'polo', avatar: '🐴', name: 'STAR史塔財商講師 子安', line: '別急，看清楚再出手。', pose: 'stand', slot: 'F', talk: 'academy' },
@@ -140,8 +140,20 @@ export function guessQuestNeed(ctx) {
 export function guessQuestTitle(ctx) {
   return (ctx && ctx.isDay1) ? '今天先猜台股漲跌（美股夜班第二天開始）' : '今天把台股、美股都猜完漲跌';
 }
+function rankNameReached(ctx, name) {
+  const names = ctx.rankNames || [];
+  const need = names.indexOf(name);
+  if (need < 0) return false;
+  return (ctx.rank | 0) >= need;
+}
 export function evalQuest(quest, ctx) {
   if (!quest) return { prog: 0, target: 0, done: false, got: true, ready: false };
+  if (quest.check === 'rankName') {
+    const doneOk = rankNameReached(ctx, quest.target);
+    const prog = doneOk ? 1 : 0, target = 1;
+    const got = claimed(ctx.S.quests, quest, ctx.today);
+    return { prog, target, title: quest.title, done: doneOk, got, ready: doneOk && !got };
+  }
   const fn = CHECKS[quest.check];
   const raw = fn ? fn(ctx) : 0;
   const target = quest.id === 'q_daily_guess' ? guessQuestNeed(ctx) : quest.target;
