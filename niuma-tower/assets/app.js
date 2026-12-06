@@ -26,9 +26,27 @@ const LINE_OA_NAME = 'S.T.A.R 機構級交易系統';
 const PUBLIC_REPORTS = { tw: '/tw-daily-report/', us: '/nasdaq-daily-report/' }; // 同網域（GitHub Pages 根目錄），用根相對路徑
 const KEY = 'niuma-tower-v1';
 const RANKS = [
-  { name: '實習牛馬', xp: 0 }, { name: '正職牛馬', xp: 50 }, { name: '組長', xp: 150 },
-  { name: '經理', xp: 350 }, { name: '總監', xp: 700 }, { name: '董事', xp: 1200 },
+  { name: '實習專員', xp: 0 },
+  { name: '助理專員', xp: 40 },
+  { name: '專員', xp: 90 },
+  { name: '資深專員', xp: 160 },
+  { name: '主任', xp: 250 },
+  { name: '組長', xp: 360, days: 7 },
+  { name: '副理', xp: 520 },
+  { name: '經理', xp: 720, days: 14 },
+  { name: '資深經理', xp: 1000 },
+  { name: '協理', xp: 1400, days: 30 },
+  { name: '副總監', xp: 1900 },
+  { name: '總監', xp: 2500, days: 30, halls: ['intro'] },
+  { name: '資深總監', xp: 3300 },
+  { name: '執行總監', xp: 4300 },
+  { name: '事業協理', xp: 5500 },
+  { name: '資深副總', xp: 7000, days: 60, deskOrHalls: { desk: 3, hallCount: 2 } },
 ];
+const RANK_NOTICE = '職級制度已加長為 16 階。你已累積的經驗、打卡與已領獎勵都會保留，職稱依新表對應，不會扣進度。';
+const ACAD_TITLE_FALLBACK = '尚未設定稱號';
+const DRILL_XP_CAP = 10;
+const ACAD_HALL_IDS = ['intro', 'ta', 'mkt'];
 export const ICON = {
   checkin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h5"/><path d="m9 16 2 2 4-4" stroke="#ffc85a"/></svg>',
   meeting: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><ellipse cx="12" cy="16" rx="8" ry="3"/><path d="m8 9 3-4 3 4" stroke="#ff5468"/><path d="m13 7 3 4 3-4" stroke="#2fd38a" transform="translate(-2 2)"/></svg>',
@@ -357,7 +375,7 @@ function loadWeekBoard() {
   weekLoadP = socialBackend.getWeekBoard().then(rows => {
     weekRemote = { hooked: rows.status === 'ok', rows: Array.from(rows), status: rows.status };
     const sig = JSON.stringify(weekRemote);
-    if (sig !== weekSig) { weekSig = sig; world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office }); }
+    if (sig !== weekSig) { weekSig = sig; world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }); }
     return weekRemote;
   }).catch(() => { weekRemote = { hooked: false, rows: [], status: 'offline' }; return weekRemote; })
     .finally(() => setTimeout(() => { weekLoadP = null; }, 8000));
@@ -394,7 +412,69 @@ function floorInfo() {
   return FLOOR_ORDER.map(f => { const F = FLOORS[f], open = floorOpen(f);
     return { id: f, num: F.num, name: F.name.split('・')[1], open, here: f === floor, status: open ? '已開放' : floorUnlockHint(f) }; });
 }
-export const rankIndex = () => RANKS.reduce((a, r, i) => (S.xp >= r.xp ? i : a), 0);
+function hallsDoneCount() {
+  return ACAD_HALL_IDS.filter(id => hallComplete(S, id)).length;
+}
+function deskLv() { return (S.office && S.office.lv) | 0; }
+function rankMissing(r) {
+  const miss = [];
+  const xpNeed = Math.max(0, (r.xp | 0) - (S.xp | 0));
+  if (xpNeed) miss.push(`還差 ${xpNeed} 經驗`);
+  if (r.days) {
+    const d = Math.max(0, r.days - realDays());
+    if (d) miss.push(`年資還差 ${d} 天`);
+  }
+  if (r.halls) {
+    r.halls.forEach(id => {
+      if (!hallComplete(S, id)) miss.push(id === 'intro' ? '還要完成學院入門館' : `還要完成學院（${id}）`);
+    });
+  }
+  if (r.deskOrHalls) {
+    const deskOk = deskLv() >= (r.deskOrHalls.desk | 0);
+    const hallOk = hallsDoneCount() >= (r.deskOrHalls.hallCount | 0);
+    if (!deskOk && !hallOk) miss.push('工位還要升到交易工作站，或學院再完成兩館');
+  }
+  return miss;
+}
+// 一階要成立，經驗與該階條件、以及更低階的條件都要滿足（不能跳過組長年資直接當資深經理）
+function rankReqMet(r) { return rankMissing(r).length === 0; }
+export const rankIndex = () => {
+  let best = 0;
+  for (let i = 0; i < RANKS.length; i++) {
+    if (!RANKS.slice(0, i + 1).every(rankReqMet)) break;
+    best = i;
+  }
+  return best;
+};
+const rankNameOf = (i = rankIndex()) => (RANKS[i] || RANKS[0]).name;
+function nextRankHint() {
+  const ri = rankIndex(), next = RANKS[ri + 1];
+  if (!next) return '已經是最高階「資深副總」';
+  const miss = rankMissing(next);
+  return miss.length ? `下一階「${next.name}」：${miss.join('，')}` : `還差 ${next.xp - (S.xp | 0)} 經驗，下一階是「${next.name}」`;
+}
+function pruneDayMap(map, keep = 14) {
+  if (!map || typeof map !== 'object') return {};
+  const cut = (() => { const d = new Date(today() + 'T00:00:00+08:00'); d.setDate(d.getDate() - keep); return dstr(d); })();
+  Object.keys(map).forEach(k => { if (k < cut) delete map[k]; });
+  return map;
+}
+function takeDrillXp(kind, want) {
+  S.games = S.games || {};
+  const g = S.games[kind] = S.games[kind] || {};
+  if (!g.dayXp || typeof g.dayXp !== 'object') g.dayXp = {};
+  pruneDayMap(g.dayXp);
+  const used = g.dayXp[today()] | 0;
+  const xp = Math.max(0, Math.min(want | 0, DRILL_XP_CAP - used));
+  g.dayXp[today()] = used + xp;
+  return { xp, used: used + xp, want: want | 0, cap: DRILL_XP_CAP, capped: (want | 0) > xp };
+}
+function questXp(q, rawXp) {
+  if (!q) return rawXp | 0;
+  if (q.id === 'q_daily_kline') return takeDrillXp('kline', rawXp | 0).xp;
+  if (q.id === 'q_daily_fake3') return takeDrillXp('fakeout', rawXp | 0).xp;
+  return rawXp | 0;
+}
 const checkedToday = () => S.last === today();
 const streakFromDays = () => {
   const set = new Set((S.days || []).filter(Boolean));
@@ -437,7 +517,7 @@ function hasQuestTodo() {
 
 /* ---------- 每層樓 NPC 任務 ---------- */
 const paidItems = () => shopState().owned.filter(id => { const it = itemById(id); return it && it.price > 0; }).length;
-const questCtx = () => ({ S, today: today(), days: realDays(), streak: streakNow(), rank: rankIndex(), paidItems: paidItems(), isDay1: isDay1(S, today()) });
+const questCtx = () => ({ S, today: today(), days: realDays(), streak: streakNow(), rank: rankIndex(), rankName: rankNameOf(), rankNames: RANKS.map(r => r.name), paidItems: paidItems(), isDay1: isDay1(S, today()) });
 function npcLine(n, ctx = questCtx()) {
   const ln = n && n.line;
   return typeof ln === 'function' ? (ln(ctx) || '') : (ln || '');
@@ -527,7 +607,7 @@ function buildDock() {
 function refreshHud() {
   syncDeskWall();
   $('#hudCoins').textContent = isGM() ? '∞' : S.coins.toLocaleString('zh-TW');
-  $('#hudRank').textContent = RANKS[rankIndex()].name;
+  $('#hudRank').textContent = rankNameOf();
   $('#hudStreak').textContent = streakNow();
   const td = todos();
   document.querySelectorAll('[data-zone]').forEach(el => {
@@ -538,8 +618,8 @@ function refreshHud() {
       el.appendChild(n);
     }
   });
-  world && world.setRank && world.setRank(rankIndex(), RANKS[rankIndex()].name);
-  world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
+  world && world.setRank && world.setRank(rankIndex(), rankNameOf());
+  world && world.refresh && world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office });
   world && world.setNpcs && world.setNpcs(floor, npcView(floor)); // 3D 場景裡的任務 NPC（含可領標記）
   syncNextHint();
   finSync(); // 排行榜同步（防抖、GM 不送、連不上也不影響）
@@ -550,7 +630,7 @@ function addXP(n, coins = 0, el) {
   const before = rankIndex();
   S.xp += n; S.coins += coins; save();
   if (coins) coinBurst(el);
-  if (rankIndex() > before) setTimeout(() => toast(`恭喜升職！你現在是「${RANKS[rankIndex()].name}」`), 900);
+  if (rankIndex() > before) setTimeout(() => toast(`恭喜升職！你現在是「${rankNameOf()}」`), 900);
   refreshHud();
   maybeClaimFocused();
 }
@@ -707,13 +787,22 @@ $('#panelClose').onclick = closePanel;
 
 const LOCK = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#ffc85a" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.4" fill="#ffc85a"/></svg>';
 const comingCard = (title, note = '陸續更新中') => `<div class="card coming"><b>${title}</b><p class="note" style="margin:6px 0 0">${note}</p></div>`;
+function rankStepLabel(r, i, ri) {
+  if (i === ri) return '目前在這裡';
+  if (i < ri) return '已通過';
+  const miss = rankMissing(r);
+  if (!miss.length) return `${r.xp} 經驗`;
+  return miss.join('，');
+}
 const ladderHTML = () => {
   const ri = rankIndex(), next = RANKS[ri + 1];
-  const pct = next ? Math.round(((S.xp - RANKS[ri].xp) / (next.xp - RANKS[ri].xp)) * 100) : 100;
-  return `<div class="card"><div class="row between"><span>目前職級</span><b style="color:var(--cyan);font-size:1.2rem">${RANKS[ri].name}</b></div>
-    <div class="row between note" style="margin:8px 0 6px"><span>經驗值 ${S.xp}</span><span>${next ? `距離「${next.name}」還差 ${next.xp - S.xp}` : '已經登頂！'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
-    <ol class="ladder">${RANKS.map((r, i) => `<li class="${i < ri ? 'got' : ''} ${i === ri ? 'cur' : ''}"><span>第 ${i + 1} 階・${r.name}</span><span>${r.xp} 經驗</span></li>`).join('')}</ol>
-    <p class="note">升職方式：上班打卡 +10 起（連續越久越多）、晨會猜盤 +3、抽心法籤 +2、寫下班複盤 +5。猜中加分與各職級福利即將公開。</p>`;
+  const span = next ? Math.max(1, next.xp - RANKS[ri].xp) : 1;
+  const rawPct = next ? Math.round(((S.xp - RANKS[ri].xp) / span) * 100) : 100;
+  const pct = Math.max(0, Math.min(100, rawPct));
+  return `<div class="card"><div class="row between"><span>目前職級</span><b style="color:var(--cyan);font-size:1.2rem">${rankNameOf(ri)}</b></div>
+    <div class="row between note" style="margin:8px 0 6px"><span>經驗值 ${S.xp | 0}</span><span>${nextRankHint()}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <ol class="ladder">${RANKS.map((r, i) => `<li class="${i < ri ? 'got' : ''} ${i === ri ? 'cur' : ''}"><span>第 ${i + 1} 階・${r.name}</span><span>${rankStepLabel(r, i, ri)}</span></li>`).join('')}</ol>
+    <p class="note">升職方式：上班打卡 +10 起（連續越久越多）、晨會猜盤 +3、抽心法籤 +2、寫下班複盤 +5。訓練場（K 線、躲假突破）每天各最多 +10 經驗。${RANK_NOTICE}</p>`;
 };
 
 
@@ -857,7 +946,7 @@ function maybeClaimFocused({ refreshCard = true, force = false } = {}) {
   claiming.add(q.id);
   markClaimed(fixQuests(), q, today());
   const rw = q.reward || {};
-  addXP(rw.xp | 0, rw.coins | 0);
+  addXP(questXp(q, rw.xp | 0), rw.coins | 0);
   blip(1046);
   toast(`任務完成！${rewardText(rw)}`);
   if (refreshCard) refreshNpcQuestCard();
@@ -910,7 +999,7 @@ function bindQuestButtons(el) {
       if (!r.ready) { toast(r.got ? '這個任務已經領過了' : '任務還沒完成'); return; }
       markClaimed(fixQuests(), q, today());
       const rw = q.reward || {};
-      addXP(rw.xp | 0, rw.coins | 0, b);
+      addXP(questXp(q, rw.xp | 0), rw.coins | 0, b);
       blip(1046);
       toast(`任務完成！${rewardText(rw)}`);
     } finally {
@@ -1355,25 +1444,26 @@ const RENDER = {
     ensureResults().then(paint, paint);
   },
   honor(el) {
-    const ri = rankIndex(), next = RANKS[ri + 1];
-    const steps = RANKS.map((r, i) => `<li class="${i < ri ? 'got' : ''} ${i === ri ? 'cur' : ''}"><span>第 ${i + 1} 階・${r.name}</span><span>${i === ri ? '目前在這裡' : (i < ri ? '已通過' : `${r.xp} 經驗`)}</span></li>`).join('');
-    el.innerHTML = `<section class="uk-root uk-f1" data-uk="rank" aria-label="升職之路">
+    const ri = rankIndex();
+    const steps = RANKS.map((r, i) => `<li class="${i < ri ? 'got' : ''} ${i === ri ? 'cur' : ''}"><span>第 ${i + 1} 階・${r.name}</span><span>${rankStepLabel(r, i, ri)}</span></li>`).join('');
+    el.innerHTML = `<section class="uk-root uk-rank" data-uk="rank" aria-label="升職之路">
       <article class="uk-f1__panel">
         <div class="uk-plaque"><small>一樓・人資室旁</small><b>升職之路</b></div>
-        <p class="uk-f1__lead">這是你自己的職級進度，不是打卡榜，也不排其他人。</p>
+        <p class="uk-f1__lead">這是你自己的職級進度，不是打卡榜，也不排其他人。最高階是「資深副總」。</p>
         <div class="uk-facts">
-          <div class="uk-f4__stat"><span>目前職級</span><b data-uk-rank>${RANKS[ri].name}</b></div>
-          <div class="uk-f4__stat"><span>距離下一階</span><b data-uk-next>${next ? `還差 ${next.xp - S.xp} 經驗，下一階是「${next.name}」` : '已經登頂'}</b></div>
+          <div class="uk-f4__stat"><span>目前職級</span><b data-uk-rank>${rankNameOf(ri)}</b></div>
+          <div class="uk-f4__stat"><span>距離下一階</span><b data-uk-next>${nextRankHint()}</b></div>
         </div>
         <ol class="ladder" style="margin-top:12px">${steps}</ol>
-        <p class="uk-note">只看自己現在在哪一階、下一階是什麼。升職靠每天來上班累積經驗，不是把名字掛上牆，也不是連勝或打卡排行。</p>
+        <p class="uk-note">只看自己現在在哪一階、下一階是什麼。升職靠每天來上班累積經驗，部分職階還要年資或學院、工位條件。不是把名字掛上牆，也不是連勝或打卡排行。</p>
+        <p class="uk-note">${RANK_NOTICE}</p>
       </article>
     </section>
     <p class="note" style="margin-top:10px">經驗來自上班打卡、晨會猜盤與日常任務。這不是主線必做任務，也不是給別人看的榜。</p>`;
   },
   hr(el) {
     const k = (S.career || {});
-    el.innerHTML = `<section class="uk-root uk-f1" data-uk="hr" aria-label="人資室">
+    el.innerHTML = `<section class="uk-root uk-rank" data-uk="hr" aria-label="人資室">
       <article class="uk-f1__panel">
         <div class="uk-plaque"><small>一樓</small><b>人資室</b></div>
         <p class="uk-f1__lead">人資主管帶你辦理錄取和升職。</p>
@@ -1381,7 +1471,8 @@ const RENDER = {
           <li>錄取與升職在這裡辦。升職進度看旁邊的「升職之路」。</li>
           <li>${k.badge ? `「正式錄取」已於 ${k.badge} 取得。` : '入職主線在「領取與拜師之路」。這裡不辦理加入 LINE，也不做備份。'}</li>
         </ul>
-        <p class="uk-note">資格碼和掌門面試等錄取後再上樓辦。這張桌子不掛加入 LINE，也不放備份。</p>
+        <p class="uk-note">${RANK_NOTICE}</p>
+        <p class="uk-note">資格碼和掌門面試等錄取後再上樓辦。這張桌子不掛加入 LINE，也不放備份。對外職銜只有董事長 LEO易凡。</p>
       </article>
     </section>`;
   },
@@ -1504,7 +1595,7 @@ const RENDER = {
 { const _lift = RENDER.lift, _boss = RENDER.boss, _desk = RENDER.desk;
   RENDER.lift = function (el, ...a) { _lift.call(this, el, ...a); mountSnippet(el, 'elevator-ads'); };
   RENDER.boss = function (el, ...a) { _boss.call(this, el, ...a); mountSnippet(el, 'chairman-office'); };
-  RENDER.desk = function (el, ...a) { _desk.call(this, el, ...a); const A = S.academy || {}; el.insertAdjacentHTML('beforeend', `<h3 style="margin:14px 0 6px;font-size:1rem">工位牆</h3>${deskWallHTML({ title: A.title, lit: (A.lit || []).length })}`); };
+  RENDER.desk = function (el, ...a) { _desk.call(this, el, ...a); const A = S.academy || {}; el.insertAdjacentHTML('beforeend', `<h3 style="margin:14px 0 6px;font-size:1rem">工位牆</h3>${deskWallHTML({ title: A.title || ACAD_TITLE_FALLBACK, lit: (A.lit || []).length })}`); };
   RENDER.ukwall = el => { el.innerHTML = `<section class="uk-root uk-wall nm-wall" aria-label="外牆影音看板">
       <div class="nm-line nm-line--hero card">
         <img class="nm-line__av nm-line__av--lg" src="${LEO_HEAD}" width="120" height="120" alt="董事長 LEO易凡 上課中">
@@ -1515,7 +1606,7 @@ const RENDER = {
     </section>`; }; }
 var deskWallKey = ''; // var：refreshHud 可能在這行之前就被呼叫
 function syncDeskWall() {
-  const A = S.academy || {}, st = { title: A.title || '實習牛馬', lit: (A.lit || []).length }, k = st.title + '|' + st.lit;
+  const A = S.academy || {}, st = { title: A.title || ACAD_TITLE_FALLBACK, lit: (A.lit || []).length }, k = st.title + '|' + st.lit;
   let w = null; try { w = world; } catch { return; } // world 還沒宣告（初始化中）就先跳過
   if (k === deskWallKey || !w || !w.setDeskWall) return; deskWallKey = k; w.setDeskWall(st);
 }
@@ -1571,7 +1662,7 @@ function guideHTML(el, isCta) {
       <div class="note">申請掌門面試</div><div class="kw">${esc(LINE_OA_NAME)}</div><div>請加官方 LINE，把資格碼傳給助理小編審核。</div>
       <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">${lineOABtn('btn primary')}</div></div>`;
   const qualHTML = () => `<div class="card qual"><div class="row between"><b style="font-size:1.05rem">我的資格</b><span class="tag cyan">訪客編號 ${S.vid}</span></div>
-      <div class="qgrid"><div><small>累積打卡</small><b>${realDays()} 天</b></div><div><small>連續打卡</small><b>${streakNow()} 天</b></div><div><small>職級</small><b>${RANKS[rankIndex()].name}</b></div><div><small>近 7 天</small><b class="${l7 >= RULE_MIN ? 'ok' : 'warn'}">${l7}/7</b></div></div>
+      <div class="qgrid"><div><small>累積打卡</small><b>${realDays()} 天</b></div><div><small>連續打卡</small><b>${streakNow()} 天</b></div><div><small>職級</small><b>${rankNameOf()}</b></div><div><small>近 7 天</small><b class="${l7 >= RULE_MIN ? 'ok' : 'warn'}">${l7}/7</b></div></div>
       <div class="qm s2"><div><b>台美股戰報</b><div class="note">4 樓，不用登記</div></div><div style="text-align:right"><span class="st">第一天就開放</span></div></div>
       ${ms.map(m => `<div class="qm s${m.state}"><div><b>${m.name}</b><div class="note">${modelNote(m)}</div></div>
         <div style="text-align:right">${m.state === 1 ? `<button class="btn primary sm" data-claim="${m.id}">登記領取</button>` : `<span class="st">${STATE_TXT[m.state]}</span>`}${m.state >= 2 ? `<div class="note">到期日 ${m.exp.replace(/-/g, '/')}</div>` : ''}</div></div>`).join('')}
@@ -1745,8 +1836,11 @@ function klineGame(el) {
     el.querySelector('#kscore').textContent = `第 ${Math.min(round + 1, ROUNDS)}／${ROUNDS} 題・答對 ${score}`;
     setTimeout(() => {
       if (round < ROUNDS) { el.querySelectorAll('[data-k]').forEach(x => x.disabled = false); draw(); el.querySelector('#kres').innerHTML = ''; return; }
-      const gain = score * 10; questLog('klinePlays', 1, 'add'); questLog('klineBest', score); addXP(score, gain); S.games = S.games || {}; const kg = S.games.kline = S.games.kline || { plays: 0, best: 0, total: 0 }; kg.plays++; kg.total += score; kg.best = Math.max(kg.best, score); save();
-      el.querySelector('#kres').innerHTML = `<div class="card"><b>本局答對 ${score}／${ROUNDS}</b>　薪水 +${gain}<div class="note">隨機產生的 K 線本來就猜不準，這個遊戲練的是看圖習慣，不是預測。</div></div>${tipCard()}<button class="btn primary" id="again" style="width:100%">再玩一局</button>`;
+      const gain = score * 10; questLog('klinePlays', 1, 'add'); questLog('klineBest', score);
+      const drill = takeDrillXp('kline', score); addXP(drill.xp, gain);
+      S.games = S.games || {}; const kg = S.games.kline = S.games.kline || { plays: 0, best: 0, total: 0 }; kg.plays++; kg.total += score; kg.best = Math.max(kg.best, score); save();
+      const xpNote = drill.capped && drill.xp === 0 ? '今日 K 線訓練經驗已達上限（10 點），這局只練手，經驗不再增加。' : (drill.capped ? `今日 K 線訓練經驗已接近上限，這局經驗 +${drill.xp}（每天最多 10 點）。` : '');
+      el.querySelector('#kres').innerHTML = `<div class="card"><b>本局答對 ${score}／${ROUNDS}</b>　薪水 +${gain}${drill.xp ? `　經驗 +${drill.xp}` : ''}<div class="note">隨機產生的 K 線本來就猜不準，這個遊戲練的是看圖習慣，不是預測。${xpNote ? ' ' + xpNote : ''}</div></div>${tipCard()}<button class="btn primary" id="again" style="width:100%">再玩一局</button>`;
       el.querySelector('#again').onclick = () => klineGame(el);
     }, 900);
   });
@@ -1790,8 +1884,11 @@ function fakeoutGame(el) {
   function finish() {
     phase = 'done'; btn.textContent = '再玩一局';
     const avg = rts.length ? Math.round(rts.reduce((a, b) => a + b, 0) / rts.length) : 0, gain = dodged * 8;
-    questLog('fakeBest', dodged); addXP(dodged, gain); S.games = S.games || {}; const fg = S.games.fakeout = S.games.fakeout || { plays: 0, best: 0, dodged: 0 }; fg.plays++; fg.dodged += dodged; fg.best = Math.max(fg.best, dodged); save(); msg.textContent = '本局結束';
-    el.querySelector('#fres').innerHTML = `<div class="card"><b>躲過 ${dodged}・被騙 ${fooled}・誤躲 ${wrong}</b>${avg ? `　平均反應 ${avg} 毫秒` : ''}<div class="note">薪水 +${gain}。遊戲是隨機產生的，練的是「等收盤再判斷」的習慣。</div></div>${tipCard()}`;
+    questLog('fakeBest', dodged);
+    const drill = takeDrillXp('fakeout', dodged); addXP(drill.xp, gain);
+    S.games = S.games || {}; const fg = S.games.fakeout = S.games.fakeout || { plays: 0, best: 0, dodged: 0 }; fg.plays++; fg.dodged += dodged; fg.best = Math.max(fg.best, dodged); save(); msg.textContent = '本局結束';
+    const xpNote = drill.capped && drill.xp === 0 ? '今日躲假突破經驗已達上限（10 點），這局只練手，經驗不再增加。' : (drill.capped ? `今日躲假突破經驗已接近上限，這局經驗 +${drill.xp}（每天最多 10 點）。` : '');
+    el.querySelector('#fres').innerHTML = `<div class="card"><b>躲過 ${dodged}・被騙 ${fooled}・誤躲 ${wrong}</b>${avg ? `　平均反應 ${avg} 毫秒` : ''}<div class="note">薪水 +${gain}${drill.xp ? `　經驗 +${drill.xp}` : ''}。遊戲是隨機產生的，練的是「等收盤再判斷」的習慣。${xpNote ? ' ' + xpNote : ''}</div></div>${tipCard()}`;
   }
 }
 
@@ -2050,7 +2147,7 @@ const hooks = {
 async function make(kind) {
   if (kind === 'flat') return createFlat();
   const m = await import('./scene3d.js');
-  return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), RANKS[rankIndex()].name], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office }) });
+  return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;
 async function switchTo(kind, inLobby) {
@@ -2060,7 +2157,7 @@ async function switchTo(kind, inLobby) {
   try { world = await make(kind); }
   catch (e) { console.warn('立體版啟動失敗，改用平面版', e); world = createFlat(); if (kind !== 'flat') toast('這台裝置跑不動立體版，已切換為省電平面版'); }
   setModeLabel(); buildDock();
-  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
+  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office });
   if (inLobby) { world.enterDirect(); showLobbyUI(); } else world.idle();
 }
 function showLobbyUI() {
@@ -2069,7 +2166,7 @@ function showLobbyUI() {
   if (joy) joy.hidden = !(world && world.kind === '3d');
   document.body.classList.toggle('play3d', !!(world && world.kind === '3d'));
   wearAll();
-  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), office: S.office });
+  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office });
   setTimeout(enterLobbyFlow, 700);
   syncNextHint();
   syncOutdoorChrome();
@@ -2206,7 +2303,7 @@ function syncGmUi() {
   refreshHud();
   buildDock();
   wearAll();
-  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), rank: rankIndex(), office: S.office });
+  if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office });
 }
 function logoutGm() {
   const here = floor;
@@ -2273,7 +2370,7 @@ var careerCtx = { get S() { return S; }, save, addXP, toast, blip, isGM, block: 
 initCareer(careerCtx);
 addEventListener('niuma-ad', () => openPanel('ukwall')); // 點 3D 廣告屏 → 外牆影音看板（加入 LINE wuzakakak）
 initFin({ get S() { return S; }, save, addXP, toast, blip, isGM, block: blockGmProgress, esc, refreshHud, PUBLIC_REPORTS,
-  rankName: () => RANKS[rankIndex()].name, insider: () => insiderLinks, testHook: () => !!(S.career && S.career.testHook) });
+  rankName: () => rankNameOf(), insider: () => insiderLinks, testHook: () => !!(S.career && S.career.testHook) });
 async function acGoZone(id) { return goDo(id); }
 initAcademy({ get S() { return S; }, save, addXP, toast, blip, isGM, today, refreshHud: () => refreshHud(), open: (id, opt) => openPanel(id, opt), close: closePanel,
   goZone: acGoZone, goNpc: id => goToQuestNpc(id), rideTo: f => { if (floor === f) return; if (!floorOpen(f)) { toast('這層樓還沒解鎖'); return; } ride(f); },
@@ -2320,7 +2417,7 @@ function setTestProgress(opt = {}) {
   S.academy = normAcademy(S.academy);
   const A = S.academy;
   S.claims = S.claims || {};
-  const needDays = opt.days | 0 || (step >= 10 ? 60 : step >= 9 ? 30 : step >= 7 ? 7 : step >= 6 ? 2 : step >= 3 ? 1 : 0);
+  const needDays = opt.days != null ? (opt.days | 0) : (step >= 10 ? 60 : step >= 9 ? 30 : step >= 7 ? 7 : step >= 6 ? 2 : step >= 3 ? 1 : 0);
   if (needDays > 0) { S.days = daysEndingToday(needDays); S.last = td; S.streak = needDays; }
   if (step >= 1 || opt.look !== false) { S.career.lookSet = true; S.career.lookIntro = true; }
   if (step >= 2 || opt.us) S.claims.us = S.claims.us || td;
@@ -2343,12 +2440,15 @@ function setTestProgress(opt = {}) {
   if (step > 9 || opt.target) S.claims.target = S.claims.target || td;
   if (step > 10 || opt.master) S.claims.master = S.claims.master || td;
   if (opt.claims) Object.assign(S.claims, opt.claims);
+  if (opt.xp != null) S.xp = Math.max(0, opt.xp | 0);
+  if (opt.desk != null) { S.office = normOffice(S.office); S.office.lv = Math.max(0, opt.desk | 0); }
+  if (opt.intro) { A.place = A.place || { score: 1, to: 'intro', date: td }; fillHall(A, 'intro'); }
   save(); refreshHud();
   const cur = currentPath(S, td);
-  toast(`測試進度：第 ${cur.step} 步・${cur.title}`);
+  if (!opt.silent) toast(`測試進度：第 ${cur.step} 步・${cur.title}・${rankNameOf()}`);
   return cur;
 }
 
-window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()) };
+window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
 ready = (async () => { await restoreInsider(); await ensureResults(); await switchTo(startFlat ? 'flat' : '3d', false); maybeGmGate(); })();
 if (qs.has('lobby')) skip();
