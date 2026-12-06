@@ -532,12 +532,35 @@ export async function create3D(canvas, hooks) {
   const doorMat = std(0x9aa6bf, { metalness: 1, roughness: .2, envMapIntensity: 1 });
   const liftL = box(1.1, 3.15, .08, doorMat, 6.65, 1.6, -15.9, hall), liftR = box(1.1, 3.15, .08, doorMat, 7.75, 1.6, -15.9, hall);
   const liftInd = canvasTex(512, 160, () => {}); plane(2.2, .7, liftInd, 7.2, 3.9, -15.88, hall);
+  function paintHonorBoard(tex, info) {
+    const g = tex._g, w = 768, h = 1280;
+    const names = (info && info.rankNames && info.rankNames.length) ? info.rankNames : [];
+    const cur = (info && info.rank) | 0;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#0a1220'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffc85a'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffe3a0'; g.font = `900 54px ${FONT}`; g.fillText('升職之路', w / 2, 58);
+    g.fillStyle = '#8fa3c4'; g.font = `600 28px ${FONT}`; g.fillText('最高階・資深副總', w / 2, 102);
+    const n = names.length || 16, rowH = 68, top = 140;
+    names.forEach((name, i) => {
+      const y = top + i * rowH, on = i === cur, got = i < cur;
+      g.fillStyle = on ? 'rgba(62,242,255,.16)' : (got ? 'rgba(255,200,90,.08)' : 'rgba(255,255,255,.03)');
+      g.fillRect(36, y, w - 72, rowH - 8);
+      g.fillStyle = on ? '#9ff4ff' : (got ? '#ffe3a0' : '#8fa3c4');
+      g.textAlign = 'left'; g.font = `${on ? 800 : 600} 32px ${FONT}`;
+      g.fillText(`${i + 1}  ${name}`, 56, y + (rowH - 8) / 2);
+      g.textAlign = 'right'; g.font = `600 26px ${FONT}`;
+      g.fillText(on ? '目前' : (got ? '已通過' : ''), w - 52, y + (rowH - 8) / 2);
+    });
+    tex.needsUpdate = true;
+  }
   function drawInd(rankName) {
     const g = liftInd._g, w = 512, h = 160; g.clearRect(0, 0, w, h); g.fillStyle = '#070b16'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ffc85a'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe3a0'; g.shadowColor = '#ffc85a'; g.shadowBlur = 16;
     g.font = `900 64px ${FONT}`; g.fillText(`${FNUM[floorNow]} 樓`, 130, h / 2);
-    g.font = `800 40px ${FONT}`; g.fillStyle = '#9ff4ff'; g.shadowColor = '#3ef2ff'; g.fillText(rankName, 360, h / 2);
+    g.font = `800 ${(rankName && rankName.length > 4) ? 32 : 36}px ${FONT}`; g.fillStyle = '#9ff4ff'; g.shadowColor = '#3ef2ff'; g.fillText(rankName || '', 360, h / 2);
     liftInd.needsUpdate = true;
   }
   // 一樓正面玻璃與自動門
@@ -1169,10 +1192,11 @@ export async function create3D(canvas, hooks) {
     rbox(.7, .08, 1.1, .04, goldM, 0, 1.08, .15, g);
     wallSign('人資室', '錄取與升職', 'E', L, true); }
   { const g = zoneGroup('honor', 'I', L);
-    ['實習', '正職', '組長', '經理', '總監', '董事'].forEach((n, i) => {
-      const hgt = .55 + i * .28, z = -1.2 + i * .48;
-      const p = rbox(.4, hgt, .4, .06, goldM, .15, hgt / 2, z, g); p.userData.rankIdx = i; (g.userData.pillars = g.userData.pillars || []).push(p);
-    });
+    const honorTex = canvasTex(768, 1280, () => {});
+    rbox(1.72, 2.86, .12, .06, darkPanel, 0, 1.85, .08, g);
+    box(1.78, .05, .16, goldGlow, 0, 3.3, .08, g);
+    plane(1.58, 2.64, honorTex, 0, 1.85, .15, g);
+    g.userData.honorTex = honorTex;
     wallSign('升職之路', '你現在在哪一階', 'I', L, false, 4.9); }
 
   // ---- 2 樓：晨會室（暖色晨光） ----
@@ -1565,12 +1589,12 @@ export async function create3D(canvas, hooks) {
     return g;
   }
   // ui-kit 工位牆（uk-deskwall 的 3D 版）：稱號＋已收藏知識卡格
-  const deskWall = { tex: null, st: { title: '實習牛馬', lit: 0, total: 0 } };
+  const deskWall = { tex: null, st: { title: '尚未設定稱號', lit: 0, total: 0 } };
   function drawDeskWall() {
     if (!deskWall.tex) return; const g = deskWall.tex._g, W = 768, H = 300, st = deskWall.st;
     g.clearRect(0, 0, W, H); g.fillStyle = 'rgba(14,10,4,.94)'; g.fillRect(0, 0, W, H);
     g.strokeStyle = '#d4a84b'; g.lineWidth = 6; g.strokeRect(6, 6, W - 12, H - 12);
-    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffd68a'; g.font = `900 54px ${FONT}`; g.fillText(st.title || '實習牛馬', 30, 58);
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffd68a'; g.font = `900 54px ${FONT}`; g.fillText(st.title || '尚未設定稱號', 30, 58);
     g.textAlign = 'right'; g.fillStyle = '#fff4d2'; g.font = `700 32px ${FONT}`; g.fillText(`已收藏 ${st.lit} 張`, W - 30, 58);
     const n = 8, on = Math.min(n, st.lit), sw = 72, gap = (W - 60 - n * sw) / (n - 1);
     for (let k = 0; k < n; k++) { const x = 30 + k * (sw + gap), y = 112;
@@ -2039,7 +2063,8 @@ export async function create3D(canvas, hooks) {
     if (!info) info = hooks.boardInfo && hooks.boardInfo();
     if (!info) return; lastInfo = info;
     drawDir(info); drawLeader(info);
-    ((zoneObj.honor && zoneObj.honor.userData.pillars) || []).forEach(p => { p.material = p.userData.rankIdx === info.rank ? goldGlow : goldM; });
+    const ht = zoneObj.honor && zoneObj.honor.userData.honorTex;
+    if (ht) paintHonorBoard(ht, info);
     if (info.office) layoutOffice(info.office);
   }
   setFloorVisual(floorNow);
