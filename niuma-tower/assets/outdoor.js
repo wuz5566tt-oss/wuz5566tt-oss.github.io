@@ -55,34 +55,39 @@ export const ORBIT_KEYS = [
   { t: 24.0, x: 0.00, y: 22, z: 23.80 },
 ];
 
-/** 進場三段：A 環繞大樓、B 環繞廣場、C 走進大廳（鏡頭約 12.2 秒後開始走，全程約 16–18 秒）。 */
-export const INTRO_A_END = 6.4;
-export const INTRO_B_END = 12.2;
-export const INTRO_WALK_AT = 12.2;
-export const INTRO_DUR = 12.2;
-export const INTRO_SHOTS = [
-  // A 環繞城堡／大樓（保留繞樓，縮短為約 6.4 秒的半圈）
-  { t0: 0, t1: 3.2, p0: [22, 16, 22], p1: [30, 18, 2], l0: [0, 18, -8], l1: [0, 20, -8] },
-  { t0: 3.2, t1: 6.4, p0: [30, 18, 2], p1: [16, 15, -30], l0: [0, 20, -8], l1: [0, 18, -8] },
-  // B 切視角，巡拍整個戶外廣場（噴泉、郵筒、公告板、大螢幕入鏡）
-  { t0: 6.4, t1: 9.4, p0: [3, 13.5, 34], p1: [-4, 12.2, 32], l0: [0, 3.0, 8], l1: [0, 3.2, 4] },
-  { t0: 9.4, t1: 12.2, p0: [-12, 4.4, 20], p1: [0.3, 5.2, 23.5], l0: [0, 2.2, 8], l1: [0, 1.6, 13.5] },
-];
+/** 進場：從大樓正面起鏡，繞大樓完整 360 度回到正面（緩入緩出），再滑降到廣場跟拍位置交給走進大樓。
+ *  0–INTRO_A_END：360 度環繞；INTRO_A_END–INTRO_WALK_AT：滑降接角色背後；之後角色走進大廳、交給玩家。 */
+export const INTRO_A_END = 10.0;
+export const INTRO_B_END = 11.8;
+export const INTRO_WALK_AT = 11.8;
+export const INTRO_DUR = 11.8;
+const IO_C = { x: 0, z: -8.2 };            // 環繞中心＝大樓中心
+// 正面近（看得到樓名／跑馬燈／大門），側面與背面拉遠拉高，越過兩側櫻花樹冠；相機低於注視點＝略仰角
+const IO_DESK = { rf: 36, yf: 12, lyf: 15, rs: 46, ys: 23, lys: 27 };
+const IO_NARROW = { rf: 52, yf: 15, lyf: 19, rs: 58, ys: 28, lys: 31 };
+// 交給走進大樓時的跟拍位置（與 playCam 在 spawn 的位置一致：桌機 dist 13／手機 14，pitch 0.45）
+const IO_HAND_DESK = { p: [0, 6.8, 25.2], l: [0, 1.6, 13.5] };
+const IO_HAND_NARROW = { p: [0, 7.3, 26.1], l: [0, 1.6, 13.5] };
+const ioEase = k => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, k)))) / 2;
 
-export function introCamAt(t) {
-  const shots = INTRO_SHOTS;
-  const last = shots[shots.length - 1];
-  const u = Math.max(0, Math.min(t, last.t1));
-  let s = shots[0];
-  for (let i = 0; i < shots.length; i++) if (u >= shots[i].t0) s = shots[i];
-  const span = Math.max(0.0001, s.t1 - s.t0);
-  let k = (u - s.t0) / span;
-  const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-  const lerp = (a, b) => a + (b - a) * e;
-  return {
-    x: lerp(s.p0[0], s.p1[0]), y: lerp(s.p0[1], s.p1[1]), z: lerp(s.p0[2], s.p1[2]),
-    lx: lerp(s.l0[0], s.l1[0]), ly: lerp(s.l0[1], s.l1[1]), lz: lerp(s.l0[2], s.l1[2]),
+export function introOrbitDeg(t) { return 360 * ioEase(t / INTRO_A_END); }
+
+export function introCamAt(t, narrow = (typeof innerWidth !== 'undefined' && innerWidth < 900)) {
+  const O = narrow ? IO_NARROW : IO_DESK;
+  const u = Math.max(0, Math.min(t, INTRO_WALK_AT));
+  const orbitPose = (deg) => {
+    const a = deg * Math.PI / 180;
+    // 正面起：a=0 在 +z（大門前），經右側（+x）→背面→左側→回正面；離開正面後平順拉遠拉高
+    const w = 1 - Math.pow((1 + Math.cos(a)) / 2, 3);
+    const r = O.rf + (O.rs - O.rf) * w, y = O.yf + (O.ys - O.yf) * w, ly = O.lyf + (O.lys - O.lyf) * w;
+    return { x: IO_C.x + r * Math.sin(a), y, z: IO_C.z + r * Math.cos(a), lx: IO_C.x, ly, lz: IO_C.z };
   };
+  if (u <= INTRO_A_END) return orbitPose(introOrbitDeg(u));
+  const H = narrow ? IO_HAND_NARROW : IO_HAND_DESK;
+  const s = orbitPose(360);
+  const e = ioEase((u - INTRO_A_END) / (INTRO_WALK_AT - INTRO_A_END));
+  const L = (a, b) => a + (b - a) * e;
+  return { x: L(s.x, H.p[0]), y: L(s.y, H.p[1]), z: L(s.z, H.p[2]), lx: L(s.lx, H.l[0]), ly: L(s.ly, H.l[1]), lz: L(s.lz, H.l[2]) };
 }
 
 export const REPORT_HREF = {

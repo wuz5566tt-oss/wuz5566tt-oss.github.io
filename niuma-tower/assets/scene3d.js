@@ -6,7 +6,7 @@ import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js';
-import { installOutdoor, orbitAt, introCamAt, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
+import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
 const FONT = '"Noto Sans CJK TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
@@ -2035,7 +2035,7 @@ export async function create3D(canvas, hooks) {
   /* ---------- 狀態 ---------- */
   let floorNow = hooks.floor ? hooks.floor() : 'lobby';
   let mode = 'orbit'; // orbit | intro | follow | zone | overview | ride
-  let tAll = 0, introT = 0, introResolve = null, captionCb = null, captionStep = -1, introWalkOn = false;
+  let tAll = 0, introT = 0, introResolve = null, captionCb = null, captionStep = -1, introWalkOn = false, introFreeze = null;
   let path = [], speed = 2.6, onArrive = null, walkPhase = 0, waveT = 0, jumpT = 0, faceTarget = null, walkTargetId = null, walkGen = 0;
   let doorOpen = 0, liftOpen = 0, liftWant = 0, activeZone = null, panelOpen = false, viewShift = 0, viewShiftX = 0;
   const camPos = new THREE.Vector3(4, 8, 52), camLook = new THREE.Vector3(0, 25, -8);
@@ -2243,14 +2243,24 @@ export async function create3D(canvas, hooks) {
     },
     poke: pokeCam,
     idle() { mode = 'orbit'; labelsEl.style.display = 'none'; },
-    intro(caption) {
+    intro(caption, opt = {}) {
       return new Promise(res => {
-        captionCb = caption; introResolve = res; introT = 0; captionStep = -1; introWalkOn = false; mode = 'circle';
+        // 低動態：略過 360 度環繞，直接從廣場跟拍位置走進大樓（約 3–4 秒）
+        captionCb = caption; introResolve = res; introT = opt.low ? INTRO_WALK_AT : 0; captionStep = -1; introWalkOn = false; mode = 'circle'; introFreeze = null;
+        if (!opt.low) { const p0 = introCamAt(0); camPos.set(p0.x, p0.y, p0.z); camLook.set(p0.lx, p0.ly, p0.lz); camPosT.copy(camPos); camLookT.copy(camLook); }
         avatar.position.set(OUT_POS.spawn.x, 0, OUT_POS.spawn.z); avatar.rotation.y = Math.PI; labelsEl.style.display = 'none';
         speed = 2.25;
       });
     },
+    /** 本機截圖用：凍結進場時間 t（秒）；傳 null 解除。只在進場環繞中有效，不寫存檔。 */
+    freezeIntro(t) {
+      introFreeze = (t == null) ? null : Math.max(0, Math.min(Number(t) || 0, INTRO_WALK_AT - 0.001));
+      if (introFreeze != null) { introT = introFreeze; const p = introCamAt(introT); camPosT.set(p.x, p.y, p.z); camLookT.set(p.lx, p.ly, p.lz); camPos.copy(camPosT); camLook.copy(camLookT); camera.position.copy(camPos); camera.lookAt(camLook); }
+      return { introT, deg: introOrbitDeg(introT), mode };
+    },
+    introState() { return { mode, introT, deg: introOrbitDeg(Math.min(introT, INTRO_A_END)), walking: introWalkOn, pending: !!introResolve, avatar: { x: +avatar.position.x.toFixed(2), z: +avatar.position.z.toFixed(2) } }; },
     skipIntro() {
+      introFreeze = null;
       const r = introResolve; introResolve = null; introWalkOn = false; path = []; onArrive = null;
       this.enterDirect(); r && r();
     },
@@ -2781,12 +2791,12 @@ export async function create3D(canvas, hooks) {
       const p = orbitAt(tAll);
       camPosT.set(p.x, p.y, p.z); camLookT.set(ORBIT_LOOK.x, ORBIT_LOOK.y, ORBIT_LOOK.z); camK = 1.2;
     } else if (mode === 'circle') {
-      introT += dt;
+      introT = introFreeze != null ? introFreeze : introT + dt;
       const capAt = [[0, '環繞史塔金融大樓'], [INTRO_A_END, '戶外廣場可以散步'], [INTRO_WALK_AT, '走進大樓']];
       capAt.forEach(([tt, tx], i) => { if (introT >= tt) caption(i + 1, tx); });
       if (introT < INTRO_WALK_AT) {
         const p = introCamAt(introT);
-        camPosT.set(p.x, p.y, p.z); camLookT.set(p.lx, p.ly, p.lz); camK = 12;
+        camPosT.set(p.x, p.y, p.z); camLookT.set(p.lx, p.ly, p.lz); camK = introFreeze != null ? 60 : 14;
       } else {
         if (avatar.position.z < -.5) caption(4, '歡迎來到交易大廳');
         if (!introWalkOn) {
