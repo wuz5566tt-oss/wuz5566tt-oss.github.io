@@ -24,8 +24,13 @@
     if (apple) apple.href = './assets/img/apple-touch-icon-gm.png';
   }
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js?v=20261206c');
+    navigator.serviceWorker.register('./sw.js?v=20261207a');
   }
+  setTimeout(function () {
+    var b = document.getElementById('btnStart');
+    var h = document.getElementById('startSlowHint');
+    if (h && b && b.classList.contains('is-loading')) h.hidden = false;
+  }, 15000);
 })();
 </script>
 <link rel="stylesheet" href="./assets/style.css">
@@ -69,7 +74,8 @@
     <p class="kicker">史塔金融大樓</p>
     <h1>牛馬交易<br>上班日</h1>
     <p class="sub">打卡領薪水・晨會猜盤勢・抽心法籤<br>每天上班，一起升職</p>
-    <button class="btn primary big" id="btnStart">開始上班</button>
+    <button class="btn primary big is-loading" id="btnStart" disabled aria-disabled="true" aria-busy="true">準備中…<i class="btn-progress" aria-hidden="true"></i></button>
+    <p id="startSlowHint" class="start-slow-hint" hidden>網路較慢，仍在準備</p>
     <button class="btn ghost" id="btnDirect">直接到廣場</button>
   </div>
 </section>
