@@ -2254,7 +2254,7 @@ const skip = async () => { await ready; if (world.skipIntro) world.skipIntro(); 
 $('#btnStart').onclick = async () => {
   await ready;
   $('#start').classList.add('hide'); $('#introBar').hidden = false;
-  await world.intro(t => $('#introCaption').textContent = t);
+  await world.intro(t => $('#introCaption').textContent = t, { low: isLowMotionOn() });
   showLobbyUI();
 };
 $('#btnDirect').onclick = skip;

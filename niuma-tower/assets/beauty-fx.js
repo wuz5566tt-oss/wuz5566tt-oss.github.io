@@ -980,7 +980,7 @@ export async function installBeautyFx(ctx) {
 
       const refreshQuotes = () => loadTickerQuotes().then(() => { redrawTape(); }).catch(() => { reapplyFreshness(); redrawTape(); });
       refreshQuotes();
-      setInterval(() => { if (!document.hidden) refreshQuotes(); }, 10 * 60 * 1000);
+      setInterval(() => { if (!document.hidden) refreshQuotes(); }, 6 * 60 * 60 * 1000);
       // 預覽／驗證鉤子：模擬今天日期檢查新鮮度（不寫存檔、不種假資料）；傳 null 還原
       window.__niumaTicker = {
         setNow(iso) { tickerNowOverride = iso ? normDate(iso) : null; reapplyFreshness(); redrawTape(); return this.snapshot(); },
