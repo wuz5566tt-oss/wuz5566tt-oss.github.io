@@ -618,9 +618,9 @@ export async function installBeautyFx(ctx) {
     });
   }
 
-  /* ----- v6 金融大樓外觀：落地窗幕牆＋指數跑馬燈（程式生成 canvas，單一材質；跑馬燈 3 片平面）
-     深藍灰低反射玻璃、淡金窗框、每層樓板線、少量暖白窗光；跑馬燈 v8：台股＋美股真實收盤／漲跌（或資料更新中）；「非投資建議」獨立固定。 */
-  let glassTex = null, glassMat = null, tickerTexs = [], ledAnimOn = true;
+  /* ----- v6 金融大樓外觀：落地窗幕牆＋指數跑馬燈（程式生成 canvas，單一材質）
+     深藍灰低反射玻璃、淡金窗框、每層樓板線、少量暖白窗光；跑馬燈 v10：華爾街長橫黑底 LED 行情帶，多檔連續向左捲；台股＋美股真實收盤／漲跌（或資料更新中）；「非投資建議」獨立固定在樓名下橫樑。 */
+  let glassTex = null, glassMat = null, tickerTexs = [], ledAnimOn = true, tickerState = null;
   const PANE = 3.2;             // 一格窗寬（世界單位）
   const TILE_P = 8, TILE_F = 4; // 一張貼圖 8 格寬 × 4 層高
   const PX = 128;               // 每格像素
@@ -689,74 +689,278 @@ export async function installBeautyFx(ctx) {
       o.geometry = geo; keep(geo);
       o.material = glassMat; o.castShadow = false; o.receiveShadow = true;
     });
-    // 指數跑馬燈 v9：縮進拱門可見寬；一檔（名稱＋代號＋收盤／漲跌）在可視範圍一次看完，不中間切斷。
-    // 警語只留拱門下方固定牌（無右側端蓋）。日經／恆生／A 股不出現。低動態停輪播、畫面仍完整。
+    // 指數跑馬燈 v10：華爾街／紐交所長橫黑色 LED 行情帶。
+    // 放在大門拱券上方、樓名與上層窗戶之間的腰線，橫跨正面樓寬（不縮進拱門）。
+    // 多檔同一條帶連續向左捲；指數清單固定為台股＋美股五檔，不用舊快照。
+    // 「非投資建議」只留樓名下方橫樑，不進跑馬燈。低動態停捲，畫面仍可見多檔。
     {
-      const UP = '#f0a0a0', DN = '#8fd4b0', WH = '#ffffff', GOLD = '#f3d27a';
+      const UP = '#ff9a9a', DN = '#7af0b6', WH = '#f6f1e4', GOLD = '#f3d27a', AMB = '#ffd78a', DATEC = '#f3e0a8';
       const ROWS = [
         { name: '加權指數', symbol: '^TWII', close: null, ch: null, pct: null, date: null, dir: null },
-        { name: '那斯達克綜合指數', symbol: '^IXIC', close: '24,773.02', ch: '+84.01', pct: '+0.34%', date: '2026/12/03', dir: 'up' },
-        { name: '標普500', symbol: '^GSPC', close: '7,405.98', ch: '+4.72', pct: '+0.06%', date: '2026/12/03', dir: 'up' },
-        { name: '道瓊', symbol: '^DJI', close: '51,156.87', ch: '-100.45', pct: '-0.20%', date: '2026/12/03', dir: 'down' },
-        { name: '費城半導體', symbol: '^SOX', close: '10,002.29', ch: '+375.50', pct: '+3.90%', date: '2026/12/03', dir: 'up' },
+        { name: '那斯達克綜合指數', symbol: '^IXIC', close: null, ch: null, pct: null, date: null, dir: null },
+        { name: '標普500', symbol: '^GSPC', close: null, ch: null, pct: null, date: null, dir: null },
+        { name: '道瓊', symbol: '^DJI', close: null, ch: null, pct: null, date: null, dir: null },
+        { name: '費城半導體', symbol: '^SOX', close: null, ch: null, pct: null, date: null, dir: null },
       ];
-      const ITEMS = ROWS.map((r) => {
+      const FNT = (px, wgt) => `${wgt || 800} ${px}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
+      const fmtNum = (n, d = 2) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+      const rowsToItems = (rows) => rows.map((r) => {
         const title = `${r.name}（${r.symbol}）`;
-        if (!r.close) return { title, quote: '資料更新中', date: '', dir: null };
+        if (!r.close) return { title, name: r.name, symbol: r.symbol, quote: '資料更新中', date: '', dir: null, src: r.src || null, stale: !!r.stale, lastDate: r.date || '' };
         const arrow = r.dir === 'up' ? '▲' : r.dir === 'down' ? '▼' : '－';
-        // quote＝收盤＋漲跌（紅／綠）；date 分開用白／金，不跟漲幅同色
-        return { title, quote: `${r.close}  ${arrow}${r.ch}（${r.pct}）`, date: r.date, dir: r.dir };
+        return { title, name: r.name, symbol: r.symbol, quote: `${r.close}  ${arrow}${r.ch}（${r.pct}）`, date: r.date || '', dir: r.dir, src: r.src || null, stale: false };
       });
-      // 單檔完整繪製：整張貼圖只放一檔，拱門平面寬≈雨遮，左右不被塔柱裁切
-      const paintOne = (g, w, h, it) => {
-        g.fillStyle = '#050914'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#e8d090'; g.fillRect(0, 0, w, 12); g.fillRect(0, h - 12, w, 12);
-        g.fillStyle = '#9fd8ff'; g.globalAlpha = 0.65; g.fillRect(0, 12, w, 4); g.fillRect(0, h - 16, w, 4); g.globalAlpha = 1;
-        const FNT = (px) => `900 ${px}px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif`;
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        let px1 = 92, px2 = 78;
-        const line2 = it.date ? `${it.quote}  ${it.date}` : it.quote;
-        g.font = FNT(px1);
-        while (px1 > 48 && g.measureText(it.title).width > w - 48) { px1 -= 2; g.font = FNT(px1); }
-        g.font = FNT(px2);
-        while (px2 > 42 && g.measureText(line2).width > w - 48) { px2 -= 2; g.font = FNT(px2); }
-        g.font = FNT(px1); g.fillStyle = WH; g.fillText(it.title, w / 2, h * 0.36);
-        // 下行：漲跌紅／綠，日期白金分開畫，避免跟漲幅同紅
-        g.font = FNT(px2);
-        const qW = g.measureText(it.quote).width;
-        const gap = it.date ? g.measureText('  ').width : 0;
-        const dW = it.date ? g.measureText(it.date).width : 0;
-        const total = qW + gap + dW;
-        let x = (w - total) / 2;
-        g.textAlign = 'left';
-        g.fillStyle = it.dir === 'up' ? UP : it.dir === 'down' ? DN : GOLD;
-        g.fillText(it.quote, x, h * 0.68);
-        x += qW + gap;
-        if (it.date) { g.fillStyle = '#f3e0a8'; g.fillText(it.date, x, h * 0.68); }
-        g.textAlign = 'center';
+      // 新鮮度：每檔收盤日（台北日曆）距今超過 TICKER_MAX_AGE_DAYS 個曆日就不顯示數字，改「資料更新中」
+      const TICKER_MAX_AGE_DAYS = 4;
+      let tickerNowOverride = null; // 預覽鉤子：模擬「今天」，不寫存檔
+      const tpeToday = () => tickerNowOverride || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const normDate = (d) => {
+        if (!d) return null;
+        const m = String(d).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        const m2 = String(d).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})\b/); // CNBC 12/04/26
+        if (m2) return `20${m2[3]}-${m2[1].padStart(2, '0')}-${m2[2].padStart(2, '0')}`;
+        return null;
       };
-      const mkCarouselTex = (startIdx) => {
-        const t = cvTex(2048, 320, (g, w, h) => paintOne(g, w, h, ITEMS[startIdx % ITEMS.length]));
-        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-        t.repeat.set(1, 1); t.offset.set(0, 0);
-        t.userData = { kind: 'carousel', idx: startIdx % ITEMS.length, paintOne, items: ITEMS, g: t._g };
-        keep(t);
-        return t;
+      const ageDays = (iso) => {
+        const a = Date.parse(iso + 'T00:00:00Z'), b = Date.parse(tpeToday() + 'T00:00:00Z');
+        return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 86400000) : Infinity;
       };
-      // Logo 上移，招牌與 Logo 之間放跑馬燈
+      const isFresh = (q) => !!(q && q.close && q.dateISO && ageDays(q.dateISO) <= TICKER_MAX_AGE_DAYS && ageDays(q.dateISO) >= -1);
+      const quoteCache = {}; // symbol -> 最近抓到的報價（含來源），新鮮度每次重繪重新判斷
+      const applyQuote = (row, q) => {
+        if (!isFresh(q)) {
+          row.close = null; row.ch = null; row.pct = null; row.date = q && q.dateISO ? q.dateISO.replace(/-/g, '/') : null; row.dir = null; row.src = q ? q.src : null; row.stale = !!q;
+          return;
+        }
+        row.close = q.close; row.ch = q.ch; row.pct = q.pct; row.date = q.dateISO.replace(/-/g, '/'); row.dir = q.dir; row.src = q.src; row.stale = false;
+      };
+      const signed = (s) => { const t = String(s || '').trim(); return !t ? null : /^[+-]/.test(t) ? t : `+${t}`; };
+      const dirOf = (chTxt) => { const v = parseFloat(String(chTxt || '').replace(/,/g, '')); return !Number.isFinite(v) ? null : v > 0 ? 'up' : v < 0 ? 'down' : 'flat'; };
+      const CNBC_SYM = { '^TWII': '.TWII', '^IXIC': '.IXIC', '^GSPC': '.SPX', '^DJI': '.DJI', '^SOX': '.SOX' };
+      const loadCnbc = async () => {
+        const out = {};
+        const syms = ROWS.map((r) => CNBC_SYM[r.symbol]).join('|');
+        const url = `https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${encodeURIComponent(syms)}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json`;
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return out;
+        const d = await res.json();
+        const list = (d && d.FormattedQuoteResult && d.FormattedQuoteResult.FormattedQuote) || [];
+        list.forEach((q) => {
+          const sym = Object.keys(CNBC_SYM).find((k) => CNBC_SYM[k] === q.symbol);
+          if (!sym || q.code !== 0 || !q.last) return;
+          const lastN = parseFloat(String(q.last).replace(/,/g, ''));
+          if (!Number.isFinite(lastN)) return;
+          const ch = signed(q.change);
+          out[sym] = { close: fmtNum(lastN), ch, pct: signed(q.change_pct), dateISO: normDate(q.last_time) || normDate(q.last_timedate), dir: dirOf(ch), src: 'cnbc' };
+        });
+        return out;
+      };
+      const parseYahooChart = (json) => {
+        const r = json && json.chart && json.chart.result && json.chart.result[0];
+        if (!r) return null;
+        const ts = r.timestamp || [];
+        const closes = (((r.indicators || {}).quote || [])[0] || {}).close || [];
+        const pairs = [];
+        for (let i = 0; i < ts.length; i++) if (Number.isFinite(closes[i])) pairs.push([ts[i], closes[i]]);
+        if (!pairs.length) return null;
+        const [t, close] = pairs[pairs.length - 1];
+        const prev = pairs.length > 1 ? pairs[pairs.length - 2][1] : null;
+        let ch = null, pct = null, dir = null;
+        if (Number.isFinite(prev) && prev !== 0) {
+          ch = close - prev;
+          pct = (ch / prev) * 100;
+          dir = ch > 0.0005 ? 'up' : ch < -0.0005 ? 'down' : 'flat';
+        }
+        const dateISO = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t * 1000));
+        return {
+          close: fmtNum(close),
+          ch: ch == null ? null : `${ch > 0 ? '+' : ''}${fmtNum(ch)}`,
+          pct: pct == null ? null : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`,
+          dateISO, dir, src: 'yahoo',
+        };
+      };
+      const loadYahoo = async (sym) => {
+        for (const host of ['query1', 'query2']) {
+          try {
+            const res = await fetch(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=10d`, { cache: 'no-store' });
+            if (!res.ok) continue;
+            const parsed = parseYahooChart(await res.json());
+            if (parsed && parsed.close) return parsed;
+          } catch (e) { /* try next */ }
+        }
+        return null;
+      };
+      const loadFile = async () => {
+        const out = {};
+        try {
+          const res = await fetch(`./data/ticker-quotes.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) return out;
+          const data = await res.json();
+          (data.quotes || []).forEach((q) => {
+            if (q && q.symbol && q.close) out[q.symbol] = { close: q.close, ch: q.ch, pct: q.pct, dateISO: normDate(q.date), dir: q.dir, src: 'file' };
+          });
+        } catch (e) { /* ignore */ }
+        return out;
+      };
+      // 來源順序：CNBC（GitHub Pages 實測可跨網域）→ Yahoo（本機可、線上通常被 CORS 擋）→ 同域備援檔。
+      // 每檔各自挑「新鮮的」最新來源；全部不新鮮就顯示「資料更新中」，不拿舊數字充最新。
+      const loadTickerQuotes = async () => {
+        let cnbc = {};
+        try { cnbc = await loadCnbc(); } catch (e) { cnbc = {}; }
+        const need = ROWS.filter((r) => !isFresh(cnbc[r.symbol])).map((r) => r.symbol);
+        const yahoo = {};
+        await Promise.all(need.map(async (sym) => { const q = await loadYahoo(sym); if (q) yahoo[sym] = q; }));
+        const file = ROWS.some((r) => !isFresh(cnbc[r.symbol]) && !isFresh(yahoo[r.symbol])) ? await loadFile() : {};
+        ROWS.forEach((r) => {
+          const pick = [cnbc[r.symbol], yahoo[r.symbol], file[r.symbol]].find(isFresh)
+            || [cnbc[r.symbol], yahoo[r.symbol], file[r.symbol]].find(Boolean) || null;
+          if (pick) quoteCache[r.symbol] = pick; else delete quoteCache[r.symbol];
+        });
+        ROWS.forEach((row) => applyQuote(row, quoteCache[row.symbol] || null));
+        const used = [...new Set(ROWS.filter((r) => r.close).map((r) => r.src))];
+        tickerSource = used.length ? used.join('+') : 'none';
+        return ROWS;
+      };
+      const reapplyFreshness = () => { ROWS.forEach((row) => applyQuote(row, quoteCache[row.symbol] || null)); };
+
+      const paintTape = (g, w, h, items) => {
+        g.fillStyle = '#050505'; g.fillRect(0, 0, w, h);
+        // 極淡掃描線，LED 感但不髒
+        g.fillStyle = 'rgba(255,220,150,0.035)';
+        for (let y = 0; y < h; y += 3) g.fillRect(0, y, w, 1);
+        const rail = 8;
+        g.fillStyle = '#c9a24a'; g.fillRect(0, 0, w, rail); g.fillRect(0, h - rail, w, rail);
+        g.fillStyle = 'rgba(255,236,190,0.55)'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2);
+        const midY = h * 0.52;
+        const namePx = 58, quotePx = 54, gap = 36, pad = 28;
+        const widths = items.map((it) => {
+          g.font = FNT(namePx, 800);
+          const nW = g.measureText(`${it.name}  ${it.symbol}`).width;
+          g.font = FNT(quotePx, 700);
+          const qW = g.measureText(it.date ? `${it.quote}   ${it.date}` : it.quote).width;
+          return pad + Math.max(nW, qW) + pad;
+        });
+        const sepW = 52;
+        const loopPx = widths.reduce((a, b) => a + b, 0) + items.length * sepW;
+        const drawItem = (it, x0, width) => {
+          const x = x0 + pad;
+          g.textAlign = 'left'; g.textBaseline = 'middle';
+          g.font = FNT(namePx, 800);
+          g.fillStyle = AMB; g.fillText(it.name, x, h * 0.34);
+          const nw = g.measureText(it.name + '  ').width;
+          g.font = FNT(Math.round(namePx * 0.92), 700);
+          g.fillStyle = WH; g.fillText(it.symbol, x + nw, h * 0.34);
+          g.font = FNT(quotePx, 700);
+          g.fillStyle = it.dir === 'up' ? UP : it.dir === 'down' ? DN : GOLD;
+          g.fillText(it.quote, x, h * 0.70);
+          if (it.date) {
+            const qw = g.measureText(it.quote + '   ').width;
+            g.fillStyle = DATEC;
+            g.fillText(it.date, x + qw, h * 0.70);
+          }
+          // 分隔：琥珀金菱形
+          const sx = x0 + width + sepW * 0.5;
+          g.fillStyle = '#e8c56a';
+          g.beginPath();
+          g.moveTo(sx, midY - 16); g.lineTo(sx + 7, midY); g.lineTo(sx, midY + 16); g.lineTo(sx - 7, midY);
+          g.closePath(); g.fill();
+          g.fillStyle = 'rgba(255,236,190,0.9)';
+          g.beginPath(); g.arc(sx, midY, 2.6, 0, Math.PI * 2); g.fill();
+        };
+        let copies = 1;
+        if (loopPx > 0) copies = Math.max(2, Math.ceil(w / loopPx) + 1);
+        for (let c = 0; c < copies; c++) {
+          let x = c * loopPx;
+          items.forEach((it, i) => {
+            if (x > w + 8) return;
+            drawItem(it, x, widths[i]);
+            x += widths[i] + sepW;
+          });
+        }
+        return { loopPx: Math.max(1, loopPx), itemWidths: widths, sepW };
+      };
+
+      const TAPE_W = 8192, TAPE_H = 256;
+      let tickerSource = 'pending';
+      let tickerItems = rowsToItems(ROWS);
+      let tickerLayout = { loopPx: TAPE_W / 2, itemWidths: [], sepW: 52 };
+      let tickerScroll = 0; // pixels
+      const tapeTex = cvTex(TAPE_W, TAPE_H, (g, w, h) => {
+        tickerLayout = paintTape(g, w, h, tickerItems);
+      });
+      tapeTex.wrapS = THREE.RepeatWrapping;
+      tapeTex.wrapT = THREE.ClampToEdgeWrapping;
+      tapeTex.userData = { kind: 'tape', g: tapeTex._g, items: tickerItems };
+      keep(tapeTex);
+
+      const syncTapeUV = () => {
+        const loopPx = tickerLayout.loopPx || (TAPE_W / 2);
+        tickerTexs.forEach((tx) => {
+          const vis = tx.userData && tx.userData.visPx ? tx.userData.visPx : TAPE_W * 0.55;
+          tx.wrapS = THREE.RepeatWrapping;
+          tx.repeat.set(vis / TAPE_W, 1);
+          tx.offset.set(((tickerScroll % loopPx) + loopPx) % loopPx / TAPE_W, 0);
+          tx.needsUpdate = true;
+        });
+      };
+      const redrawTape = () => {
+        const g = tapeTex._g; if (!g) return;
+        tickerItems = rowsToItems(ROWS);
+        tapeTex.userData.items = tickerItems;
+        tickerLayout = paintTape(g, TAPE_W, TAPE_H, tickerItems);
+        tapeTex.needsUpdate = true;
+        tickerTexs.forEach((tx) => { tx.userData.items = tickerItems; tx.needsUpdate = true; });
+        syncTapeUV();
+      };
+
+      // 避開與長帶相交的舊 V 形面甲
+      tower.traverse((o) => {
+        if (o.isMesh && Math.abs(o.position.y - 11.4) < 0.08 && Math.abs(Math.abs(o.position.x) - 2.2) < 0.08) o.visible = false;
+      });
+      // Logo 上移，避免壓到腰線行情帶
       tower.traverse((o) => {
         if (o.isMesh && Math.abs(o.position.y - 11.15) < 0.08 && Math.abs(o.position.x) < 0.08) o.position.y = 13.55;
       });
-      // 大門燈帶寬對齊雨遮／拱門（約 8.2），中段／樓頂略窄於外牆可見面
-      // [y, z, 寬, 高, 起始檔]
-      [[10.72, 0.48, 7.6, 1.55, 0], [32.90, -0.55, 7.4, 1.45, 2], [66.10, -2.55, 6.8, 1.35, 4]].forEach(([y, z, w, h, sh]) => {
-        const t = mkCarouselTex(sh);
-        tickerTexs.push(t);
-        const tm = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); keep(tm);
+
+      const addBand = (y, z, w, h) => {
+        const visPx = (w / Math.max(0.001, h)) * TAPE_H;
+        const tx = tapeTex.clone();
+        tx.userData = { kind: 'tape', visPx, items: tickerItems };
+        tx.wrapS = THREE.RepeatWrapping;
+        tx.wrapT = THREE.ClampToEdgeWrapping;
+        keep(tx);
+        tickerTexs.push(tx);
+        const tm = new THREE.MeshBasicMaterial({ map: tx, toneMapped: false, fog: false }); keep(tm);
         const pl = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), tm);
-        pl.position.set(0, y, z); pl.renderOrder = 2; tower.add(pl);
-      });
-      // 固定「非投資建議」：貼在樓名下方橫樑／雨遮一線（牆面），不掛大廳正中擋目錄；無右側端蓋
+        pl.position.set(0, y, z); pl.renderOrder = 3; pl.name = 'tickerBand';
+        tower.add(pl);
+        // 黑底燈槽＋淡金上下框，像嵌在樓層腰線的電子行情帶
+        const tray = new THREE.Mesh(keep(new THREE.BoxGeometry(w + 0.18, h + 0.16, 0.16)), new THREE.MeshStandardMaterial({
+          color: 0x0a0a0a, metalness: 0.55, roughness: 0.38, envMapIntensity: 0.4,
+        }));
+        keep(tray.material);
+        tray.position.set(0, y, z - 0.09); tray.renderOrder = 2; tower.add(tray);
+        const lipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.86, 0.68, 0.36).multiplyScalar(0.95), toneMapped: false, fog: false }); keep(lipMat);
+        [[h / 2 + 0.07, 0.045], [-(h / 2 + 0.07), 0.045]].forEach(([ly, lh]) => {
+          const lip = new THREE.Mesh(keep(new THREE.BoxGeometry(w + 0.22, lh, 0.18)), lipMat);
+          lip.position.set(0, y + ly, z - 0.02); lip.renderOrder = 4; tower.add(lip);
+        });
+        // 兩端金框收尾（無文字）
+        [-1, 1].forEach((s) => {
+          const cap = new THREE.Mesh(keep(new THREE.BoxGeometry(0.08, h + 0.18, 0.2)), lipMat);
+          cap.position.set(s * (w / 2 + 0.06), y, z - 0.02); cap.renderOrder = 4; tower.add(cap);
+        });
+        return pl;
+      };
+      // 大門腰線：橫跨正面玻璃寬，兩端收在角塔內側，不擋樓名／警語／門口
+      addBand(10.30, 0.52, 16.5, 0.88);
+      // 中段、頂段同樣做成細長行情帶，寬度對齊該層可見面
+      addBand(32.90, -0.85, 13.8, 0.78);
+      addBand(66.10, -2.50, 10.2, 0.70);
+      syncTapeUV();
+
+      // 固定「非投資建議」：貼在樓名下方橫樑／雨遮一線（牆面），不掛大廳正中擋目錄
       {
         const discTex = cvTex(1024, 192, (g, w, h) => {
           g.fillStyle = '#0a1220'; g.fillRect(0, 0, w, h);
@@ -768,37 +972,37 @@ export async function installBeautyFx(ctx) {
         });
         discTex.wrapS = discTex.wrapT = THREE.ClampToEdgeWrapping; keep(discTex);
         const dm = new THREE.MeshBasicMaterial({ map: discTex, toneMapped: false, fog: false }); keep(dm);
-        // 招牌底約 y=6.825、雨遮 y=6.15；貼牆 z≈0.45，不伸進門洞
         const dpl = new THREE.Mesh(keep(new THREE.PlaneGeometry(4.2, 0.52)), dm);
         dpl.position.set(0, 6.48, 0.46); dpl.renderOrder = 5; tower.add(dpl);
       }
       const neon = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.05, 6, segR * 2, Math.PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.92, 0.78, 0.42).multiplyScalar(0.95) }));
       neon.position.set(0, 6.25, 3.6); neon.scale.set(1, 0.3, 1); keep(neon.material); keep(neon.geometry); dressing.add(neon);
+
+      const refreshQuotes = () => loadTickerQuotes().then(() => { redrawTape(); }).catch(() => { reapplyFreshness(); redrawTape(); });
+      refreshQuotes();
+      setInterval(() => { if (!document.hidden) refreshQuotes(); }, 10 * 60 * 1000);
+      // 預覽／驗證鉤子：模擬今天日期檢查新鮮度（不寫存檔、不種假資料）；傳 null 還原
+      window.__niumaTicker = {
+        setNow(iso) { tickerNowOverride = iso ? normDate(iso) : null; reapplyFreshness(); redrawTape(); return this.snapshot(); },
+        refresh() { return refreshQuotes(); },
+        maxAgeDays: TICKER_MAX_AGE_DAYS,
+        snapshot() { return { source: tickerSource, today: tpeToday(), rows: ROWS.map((r) => ({ symbol: r.symbol, close: r.close, date: r.date, src: r.src, stale: !!r.stale })) }; },
+      };
+
+      // 給 tickLed / 預覽鉤子用的共用狀態
+      tickerState = { redrawTape, syncTapeUV, get loopPx() { return tickerLayout.loopPx; }, get items() { return tickerItems; }, get source() { return tickerSource; }, get scroll() { return tickerScroll; }, set scroll(v) { tickerScroll = v; } };
     }
   }
 
-  let tickLastT = 0, tickerPage = 0, tickerPageAt = 0;
-  function redrawCarousel(tx, idx) {
-    const ud = tx.userData; if (!ud || ud.kind !== 'carousel') return;
-    const it = ud.items[idx % ud.items.length];
-    const g = ud.g || tx._g; if (!g) return; ud.paintOne(g, g.canvas.width, g.canvas.height, it);
-    ud.idx = idx % ud.items.length;
-    tx.needsUpdate = true;
-  }
+  let tickLastT = 0;
   function tickLed(t) {
-    if (!tickerTexs.length) return;
+    if (!tickerTexs.length || !tickerState) return;
+    const dt = tickLastT ? Math.min(0.08, Math.max(0, t - tickLastT)) : 0;
     tickLastT = t;
-    if (!ledAnimOn) return;   // 低動態：停在當前完整一檔
-    // 約 3.2 秒換一檔；三條帶錯開，永遠顯示完整名稱＋代號＋收盤漲跌
-    const page = Math.floor(t / 3.2);
-    if (page === tickerPage) return;
-    tickerPage = page;
-    tickerTexs.forEach((tx, i) => {
-      const base = (tx.userData && tx.userData.idx != null) ? tx.userData.idx : i;
-      // 每條帶各自往下一檔
-      const start = (tx.userData && tx.userData.items) ? (page + i * 2) % tx.userData.items.length : 0;
-      redrawCarousel(tx, start);
-    });
+    if (!ledAnimOn) { tickerState.syncTapeUV(); return; }
+    // 約 72 px/s，一個完整循環約 30 秒，特寫時足夠讀完兩檔
+    tickerState.scroll += 72 * dt;
+    tickerState.syncTapeUV();
   }
 
   /* ----- 鏡面水面：倒影扭曲、光斑、焦散 ----- */
@@ -2468,14 +2672,26 @@ export async function installBeautyFx(ctx) {
     shouldStartWalk(introT) { return introT >= 14.2 && !walkStarted && (walkStarted = true); },
     fps: () => fps,
     setLedAnim(on) { ledAnimOn = !!on; },
-    /** 本機截圖用：指定輪播檔（0-based）；低動態時仍顯示完整一檔。 */
+    /** 本機截圖用：0–1（或任意實數）對齊帶子循環位移；低動態時停捲，仍可見多檔。 */
     setTickerOffset(x) {
-      const n = (tickerTexs[0] && tickerTexs[0].userData && tickerTexs[0].userData.items) ? tickerTexs[0].userData.items.length : 5;
-      const idx = ((Math.floor(Number(x) * n) % n) + n) % n;
-      tickerTexs.forEach((tx, i) => redrawCarousel(tx, (idx + i * 2) % n));
+      if (!tickerState) return;
+      const loop = tickerState.loopPx || 1;
+      const u = Number(x);
+      tickerState.scroll = (Number.isFinite(u) ? u : 0) * loop;
+      tickerState.syncTapeUV();
     },
     getTickerSnapshot() {
-      return tickerTexs.map((tx, i) => ({ i, idx: tx.userData && tx.userData.idx, title: tx.userData && tx.userData.items && tx.userData.items[tx.userData.idx] && tx.userData.items[tx.userData.idx].title }));
+      if (!tickerState) return [];
+      const loop = tickerState.loopPx || 1;
+      const vis = (tickerTexs[0] && tickerTexs[0].userData && tickerTexs[0].userData.visPx) || 0;
+      return {
+        source: tickerState.source,
+        scroll: tickerState.scroll,
+        loopPx: loop,
+        visPx: vis,
+        offset: loop ? (tickerState.scroll % loop) / loop : 0,
+        items: (tickerState.items || []).map((it) => ({ title: it.title, name: it.name, symbol: it.symbol, quote: it.quote, date: it.date, dir: it.dir, src: it.src || null, stale: !!it.stale })),
+      };
     },
     dispose() {},
   };

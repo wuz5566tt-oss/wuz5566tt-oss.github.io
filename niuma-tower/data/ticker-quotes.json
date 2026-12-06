@@ -1,0 +1,52 @@
+{
+  "updated": "2026-12-06 11:16 台北時間",
+  "source": "Yahoo Finance chart API（query1.finance.yahoo.com/v8/finance/chart，1d 收盤）",
+  "note": "收盤為最近一根日K與前一根日K；抓不到的代號不要沿用舊數字。",
+  "quotes": [
+    {
+      "name": "加權指數",
+      "symbol": "^TWII",
+      "close": "40,963.46",
+      "ch": "-1,079.63",
+      "pct": "-2.57%",
+      "date": "2026/12/04",
+      "dir": "down"
+    },
+    {
+      "name": "那斯達克綜合指數",
+      "symbol": "^IXIC",
+      "close": "24,186.78",
+      "ch": "-586.24",
+      "pct": "-2.37%",
+      "date": "2026/12/04",
+      "dir": "down"
+    },
+    {
+      "name": "標普500",
+      "symbol": "^GSPC",
+      "close": "7,297.07",
+      "ch": "-108.91",
+      "pct": "-1.47%",
+      "date": "2026/12/04",
+      "dir": "down"
+    },
+    {
+      "name": "道瓊",
+      "symbol": "^DJI",
+      "close": "50,760.79",
+      "ch": "-396.08",
+      "pct": "-0.77%",
+      "date": "2026/12/04",
+      "dir": "down"
+    },
+    {
+      "name": "費城半導體",
+      "symbol": "^SOX",
+      "close": "9,362.48",
+      "ch": "-639.81",
+      "pct": "-6.40%",
+      "date": "2026/12/04",
+      "dir": "down"
+    }
+  ]
+}
