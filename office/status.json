@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-08T03:42:34+08:00",
+ "generated": "2026-12-08T03:50:30+08:00",
  "bots": [
   {
    "id": "app",
@@ -11,9 +11,9 @@
   {
    "id": "cn",
    "name": "A股 財經 BOT",
-   "status": "working",
-   "task": "健檢App參考價更新部署",
-   "updated": "2026-12-08T03:42:34+08:00"
+   "status": "idle",
+   "task": "健檢App參考價已上線",
+   "updated": "2026-12-08T03:50:30+08:00"
   },
   {
    "id": "course",
