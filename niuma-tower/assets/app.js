@@ -313,7 +313,8 @@ const floorOpen = f => {
   return effDays() >= (F.need || 0);
 };
 const weekKey = () => { const d = new Date(today() + 'T12:00:00+08:00'); const t = new Date(d); t.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dstr(t); };
-const weekPts = () => S.week[weekKey()] || 0;
+// 本週總分＝本週已開獎猜中的市場數（台股＋美股，每市場 WEEK_PT 分），與伺服器 week_board.pts 同一算法；不再等玩家按「領取」才加分
+const weekPts = () => { const m = weekMarks(); return ((m.tw.win | 0) + (m.us.win | 0)) * WEEK_PT; };
 // 猜盤桌：最近 7 天還沒開獎、但收盤資料已到的（美股夜班要隔天才有資料）
 function guessSessionDate(m, day = today()) {
   return isClosedDay(m, day) ? nextOpenDate(m, day) : day;
@@ -1407,7 +1408,7 @@ const RENDER = {
     el.innerHTML = `<div class="card row between"><span>你本週猜盤總分（台股＋美股）</span><b class="stat" style="font-size:1.5rem">${weekPts()} 分</b></div>
       <div class="card"><div class="row between"><span>連對天數</span><b>${(S.office.guessStat || {}).streak || 0} 天</b></div>
         <div class="row between" style="margin-top:8px"><span>最佳連對</span><b>${(S.office.guessStat || {}).best || 0} 天</b></div></div>
-      <p class="note">積分在收盤開獎、猜中後才會加上（每市場 ${WEEK_PT} 分）。多人週榜還沒接上現有伺服器，這裡只顯示你自己的真實成績，不會編造其他玩家。公開樓層只這一張本週猜盤總榜。非投資建議。</p>`;
+      <p class="note">積分依真實收盤自動計算：猜中一個市場 +${WEEK_PT} 分（台股＋美股），不用等領薪水。榜上只有真實玩家；收盤資料到了、玩家再開遊戲後才會更新他的成績。公開樓層只這一張本週猜盤總榜。非投資建議。</p>`;
   },
   target(el) {
     const m = modelStates(S, today(), realDays()).find(x => x.id === 'target');
