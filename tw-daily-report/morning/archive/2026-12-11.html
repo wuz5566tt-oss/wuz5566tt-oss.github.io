@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台股盤前早報｜2026/12/11（五）</title><meta name="robots" content="noindex"><style>/* 牛馬 戰報共用樣式 report-kit v1 — 台股 / A股 / 美股 */
+:root{--rk-bg:#0a0a0a;--rk-card:#121008;--rk-line:#d4af3738;--rk-gold:#d4af37;--rk-gold2:#f5e6a8;--rk-gold3:#8a6d1d;
+--rk-text:#ece6d6;--rk-mut:#a8997a;--rk-up:#ff4d4f;--rk-dn:#22c55e;--rk-flat:#9ca3af;--rk-radius:14px;
+--rk-font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--rk-mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body.rk{margin:0;background:var(--rk-bg);color:var(--rk-text);font-family:var(--rk-font);line-height:1.6;overflow-x:hidden}
+.rk-wrap{max-width:1280px;margin:auto;padding:0 18px 32px}
+.rk-gold{background:linear-gradient(90deg,var(--rk-gold3),var(--rk-gold),var(--rk-gold2),var(--rk-gold),var(--rk-gold3));background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rk-sh 6s linear infinite}
+@keyframes rk-sh{to{background-position:200% center}}
+.rk-up{color:var(--rk-up)}.rk-dn{color:var(--rk-dn)}.rk-flat{color:var(--rk-flat)}.rk-mut{color:var(--rk-mut)}
+.rk-num{font-family:var(--rk-mono);font-variant-numeric:tabular-nums}
+/* header */
+.rk-header{text-align:center;padding:28px 0 14px;border-bottom:1px solid var(--rk-line)}
+.rk-header h1{margin:0;font-size:clamp(1.5rem,4vw,2.4rem);letter-spacing:.1em;font-weight:900}
+.rk-header .rk-meta{color:var(--rk-mut);font-size:.85rem;margin-top:6px}
+/* index bar */
+.rk-indexbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 14px;margin:14px 0;background:#0d0b06ee;border:1px solid var(--rk-line);border-radius:10px;backdrop-filter:blur(6px);font-size:.9rem}
+.rk-idx{display:flex;gap:8px;align-items:baseline;white-space:nowrap}
+.rk-idx b{color:var(--rk-gold2);font-weight:600}
+.rk-tag{display:inline-block;font:700 .68rem/1 var(--rk-mono);letter-spacing:.08em;padding:3px 6px;border-radius:4px;vertical-align:middle}
+.rk-tag.real{background:#22c55e22;color:#4ade80;border:1px solid #22c55e66}
+.rk-tag.sim{background:#f59e0b22;color:#fbbf24;border:1px solid #f59e0b66}
+.rk-tag.est{background:#d4af3722;color:var(--rk-gold2);border:1px solid #d4af3766}
+/* grid + card */
+.rk-grid{display:grid;gap:14px;grid-template-columns:repeat(12,1fr)}
+.rk-w12{grid-column:span 12}.rk-w8{grid-column:span 8}.rk-w6{grid-column:span 6}.rk-w4{grid-column:span 4}
+.rk-card{position:relative;background:linear-gradient(160deg,#16130a,var(--rk-card) 45%,#0b0b0b);border:1px solid var(--rk-line);border-radius:var(--rk-radius);padding:16px;box-shadow:0 8px 28px #0009;transition:border-color .3s,box-shadow .3s;min-width:0}
+.rk-card:hover{border-color:var(--rk-gold);box-shadow:0 0 22px #d4af3740}
+.rk-title{margin:0 0 12px;font:600 .95rem/1.3 var(--rk-mono);color:var(--rk-gold);letter-spacing:.05em;display:flex;align-items:center;gap:8px}
+.rk-title:before{content:"// ";color:var(--rk-gold3)}
+.rk-title:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#d4af3766,transparent)}
+.rk-title .rk-tag{order:2}
+.rk-sub{color:var(--rk-mut);font-size:.8rem}
+/* table + ticker */
+.rk-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.rk-table th,.rk-table td{padding:6px 8px;border-bottom:1px solid #2a2312;text-align:left}
+.rk-table th{color:var(--rk-mut);font-weight:500}.rk-table td.n{text-align:right;font-family:var(--rk-mono)}
+.rk-tk{white-space:nowrap}.rk-tk .code{color:var(--rk-mut);font:.78em var(--rk-mono);margin-left:4px}
+/* heatmap */
+.rk-heat{display:grid;gap:4px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.rk-heat>div{padding:10px 8px;border-radius:6px;font-size:.82rem;text-align:center;color:#fff}
+/* sentiment gauge */
+.rk-gauge{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--rk-dn),#eab308,var(--rk-up));position:relative;margin:18px 0 6px}
+.rk-gauge i{position:absolute;top:-6px;width:3px;height:22px;background:#fff;border-radius:2px;box-shadow:0 0 8px #fff}
+.rk-chart{width:100%;height:260px}
+.rk-watch{margin:0;padding-left:20px}.rk-watch li{margin:4px 0}
+.rk-foot{color:var(--rk-mut);font-size:.75rem;text-align:center;margin-top:24px;border-top:1px solid var(--rk-line);padding-top:12px}
+@media(max-width:900px){.rk-w8,.rk-w6,.rk-w4{grid-column:span 12}.rk-indexbar{position:static}}
+@media(max-width:520px){.rk-wrap{padding:0 10px 24px}.rk-card{padding:12px}.rk-table{font-size:.8rem}}
+
+.bar{transform-origin:center;animation:grow .9s ease-out both}@keyframes grow{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+.rk-card{animation:fade .6s ease-out both}@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.big{font-size:2.1em;font-weight:700} .note{color:#a8997a;font-size:.85em;line-height:1.6} .kv{display:flex;gap:18px;flex-wrap:wrap} .kv>div{flex:1;min-width:140px}
+</style></head><body class="rk"><div class="rk-wrap">
+<header class="rk-header"><h1 class="rk-gold">台股盤前早報｜2026/12/11（五）</h1>
+<div class="rk-meta">資料截至 2026/12/11 07:55 台北時間｜來源：Yahoo Finance、證交所 TWSE（三大法人、成交資訊）、Reuters／CNBC／AFP（Fed 與美股收盤）、BLS、經濟日報、中央社、民視新聞、FinLab 法說會行事曆｜資訊整理，非投資建議</div></header>
+<nav class="rk-indexbar"><span class="rk-idx"><b>IXIC</b><span class="rk-num rk-dn">23,334.34 ▼3.03%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>DJI</b><span class="rk-num rk-dn">49,148.59 ▼3.13%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>SPX</b><span class="rk-num rk-dn">7,046.57 ▼2.91%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>SOX</b><span class="rk-num rk-dn">8,794.95 ▼4.69%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>TSM</b><span class="rk-num rk-dn">324.26 ▼5.03%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>USD/TWD</b><span class="rk-num">33.037</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>TAIEX 12/10</b><span class="rk-num rk-up">38,880.12 ▲0.64%</span><span class="rk-tag real">REAL</span></span><span class="rk-idx"><b>台指期夜盤</b><span class="rk-num rk-dn">37,695 ▼3.27%</span><span class="rk-tag real">REAL</span></span></nav>
+<main class="rk-grid">
+<section class="rk-card rk-w8"><h2 class="rk-title">隔夜美股 12/10（四）收盤 <span class="rk-tag real">REAL</span></h2>
+<svg viewBox="0 0 560 180" width="100%" role="img"><line x1="280.0" y1="0" x2="280.0" y2="180" stroke="#a8997a55"/><rect class="bar" x="183.6" y="8" width="96.4" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="23" fill="#f5e6a8" font-size="13" text-anchor="start">那斯達克 IXIC</text><text x="177.6" y="23" fill="#22c55e" font-size="13" text-anchor="end">-3.03%</text><rect class="bar" x="180.5" y="42" width="99.5" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="57" fill="#f5e6a8" font-size="13" text-anchor="start">道瓊 DJI</text><text x="174.5" y="57" fill="#22c55e" font-size="13" text-anchor="end">-3.13%</text><rect class="bar" x="187.3" y="76" width="92.7" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="91" fill="#f5e6a8" font-size="13" text-anchor="start">標普500 SPX</text><text x="181.3" y="91" fill="#22c55e" font-size="13" text-anchor="end">-2.91%</text><rect class="bar" x="130.6" y="110" width="149.4" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="125" fill="#f5e6a8" font-size="13" text-anchor="start">費城半導體 SOX</text><text x="124.6" y="125" fill="#22c55e" font-size="13" text-anchor="end">-4.69%</text><rect class="bar" x="120.0" y="144" width="160.0" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="159" fill="#f5e6a8" font-size="13" text-anchor="start">台積電ADR TSM</text><text x="114.0" y="159" fill="#22c55e" font-size="13" text-anchor="end">-5.03%</text></svg>
+<table class="rk-table"><tr><th>商品</th><th>收盤</th><th>12/10 漲跌</th></tr><tr><td class="rk-tk">那斯達克<span class="code">IXIC</span></td><td class="n">23,334.34</td><td class="n rk-dn">-3.03%</td></tr><tr><td class="rk-tk">道瓊<span class="code">DJI</span></td><td class="n">49,148.59</td><td class="n rk-dn">-3.13%</td></tr><tr><td class="rk-tk">標普500<span class="code">SPX</span></td><td class="n">7,046.57</td><td class="n rk-dn">-2.91%</td></tr><tr><td class="rk-tk">費城半導體<span class="code">SOX</span></td><td class="n">8,794.95</td><td class="n rk-dn">-4.69%</td></tr><tr><td class="rk-tk">台積電ADR<span class="code">TSM</span></td><td class="n">324.26</td><td class="n rk-dn">-5.03%</td></tr></table>
+<p class="note"><b>美股三大指數同步重挫約 3%，費半 -4.69%</b>：Fed 升息 1 碼後預告明年再升，加上 AI 資料中心融資疑慮升溫；輝達 <span class="code">NVDA</span> -5.46%（揭露出口管制調查與融資風險）、美光 <span class="code">MU</span> -3.97%、超微 <span class="code">AMD</span> -6.94%，僅博通 <span class="code">AVGO</span> 逆勢上漲。VIX 升至 26.23，為 11/26 以來高點。11 月 CPI 年增 3.7%、月減 0.1%，符合預期（來源：經濟日報、中央社）。</p></section>
+<section class="rk-card rk-w4"><h2 class="rk-title">台積電ADR 溢價 <span class="rk-tag est">估算</span></h2>
+<div class="big rk-gold">+1.5%</div>
+<p>TSM <span class="code">TSM</span> 324.26 美元 × 33.037 ÷ 5 ≈ <b>2,143 元</b></p>
+<p>台積電 <span class="code">2330.TW</span> 12/10 收 2,110 元（-0.47%）</p>
+<p class="note">1 ADR = 5 股；TSM 12/10 -5.03%。匯率採 Yahoo 即時 USD/TWD，與官方計算略有出入，僅供方向參考，不等於開盤缺口。</p></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">近兩週加權指數 <span class="rk-tag real">REAL</span></h2>
+<svg viewBox="0 0 560 180" width="100%"><polyline fill="none" stroke="#d4af37" stroke-width="2.5" points="40.0,42.8 111.4,52.4 182.9,26.2 254.3,61.9 325.7,130.4 397.1,127.4 468.6,138.7 540.0,130.6"/><circle cx="40.0" cy="42.8" r="3.5" fill="#f5e6a8"/><text x="40.0" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/01</text><text x="40.0" y="33.8" fill="#f5e6a8" font-size="10" text-anchor="middle">41,540</text><circle cx="111.4" cy="52.4" r="3.5" fill="#f5e6a8"/><text x="111.4" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/02</text><text x="111.4" y="43.4" fill="#f5e6a8" font-size="10" text-anchor="middle">41,252</text><circle cx="182.9" cy="26.2" r="3.5" fill="#f5e6a8"/><text x="182.9" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/03</text><text x="182.9" y="17.2" fill="#f5e6a8" font-size="10" text-anchor="middle">42,043</text><circle cx="254.3" cy="61.9" r="3.5" fill="#f5e6a8"/><text x="254.3" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/04</text><text x="254.3" y="52.9" fill="#f5e6a8" font-size="10" text-anchor="middle">40,963</text><circle cx="325.7" cy="130.4" r="3.5" fill="#f5e6a8"/><text x="325.7" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/07</text><text x="325.7" y="121.4" fill="#f5e6a8" font-size="10" text-anchor="middle">38,886</text><circle cx="397.1" cy="127.4" r="3.5" fill="#f5e6a8"/><text x="397.1" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/08</text><text x="397.1" y="118.4" fill="#f5e6a8" font-size="10" text-anchor="middle">38,977</text><circle cx="468.6" cy="138.7" r="3.5" fill="#f5e6a8"/><text x="468.6" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/09</text><text x="468.6" y="129.7" fill="#f5e6a8" font-size="10" text-anchor="middle">38,633</text><circle cx="540.0" cy="130.6" r="3.5" fill="#f5e6a8"/><text x="540.0" y="174" fill="#a8997a" font-size="11" text-anchor="middle">12/10</text><text x="540.0" y="121.6" fill="#f5e6a8" font-size="10" text-anchor="middle">38,880</text></svg><p class="note">TAIEX 12/10 收 38,880.12，單日 +246.83 點（+0.64%），成交金額約 6,064 億元（證交所）；12/1 收 41,540，12/9 收 38,633 為近期低點，12/10 小幅反彈。</p></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">期貨與亞股盤前 <span class="rk-tag real">REAL</span></h2>
+<table class="rk-table"><tr><th>商品</th><th>價位</th><th>漲跌</th></tr>
+<tr><td class="rk-tk">台指期夜盤<span class="code">TX</span></td><td class="n">37,695</td><td class="n rk-dn">-3.27%</td></tr><tr><td class="rk-tk">台積電期貨<span class="code">CDF</span></td><td class="n">2,043</td><td class="n rk-dn">-73 點</td></tr>
+<tr><td class="rk-tk">那斯達克100期貨<span class="code">NQ=F</span></td><td class="n">25,880.00</td><td class="n rk-dn">-3.74%</td></tr>
+<tr><td class="rk-tk">標普期貨<span class="code">ES=F</span></td><td class="n">7,036.25</td><td class="n rk-dn">-3.14%</td></tr>
+<tr><td class="rk-tk">日經225<span class="code">N225</span></td><td class="n">59,814.04</td><td class="n rk-up">+0.77%</td></tr><tr><td class="rk-tk">韓國KOSPI<span class="code">KS11</span></td><td class="n">5,351.09</td><td class="n rk-up">+1.71%</td></tr><tr><td class="rk-tk">日經225期貨<span class="code">NIY=F</span></td><td class="n">58,245</td><td class="n rk-dn">-3.57%</td></tr></table>
+<p class="note">日經225 與 KOSPI 為 12/10 收盤，今日開盤前尚無盤前報價；日經期貨、美股期貨為 Yahoo 07:35 前後報價，較前一日結算。台指期夜盤與台積電期貨數字引自民視新聞（12/11 06:42，夜盤收 37,695 點、跌 1,273 點）。</p></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">昨日三大法人 12/10 <span class="rk-tag real">REAL</span></h2>
+<svg viewBox="0 0 560 146" width="100%" role="img"><line x1="280.0" y1="0" x2="280.0" y2="146" stroke="#a8997a55"/><rect class="bar" x="120.0" y="8" width="160.0" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="23" fill="#f5e6a8" font-size="13" text-anchor="start">外資</text><text x="114.0" y="23" fill="#22c55e" font-size="13" text-anchor="end">-83.0 億</text><rect class="bar" x="280.0" y="42" width="35.5" height="20" fill="#ff4d4f" rx="3"/><text x="272.0" y="57" fill="#f5e6a8" font-size="13" text-anchor="end">投信</text><text x="321.5" y="57" fill="#ff4d4f" font-size="13" text-anchor="start">+18.4 億</text><rect class="bar" x="263.0" y="76" width="17.0" height="20" fill="#22c55e" rx="3"/><text x="288.0" y="91" fill="#f5e6a8" font-size="13" text-anchor="start">自營商(自行)</text><text x="257.0" y="91" fill="#22c55e" font-size="13" text-anchor="end">-8.8 億</text><rect class="bar" x="280.0" y="110" width="8.1" height="20" fill="#ff4d4f" rx="3"/><text x="272.0" y="125" fill="#f5e6a8" font-size="13" text-anchor="end">自營商(避險)</text><text x="294.1" y="125" fill="#ff4d4f" font-size="13" text-anchor="start">+4.2 億</text></svg>
+<p class="note">三大法人合計 <b class="rk-dn">-69.1 億元</b>（證交所 BFI82U）。外資及陸資賣超 83.0 億，投信買超 18.4 億。</p></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">個股法人買賣超 12/10（張） <span class="rk-tag real">REAL</span></h2>
+<div class="kv"><div><div class="note">外資買超前 5</div><table class="rk-table"><tr><td class="rk-tk">群創<span class="code">3481.TW</span></td><td class="n rk-up">+13,812</td></tr><tr><td class="rk-tk">聯電<span class="code">2303.TW</span></td><td class="n rk-up">+12,512</td></tr><tr><td class="rk-tk">華航<span class="code">2610.TW</span></td><td class="n rk-up">+10,385</td></tr><tr><td class="rk-tk">台塑<span class="code">1301.TW</span></td><td class="n rk-up">+9,483</td></tr><tr><td class="rk-tk">長榮航<span class="code">2618.TW</span></td><td class="n rk-up">+8,559</td></tr></table></div><div><div class="note">外資賣超前 5</div><table class="rk-table"><tr><td class="rk-tk">元大台灣50<span class="code">0050.TW</span></td><td class="n rk-dn">-18,500</td></tr><tr><td class="rk-tk">中信金<span class="code">2891.TW</span></td><td class="n rk-dn">-11,797</td></tr><tr><td class="rk-tk">敬鵬<span class="code">2355.TW</span></td><td class="n rk-dn">-9,779</td></tr><tr><td class="rk-tk">鴻海<span class="code">2317.TW</span></td><td class="n rk-dn">-5,075</td></tr><tr><td class="rk-tk">台積電<span class="code">2330.TW</span></td><td class="n rk-dn">-4,967</td></tr></table></div><div><div class="note">投信買超前 5</div><table class="rk-table"><tr><td class="rk-tk">華航<span class="code">2610.TW</span></td><td class="n rk-up">+9,156</td></tr><tr><td class="rk-tk">第一金<span class="code">2892.TW</span></td><td class="n rk-up">+8,195</td></tr><tr><td class="rk-tk">大聯大<span class="code">3702.TW</span></td><td class="n rk-up">+5,085</td></tr><tr><td class="rk-tk">台玻<span class="code">1802.TW</span></td><td class="n rk-up">+4,142</td></tr><tr><td class="rk-tk">智邦<span class="code">2345.TW</span></td><td class="n rk-up">+2,792</td></tr></table></div></div></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">權值股 12/10 收盤 <span class="rk-tag real">REAL</span></h2>
+<table class="rk-table"><tr><th>個股</th><th>收盤</th><th>漲跌</th></tr><tr><td class="rk-tk">台積電<span class="code">2330.TW</span></td><td class="n">2,110.00</td><td class="n rk-dn">-0.47%</td></tr><tr><td class="rk-tk">聯發科<span class="code">2454.TW</span></td><td class="n">3,795.00</td><td class="n rk-up">+5.27%</td></tr><tr><td class="rk-tk">鴻海<span class="code">2317.TW</span></td><td class="n">213.00</td><td class="n rk-dn">-1.16%</td></tr><tr><td class="rk-tk">聯電<span class="code">2303.TW</span></td><td class="n">88.10</td><td class="n rk-up">+1.85%</td></tr><tr><td class="rk-tk">聯詠<span class="code">3711.TW</span></td><td class="n">536.00</td><td class="n rk-up">+1.71%</td></tr></table>
+<p class="note">以上為前一交易日收盤；今日開盤表現待實際成交確認。</p></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">情緒與總經 <span class="rk-tag real">REAL</span></h2>
+<div class="rk-gauge"><i style="left:12%"></i></div><p class="note">指針：偏左為保守、偏右為樂觀（以費半單日變化 -4.69% 示意，<span class="rk-tag est">估算</span>）</p>
+<table class="rk-table"><tr><td>美10年債殖利率 TNX</td><td class="n">4.93%</td></tr><tr><td>VIX</td><td class="n">26.23</td></tr><tr><td>美元指數 DXY</td><td class="n">105.70</td></tr><tr><td>WTI原油 CL</td><td class="n">81.19美元</td></tr><tr><td>黃金期貨 GC</td><td class="n">3,697.30美元</td></tr></table></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">今日重點事件 <span class="rk-tag real">REAL</span></h2>
+<ol class="rk-watch">
+<li><b>法說會</b>：富邦金 <span class="code">2881.TW</span>（13:30）、玉山金 <span class="code">2884.TW</span>（15:00）、陽明 <span class="code">2609.TW</span>（14:00）、星宇航空 <span class="code">2646.TW</span>（14:30）等，共 49 場（FinLab 法說會行事曆）。</li>
+<li><b>除權息</b>：證交所預告今日無除權息標的，最近一檔為 12/14 主動摩根台灣鑫收 <span class="code">00401A.TW</span>。</li>
+<li><b>美國數據</b>：11 月 CPI 已於 12/10 公布（年增 3.7%、月減 0.1%，符合預期）；下一場 PPI 為 12/15，今日無重大美國經濟數據。</li>
+<li>重大訊息：本報未取得完整清單，<b>待補</b>，請以公開資訊觀測站為準。留意 Fed 鷹派與 AI 融資疑慮，美10年債 4.93%、DXY 105.70。</li></ol></section>
+<section class="rk-card rk-w6"><h2 class="rk-title">今日觀察重點 <span class="rk-tag est">觀察</span></h2>
+<ol class="rk-watch">
+<li><b>半導體／AI 供應鏈承壓</b>：費半 -4.69%、輝達 -5.46%、台積電ADR -5.03%，台積電期貨夜盤 -73 點；觀察台積電 <span class="code">2330.TW</span>（12/10 收 2,110）、聯發科 <span class="code">2454.TW</span> 開盤承接力。博通逆勢，留意 AI 網通／ASIC 相關題材。</li>
+<li><b>外資動向</b>：昨日外資賣超 83 億，觀察今日外資是否延續賣壓；投信連買的標的可留意（見上表）。</li>
+<li><b>指數關卡</b>：TAIEX 收 38,880，台指期夜盤 37,695 暗示開盤大幅跳空；近兩週高低區間 38,633–42,043。</li>
+<li><b>ETF</b>：元大台灣50 <span class="code">0050.TW</span>、元大高股息 <span class="code">0056.TW</span> 隨權值股與隔夜美股與期貨夜盤波動；本報不提供買賣建議。</li></ol></section>
+</main>
+<footer class="rk-foot">本報為公開資料整理，非投資建議，不構成買賣邀約或獲利保證；投資有風險，請自行判斷。資料標示「待補」者為當下無法取得之項目。</footer>
+</div></body></html>
