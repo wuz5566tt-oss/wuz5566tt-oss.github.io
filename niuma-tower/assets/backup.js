@@ -95,6 +95,7 @@ function snapshot(S) {
     office: S.office || {},
     academy: S.academy || {},
     career: S.career || {},
+    xmasBag: S.xmasBag && typeof S.xmasBag === 'object' ? { gifts: S.xmasBag.gifts | 0, day: S.xmasBag.day || null, dayCount: S.xmasBag.dayCount | 0 } : { gifts: 0, day: null, dayCount: 0 },
   };
 }
 
@@ -122,6 +123,12 @@ export function applySnapshot(S, data) {
   S.academy = normAcademy(data.academy && typeof data.academy === 'object' ? data.academy : S.academy || {});
   // 舊備份碼沒有 career（入職清單、造型）：保留這台裝置目前的資料
   S.career = normCareer(data.career && typeof data.career === 'object' ? data.career : S.career || {});
+  // 舊備份沒有 xmasBag：保留本機或初始化
+  if (data.xmasBag && typeof data.xmasBag === 'object') {
+    S.xmasBag = { gifts: data.xmasBag.gifts | 0, day: data.xmasBag.day || null, dayCount: data.xmasBag.dayCount | 0 };
+  } else if (!S.xmasBag || typeof S.xmasBag !== 'object') {
+    S.xmasBag = { gifts: 0, day: null, dayCount: 0 };
+  }
 }
 
 export async function encodeBackup(S) {
