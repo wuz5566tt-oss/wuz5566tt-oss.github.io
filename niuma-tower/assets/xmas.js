@@ -1,10 +1,10 @@
-/* 聖誕季節皮膚（花園版上層）：只在台北時間 12/15–12/29 自動開啟；?xmas=1 強制預覽、?xmas=0 強制關閉。
+/* 聖誕季節皮膚（花園版上層）：只在台北時間 12/10–12/29 自動開啟；?xmas=1 強制預覽、?xmas=0 強制關閉。
    全部程序生成（canvas 貼圖＋基本幾何），不載入外部素材。
    顏色只用暖金／奶油／白／棕（不用聖誕紅綠，避免和行情漲跌色混淆）。
    不擋：彩虹步道、跑馬燈、「非投資建議」橫樑、大廳目錄、金牛雕像。低動態／減少動態：不下雪、燈不閃、耶誕老人停在天上。 */
 import * as THREE from 'three';
 
-export const XMAS_START = '12-15';
+export const XMAS_START = '12-10';
 export const XMAS_END = '12-29';
 /** 每天點耶誕老人可領的禮物上限（台北日）。 */
 export const XMAS_GIFT_DAILY_CAP = 5;
@@ -591,7 +591,7 @@ export function installXmas(ctx) {
       tube([h.clone(), V3(-2.4, 1.2, h.z * 0.8), V3(-1.6, 1.1, h.z * 0.6), V3(-0.9, 1.25, h.z * 0.5), V3(-0.22, 1.46, h.z * 0.5)], 0.028, reinM, 28);
     });
     // 整體放大：天空中看得清楚
-    sleigh.scale.setScalar(2.3);
+    sleigh.scale.setScalar(1.45);
     // 隱形大判定盒（跟著放大；手機好點）
     const hit = new THREE.Mesh(keep(new THREE.BoxGeometry(7.2, 3.6, 3.0)), keep(new THREE.MeshBasicMaterial({ visible: false })));
     hit.name = 'xmasSantaHit'; hit.position.set(-1.4, 1.2, 0); hit.userData.xmasSanta = true; sleigh.add(hit);
@@ -600,13 +600,36 @@ export function installXmas(ctx) {
   let santaPhase = 0;
   // v6：飛行路徑改到「預設廣場視角」（電腦 holdCam 廣場／手機廣場）看得到的大樓玻璃帷幕前上方天空。
   // 由左往右直線飛過（模型前方＝本地 -x，固定朝右），飛出畫面後從左邊再進來；高度在行情列／樓名上方，不壓到耶誕樹。
-  const SANTA_PATH = { x0: -34, x1: 34, y: 13.6, z: 6, bob: 0.45 };
+  // 跟著鏡頭：放在鏡頭前方偏上，開場遠景與廣場跟隨鏡頭都看得到整組耶誕老人＋麋鹿。
+  // 由左往右飛過畫面（模型前方＝本地 -x）。
+  const SANTA_CAM = { dist: 18, up: 0.20, side: 0.62, bob: 0.012 };
+  const _santaFwd = new THREE.Vector3();
+  const _santaRight = new THREE.Vector3();
+  const _santaUp = new THREE.Vector3();
   function placeSanta(u) {
-    const x = SANTA_PATH.x0 + (SANTA_PATH.x1 - SANTA_PATH.x0) * u;
-    const y = SANTA_PATH.y + Math.sin(u * Math.PI * 4) * SANTA_PATH.bob;
-    sleigh.position.set(x, y, SANTA_PATH.z);
-    sleigh.rotation.y = Math.PI;   // 本地 -x（麋鹿）朝世界 +x：由左往右飛
-    sleigh.rotation.z = Math.cos(u * Math.PI * 4) * 0.05;
+    if (!camera) {
+      sleigh.position.set(-20 + 40 * u, 4, 6);
+      return;
+    }
+    camera.updateMatrixWorld(true);
+    camera.getWorldDirection(_santaFwd);
+    _santaRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    _santaUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const portrait = camera.aspect < 0.8;
+    sleigh.scale.setScalar(portrait ? 1.15 : 1.45);
+    const dist = portrait ? 12 : SANTA_CAM.dist;
+    const sideBias = portrait ? 0.02 : 0;
+    const upBias = portrait ? 0.34 : SANTA_CAM.up;
+    const span = portrait ? 0.22 : SANTA_CAM.side;
+    const side = (-span + 2 * span * u + sideBias) * dist;
+    const up = (upBias + Math.sin(u * Math.PI * 4) * SANTA_CAM.bob) * dist;
+    sleigh.position.copy(camera.position)
+      .addScaledVector(_santaFwd, dist)
+      .addScaledVector(_santaRight, side)
+      .addScaledVector(_santaUp, up);
+    sleigh.quaternion.copy(camera.quaternion);
+    sleigh.rotateY(Math.PI); // 本地 -x（麋鹿）對準畫面右側
+    sleigh.rotateZ(Math.cos(u * Math.PI * 4) * 0.04);
   }
   placeSanta(0.5);
 

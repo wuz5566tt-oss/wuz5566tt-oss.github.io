@@ -14,7 +14,7 @@ import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, care
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
-import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js';
+import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js?v=20261210b';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -2185,7 +2185,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js');
+  const m = await import('./scene3d.js?v=20261210b');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;
