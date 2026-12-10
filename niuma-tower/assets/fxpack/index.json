@@ -27,6 +27,12 @@
    "chunks": [
     "music-00.txt"
    ]
+  },
+  "xmas": {
+   "size": 481532,
+   "chunks": [
+    "xmas-00.txt"
+   ]
   }
  },
  "files": {
@@ -172,6 +178,12 @@
    "pack": "music",
    "off": 0,
    "len": 929166,
+   "mime": "audio/mpeg"
+  },
+  "fx-xmas-deck-the-halls-loop.mp3": {
+   "pack": "xmas",
+   "off": 0,
+   "len": 481532,
    "mime": "audio/mpeg"
   }
  }
