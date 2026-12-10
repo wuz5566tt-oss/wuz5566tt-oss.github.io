@@ -6,6 +6,7 @@ import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js';
+import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -702,6 +703,7 @@ export async function create3D(canvas, hooks) {
     klineTexCache[mode] = t; return t;
   }
   function lookMat(look, extra = {}) {
+    look = xmasTsmcLook(look) || look;
     const pat = look && look.pattern;
     const map = pat === 'kline' ? klineTex('mix') : pat === 'kline-gold' ? klineTex('gold') : pat === 'green' ? klineTex('green') : (pat === 'yageo' && look.type === 'pants') ? resistorTex() : (pat === 'tsmc' && look.type === 'pants') ? tsmcStripeTex() : null;
     return std(look.color, { roughness: look.rough ?? .45, metalness: look.metal ?? .3, map, ...extra });
@@ -760,57 +762,69 @@ export async function create3D(canvas, hooks) {
     yageoCache.watch = t; return t;
   }
   const tsmcCache = {};
+  function tsmcTheme() { return xmasActive() ? 'xmas' : 'norm'; }
   function tsmcChestTex() {
-    if (tsmcCache.chest) return tsmcCache.chest;
+    const th = tsmcTheme();
+    if (tsmcCache['chest_' + th]) return tsmcCache['chest_' + th];
+    const xmas = th === 'xmas';
     const t = canvasTex(1024, 1024, (g, w, h) => {
-      g.fillStyle = '#180408'; g.fillRect(0, 0, w, h);
-      const candle = (x, y, bh, bw) => { g.fillStyle = '#ff3a4c'; g.fillRect(x, y, bw, bh); g.fillStyle = '#ffe3a0'; g.fillRect(x + bw * .4, y - 20, Math.max(2, bw * .15), bh + 40); };
+      g.fillStyle = xmas ? '#ecc77a' : '#180408'; g.fillRect(0, 0, w, h);
+      const bodyC = xmas ? '#a8762a' : '#ff3a4c';
+      const wickC = xmas ? '#fff1cf' : '#ffe3a0';
+      const candle = (x, y, bh, bw) => { g.fillStyle = bodyC; g.fillRect(x, y, bw, bh); g.fillStyle = wickC; g.fillRect(x + bw * .4, y - 20, Math.max(2, bw * .15), bh + 40); };
       for (let i = 0; i < 12; i++) {
         const bh = 40 + (i * 41) % 130;
         candle(28 + (i % 2) * 30, 80 + i * 72, bh, 16);
         candle(w - 62 - (i % 2) * 30, 70 + i * 74, bh, 16);
       }
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.shadowColor = '#ff3a4c'; g.shadowBlur = 36;
-      g.fillStyle = '#fff6e8'; g.font = `900 210px ${FONT}`;
+      g.shadowColor = xmas ? '#fff4d6' : '#ff3a4c'; g.shadowBlur = 36;
+      g.fillStyle = xmas ? '#3a2508' : '#fff6e8'; g.font = `900 210px ${FONT}`;
       g.fillText('台積電', w / 2, h * 0.36);
-      g.fillStyle = '#ffd68a'; g.font = `900 180px ${FONT}`;
+      g.fillStyle = xmas ? '#4a2e08' : '#ffd68a'; g.font = `900 180px ${FONT}`;
       g.fillText('2330', w / 2, h * 0.58);
       g.shadowBlur = 0;
-      const tw = 320, th = 96, tx = w / 2 - tw / 2, ty = h * 0.73, r = 22;
-      g.fillStyle = '#ff3a4c';
+      const tw = 320, thh = 96, tx = w / 2 - tw / 2, ty = h * 0.73, r = 22;
+      g.fillStyle = xmas ? '#fff1cf' : '#ff3a4c';
       g.beginPath();
-      g.moveTo(tx + r, ty); g.arcTo(tx + tw, ty, tx + tw, ty + th, r);
-      g.arcTo(tx + tw, ty + th, tx, ty + th, r); g.arcTo(tx, ty + th, tx, ty, r);
+      g.moveTo(tx + r, ty); g.arcTo(tx + tw, ty, tx + tw, ty + thh, r);
+      g.arcTo(tx + tw, ty + thh, tx, ty + thh, r); g.arcTo(tx, ty + thh, tx, ty, r);
       g.arcTo(tx, ty, tx + tw, ty, r); g.closePath(); g.fill();
-      g.fillStyle = '#fff6e8'; g.font = `900 76px ${FONT}`;
-      g.fillText('漲停', w / 2, ty + th / 2 + 2);
+      if (xmas) { g.strokeStyle = '#a8762a'; g.lineWidth = 8; g.stroke(); }
+      g.fillStyle = xmas ? '#2a1e0c' : '#fff6e8'; g.font = `900 76px ${FONT}`;
+      g.fillText('漲停', w / 2, ty + thh / 2 + 2);
     });
-    tsmcCache.chest = t; return t;
+    tsmcCache['chest_' + th] = t; return t;
   }
   function tsmcStripeTex() {
-    if (tsmcCache.stripe) return tsmcCache.stripe;
+    const th = tsmcTheme();
+    if (tsmcCache['stripe_' + th]) return tsmcCache['stripe_' + th];
+    const xmas = th === 'xmas';
     const t = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#3a1014'; g.fillRect(0, 0, w, h);
-      const bands = ['#180408', '#ff3a4c', '#3a1014', '#ff5468', '#3a1014', '#ffd68a', '#3a1014', '#6a1820', '#ff3a4c'];
+      g.fillStyle = xmas ? '#f1d79a' : '#3a1014'; g.fillRect(0, 0, w, h);
+      const bands = xmas
+        ? ['#e3bb66', '#fff6e0', '#ecc77a', '#e8c370', '#e3bb66', '#fff6e0', '#ecc77a', '#d9ae55', '#fff6e0']
+        : ['#180408', '#ff3a4c', '#3a1014', '#ff5468', '#3a1014', '#ffd68a', '#3a1014', '#6a1820', '#ff3a4c'];
       let y = 12;
       bands.forEach((c, i) => { const bh = i % 2 === 0 ? 26 : 16; g.fillStyle = c; g.fillRect(0, y, w, bh); y += bh + 6; });
     });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    tsmcCache.stripe = t; return t;
+    tsmcCache['stripe_' + th] = t; return t;
   }
   function tsmcWatchTex() {
-    if (tsmcCache.watch) return tsmcCache.watch;
+    const th = tsmcTheme();
+    if (tsmcCache['watch_' + th]) return tsmcCache['watch_' + th];
+    const xmas = th === 'xmas';
     const t = canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#180408'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#ff3a4c'; g.lineWidth = 22; g.stroke();
+      g.fillStyle = xmas ? '#e3bb66' : '#180408'; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 2, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = xmas ? '#e8c370' : '#ff3a4c'; g.lineWidth = 22; g.stroke();
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#fff6e8'; g.font = `900 150px ${FONT}`;
+      g.fillStyle = xmas ? '#3a2508' : '#fff6e8'; g.font = `900 150px ${FONT}`;
       g.fillText('2330', w / 2, h * 0.44);
-      g.fillStyle = '#ffd68a'; g.font = `900 92px ${FONT}`;
+      g.fillStyle = xmas ? '#ffe2a0' : '#ffd68a'; g.font = `900 92px ${FONT}`;
       g.fillText('漲停', w / 2, h * 0.68);
     });
-    tsmcCache.watch = t; return t;
+    tsmcCache['watch_' + th] = t; return t;
   }
   function addLimitBar(parent, x, y, z, scale = 1) {
     const bodyH = 0.90 * scale, bodyW = 0.22 * scale, wick = 0.20 * scale;
@@ -844,10 +858,10 @@ export async function create3D(canvas, hooks) {
   }
   function addCandles(parent, x, y, z, scale, pattern, n = 5, along = 'x') {
     if (!pattern || (pattern !== 'kline' && pattern !== 'kline-gold' && pattern !== 'green' && pattern !== 'yageo' && pattern !== 'tsmc')) return;
-    const wickC = pattern === 'kline-gold' ? 0xffd56a : pattern === 'tsmc' ? 0xffe3a0 : 0xeeeeee;
+    const wickC = pattern === 'kline-gold' ? 0xffd56a : pattern === 'tsmc' ? (xmasActive() ? 0xfff1cf : 0xffe3a0) : 0xeeeeee;
     for (let i = 0; i < n; i++) {
       const up = (pattern === 'green' || pattern === 'yageo') ? false : (pattern === 'tsmc' ? true : (i % 3 !== 1));
-      const c = (pattern === 'green' || pattern === 'yageo') ? 0x2fd38a : (pattern === 'tsmc' || up) ? 0xff3a4c : 0x2fd38a;
+      const c = (pattern === 'green' || pattern === 'yageo') ? 0x2fd38a : (pattern === 'tsmc' || up) ? (pattern === 'tsmc' && xmasActive() ? 0xe8c370 : 0xff3a4c) : 0x2fd38a;
       const bh = (0.07 + (i % 3) * 0.03) * scale;
       const off = (i - (n - 1) / 2) * 0.08 * scale;
       const px = along === 'x' ? x + off : x;
@@ -919,7 +933,7 @@ export async function create3D(canvas, hooks) {
         ring.rotation.x = Math.PI / 2;
         addChipCap(wearRoot, 0, 1.52, .22, 1);
       } else if (look.pattern === 'tsmc' || look.shape === 'candle') {
-        const ring = cyl(.2, .2, .035, 18, std(0xffe3a0, { metalness: .8, roughness: .25 }), 0, 1.58, .04, wearRoot);
+        const ring = cyl(.2, .2, .035, 18, std(xmasActive() ? 0xfff1cf : 0xffe3a0, { metalness: .8, roughness: .25 }), 0, 1.58, .04, wearRoot);
         ring.rotation.x = Math.PI / 2;
         addLimitBar(wearRoot, 0, 1.38, .22, .22);
       } else {
@@ -934,14 +948,15 @@ export async function create3D(canvas, hooks) {
     const pantsIt = it('pants');
     if (pantsIt) {
       const look = pantsIt.look || {}, pm = lookMat(look);
+      if (pm && look.pattern === 'tsmc' && xmasActive()) { pm.emissive = new THREE.Color(0xf0c878); pm.emissiveIntensity = 0.55; pm.metalness = 0.15; }
       legPants.forEach(m => { m.material = pm; });
       wearLegs.forEach((w, i) => {
         if (look.pattern === 'yageo') {
           const bands = [0x7dffc4, 0x0a3d28, 0x2fd38a, 0x145c3a, 0xb8ff9a];
           bands.forEach((c, k) => box(.27, .07, .29, std(c, { roughness: .4, metalness: k === 4 ? .35 : .15 }), 0, -.08 - k * .11, 0, w));
         } else if (look.pattern === 'tsmc') {
-          const bands = [0xff5468, 0x3a1014, 0xff3a4c, 0x180408, 0xffd68a];
-          bands.forEach((c, k) => box(.27, .07, .29, std(c, { roughness: .4, metalness: k === 4 ? .45 : .15 }), 0, -.08 - k * .11, 0, w));
+          const bands = xmasActive() ? [0xfff6e0, 0xe3bb66, 0xfff1cf, 0xecc77a, 0xfff6e0] : [0xff5468, 0x3a1014, 0xff3a4c, 0x180408, 0xffd68a];
+          bands.forEach((c, k) => box(.27, .07, .29, std(c, xmasActive() ? { roughness: .4, metalness: 0.1, emissive: c, emissiveIntensity: 0.45 } : { roughness: .4, metalness: k === 4 ? .45 : .15 }), 0, -.08 - k * .11, 0, w));
         } else {
           if (look.color2 && look.pattern === 'stripe') box(.03, .68, .28, std(look.color2, { roughness: .5 }), 0, -.35, .01, w);
           if (look.color2 && look.pattern !== 'stripe' && look.pattern !== 'kline' && look.pattern !== 'kline-gold' && look.pattern !== 'green')
@@ -968,13 +983,14 @@ export async function create3D(canvas, hooks) {
         if (look.pattern === 'yageo') {
           [0x7dffc4, 0x2fd38a, 0xb8ff9a].forEach((c, k) => box(.29, .03, .4, std(c, { roughness: .4 }), 0, -.66 - k * .05, .05, w));
         } else if (look.pattern === 'tsmc') {
-          [0xff5468, 0xff3a4c, 0xffd68a].forEach((c, k) => box(.29, .03, .4, std(c, { roughness: .4 }), 0, -.66 - k * .05, .05, w));
+          const cols = xmasActive() ? [0xe8c370, 0xd9ae55, 0xfff1cf] : [0xff5468, 0xff3a4c, 0xffd68a];
+          cols.forEach((c, k) => box(.29, .03, .4, std(c, { roughness: .4 }), 0, -.66 - k * .05, .05, w));
         } else addCandles(w, 0, -.7, .28, .55, look.pattern, 3, 'x');
       });
     }
 
     const hat = it('hat');
-    if (hat) {
+    if (hat && !xmasActive()) {
       const look = hat.look || {}, hm = lookMat(look);
       const sh = look.shape || 'bowler';
       if (sh === 'candle' || look.pattern === 'tsmc' && sh === 'candle') {
@@ -1037,6 +1053,24 @@ export async function create3D(canvas, hooks) {
       if (look.pattern !== 'yageo' && look.pattern !== 'tsmc') addCandles(wearHead, 0, .07, .46, .45, look.pattern, 4);
     }
 
+    // 耶誕期間：頭上改戴暖金／奶油聖誕帽（取代原帽子顯示；眼鏡保留；不改擁有資料）
+    if (xmasActive()) {
+      applyXmasHat(wearHead, { keep, std, cyl, box });
+      // 聖誕帽會清掉 wearHead，眼鏡需重畫
+      const glasses2 = it('glasses');
+      if (glasses2) {
+        const look = glasses2.look || {}, gm = lookMat(look, { metalness: look.metal ?? .8, roughness: .25 });
+        const lens = std(look.lens || 0x111118, { metalness: .9, roughness: .15, opacity: .85, transparent: true });
+        box(.16, .02, .02, gm, 0, .09, .38, wearHead);
+        [-1, 1].forEach(s => {
+          const l = new THREE.Mesh(keep(new THREE.CircleGeometry(.1, 12)), lens); l.position.set(s * .16, .07, .4); wearHead.add(l);
+          if (look.pattern === 'tsmc') {
+            const r = new THREE.Mesh(keep(new THREE.TorusGeometry(.1, .016, 6, 14)), gm); r.position.set(s * .16, .07, .4); wearHead.add(r);
+          }
+        });
+      }
+    }
+
     const horns = it('horns');
     if (horns) {
       const hm = lookMat(horns.look || {}, { metalness: horns.look?.metal ?? 1, roughness: .25, envMapIntensity: 1.1 });
@@ -1082,7 +1116,7 @@ export async function create3D(canvas, hooks) {
     document.fonts.load('900 80px "Noto Sans CJK TC"').catch(() => {});
     document.fonts.ready.then(() => {
       yageoCache.chest = yageoCache.watch = null;
-      tsmcCache.chest = tsmcCache.watch = tsmcCache.stripe = null;
+      Object.keys(tsmcCache).forEach(k => { tsmcCache[k] = null; });
       if (hooks.outfit) applyOutfit(hooks.outfit());
     });
   }
@@ -2624,6 +2658,12 @@ export async function create3D(canvas, hooks) {
     downAt = null; didDrag = false;
     if (!tap || mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle') return;
     ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+    try {
+      if (window.__niumaXmas && typeof window.__niumaXmas.pick === 'function') {
+        const xr = window.__niumaXmas.pick(ray);
+        if (xr) return;
+      }
+    } catch (err) { /* ignore */ }
     const cand = hitBoxes.filter(h => h.userData.active).concat(npcHits.filter(h => h.userData.fg === floors[floorNow]));
     const hit = ray.intersectObjects(cand, false)[0];
     const adHit = ray.intersectObjects(ukMeshes.filter(m => { for (let o = m; o; o = o.parent) if (!o.visible) return false; return true; }), false)[0];

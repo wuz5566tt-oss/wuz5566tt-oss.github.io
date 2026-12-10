@@ -14,6 +14,7 @@ import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, care
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
+import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -96,6 +97,7 @@ export const ZONES = [
   { id: 'hr', floor: 'lobby', slot: 'F', name: '人資室', kicker: '錄取與升職', gold: true },
   { id: 'honor', floor: 'lobby', slot: 'I', name: '升職之路', kicker: '你現在在哪一階' },
   { id: 'backup', floor: '_ui', slot: 'A', name: '備份進度', kicker: '換機還原' },
+  { id: 'xbag', floor: '_ui', slot: 'A', name: '包包', kicker: '耶誕小禮物' },
   { id: 'guess', floor: 'f2', slot: 'D', name: '猜盤桌', kicker: '台股・美股猜漲跌' },
   { id: 'tea', floor: 'f2', slot: 'B', name: '咖啡吧', kicker: '晨會前來一杯', hidden: true },
   { id: 'leader', floor: 'f2', slot: 'G', name: '本週猜盤總榜', kicker: '台股＋美股同一總分', gold: true },
@@ -188,6 +190,7 @@ ICON.quests = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 ICON.desk = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 14h16v6H4z"/><path d="M8 14V8h8v6" stroke="#ffc85a"/><path d="M7 18h2M15 18h2"/></svg>';
 ICON.academy = ICON.course;
 ICON.acmenu = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="19" cy="17" r="2" stroke="#ffc85a"/></svg>'; ICON.acwrong = ICON.review; ICON.acshare = ICON.reports; ICON.ukwall = ICON.reports;
+ICON.xbag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2" stroke="#ffc85a"/><path d="M12 12v4" stroke="#ffc85a"/></svg>';
 ICON.ac_gate = ICON.course; ICON.ac_intro = ICON.library; ICON.ac_ta = ICON.kline; ICON.ac_mkt = ICON.reports; ICON.ac_book = ICON.heroes; ICON.ac_star = ICON.boss;
 
 
@@ -284,9 +287,25 @@ function setTestDate(d) {
 
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dstr(d); };
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const fresh = () => ({ coins: 0, xp: 0, streak: 0, last: null, days: [], guesses: {}, fortune: null, reviews: {}, pref: {}, week: {}, claims: {}, vid: null, games: {}, shop: { owned: [], eq: {} }, bak: { seen: false, last: null, snooze: null, remindDays: 0 }, quests: normQuests(), fin: normFin(), office: normOffice(), academy: normAcademy(), career: normCareer() });
+const fresh = () => ({ coins: 0, xp: 0, streak: 0, last: null, days: [], guesses: {}, fortune: null, reviews: {}, pref: {}, week: {}, claims: {}, vid: null, games: {}, shop: { owned: [], eq: {} }, bak: { seen: false, last: null, snooze: null, remindDays: 0 }, quests: normQuests(), fin: normFin(), office: normOffice(), academy: normAcademy(), career: normCareer(), xmasBag: { gifts: 0, day: null, dayCount: 0 } });
 let S; try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { S = fresh(); }
+if (!S.xmasBag || typeof S.xmasBag !== 'object') S.xmasBag = { gifts: 0, day: null, dayCount: 0 };
+S.xmasBag.gifts = S.xmasBag.gifts | 0; S.xmasBag.dayCount = S.xmasBag.dayCount | 0;
 const save = () => { if (isGM()) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+function addXmasGift(n = 1) {
+  n = Math.max(1, n | 0);
+  if (!xmasActive()) return { ok: false, why: 'off' };
+  if (!S.xmasBag || typeof S.xmasBag !== 'object') S.xmasBag = { gifts: 0, day: null, dayCount: 0 };
+  const day = tpeDayKey();
+  if (S.xmasBag.day !== day) { S.xmasBag.day = day; S.xmasBag.dayCount = 0; }
+  if ((S.xmasBag.dayCount | 0) >= XMAS_GIFT_DAILY_CAP) return { ok: false, why: 'cap', gifts: S.xmasBag.gifts | 0 };
+  const room = XMAS_GIFT_DAILY_CAP - (S.xmasBag.dayCount | 0);
+  const got = Math.min(n, room);
+  S.xmasBag.dayCount = (S.xmasBag.dayCount | 0) + got;
+  S.xmasBag.gifts = (S.xmasBag.gifts | 0) + got;
+  save();
+  return { ok: true, got, gifts: S.xmasBag.gifts | 0, dayCount: S.xmasBag.dayCount | 0 };
+}
 if (!S.vid) { S.vid = String(100000 + Math.floor(Math.random() * 900000)); save(); }
 const fixQuests = () => { S.quests = pruneQuests(normQuests(S.quests), today()); return S.quests; };
 fixQuests();
@@ -828,15 +847,17 @@ const MENU_GROUPS = [
   { t: '戶外廣場', items: [['ogate', '走到戶外廣場', '可環繞大樓再走進去'], ['obboard', '每日戰報公告欄', '台股・美股入口'], ['obscreen', '廣場猜盤總榜', '與 2、4 樓同一張榜'], ['ofountain', '噴泉心法', '生存課三張'], ['omail', '戶外郵筒', '每日打卡']] },
   { t: '行情・戰報', items: [['thermo', '市場溫度計', '今日台股偏多還偏空'], ['flash', '突發行情', '真實收盤・單日漲跌 ≥ 3%'], ['warboard', '戰報看板', '台股・美股每日戰報'], ['reports', '4 樓戰報牆', '走過去看']] },
   { t: '職涯', items: [['honor', '升職之路', '你現在在哪一階'], ['hr', '人資室', '錄取與升職']] },
-  { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原']] },
+  { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原'], ['xbag', '包包', '耶誕小禮物・敬請期待']] },
 ];
 function menuItemHTML(id, b, s) { return `<button type="button" class="ac-menuitem" data-mz="${id}">${ICON[id] || ICON.directory}<span><b>${b}</b><small>${s}</small></span></button>`; }
 function renderMainMenu(el) {
-  const used = new Set(MENU_GROUPS.flatMap(g => g.items.map(i => i[0])));
+  const xOn = xmasActive();
+  const menuGroups = MENU_GROUPS.map(g => ({ t: g.t, items: g.items.filter(i => i[0] !== 'xbag' || xOn) })).filter(g => g.items.length);
+  const used = new Set(menuGroups.flatMap(g => g.items.map(i => i[0])));
   const here = zonesOn(floor).filter(z => z.type !== 'lift' && !used.has(z.id) && !DOCK_SKIP.has(z.id) && z.id !== 'shop')
     .map(z => [z.id, z.name, z.kicker || ''])
     .concat(FIN_PANELS.concat(CAREER_PANELS).filter(p => p.floor === floor && !p.hidden && !used.has(p.id)).map(p => [p.id, p.name, p.kicker || '']));
-  const groups = (here.length ? [{ t: `這層樓・${FLOORS[floor].name}`, items: here }] : []).concat(MENU_GROUPS);
+  const groups = (here.length ? [{ t: `這層樓・${FLOORS[floor].name}`, items: here }] : []).concat(menuGroups);
   el.innerHTML = groups.map(g => `<p class="quest-sec">${g.t}</p><div class="ac-menu main-menu">${g.items.map(i => menuItemHTML(...i)).join('')}</div>`).join('')
     + `<p class="quest-sec">學院</p><div id="acMenuHost"></div>`
     + (isGM() ? '<p class="note">GM 預覽：選單裡的設施都能打開，不會記錄進度。</p>' : '');
@@ -1551,6 +1572,22 @@ const RENDER = {
   },
   desk(el) { renderDesk(el); },
   ...ACAD_RENDER,
+  xbag(el) {
+    if (!xmasActive()) {
+      el.innerHTML = `<div class="card"><b>包包</b><p class="note" style="margin:8px 0 0">耶誕活動期間才會出現小禮物喔。</p></div>`;
+      return;
+    }
+    const bag = S.xmasBag || { gifts: 0, day: null, dayCount: 0 };
+    const day = tpeDayKey();
+    const dayCount = bag.day === day ? (bag.dayCount | 0) : 0;
+    const left = Math.max(0, XMAS_GIFT_DAILY_CAP - dayCount);
+    el.innerHTML = `
+      <div class="card"><div class="row between"><span>耶誕小禮物</span><b style="color:var(--gold);font-size:1.4rem">${bag.gifts | 0}</b></div>
+        <p class="note" style="margin:10px 0 0">點天上的耶誕老人騎麋鹿，會掉下小禮物收進包包。</p>
+        <p class="note">今天還可領 ${left} 個（每日上限 ${XMAS_GIFT_DAILY_CAP}）。</p></div>
+      <div class="card"><b>兌換內容</b><p class="note" style="margin:8px 0 0">敬請期待。之後可以換什麼，由老闆決定。</p>
+        <p class="note">非投資建議。</p></div>`;
+  },
   acmenu(el) { renderMainMenu(el); },
   academy(el) {
     el.innerHTML = `<div class="card"><div class="row between"><b>STAR史塔財商教室</b><span class="tag">7 樓</span></div>
@@ -2451,7 +2488,7 @@ function setTestProgress(opt = {}) {
   return cur;
 }
 
-window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
+window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, addXmasGift, toast, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
 attachStartButton();
 document.body.classList.toggle('uk-lowmotion', isLowMotionOn());
 ready = (async () => { await restoreInsider(); await ensureResults(); await switchTo(startFlat ? 'flat' : '3d', false); maybeGmGate(); })();

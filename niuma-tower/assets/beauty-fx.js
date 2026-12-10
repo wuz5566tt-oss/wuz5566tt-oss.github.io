@@ -10,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fxUrl } from './fxpack.js';
+import { installXmas } from './xmas.js';
 
 const BASE = new URL('./fx/', import.meta.url).href;
 
@@ -1574,6 +1575,7 @@ export async function installBeautyFx(ctx) {
     tmpCol.lerp(_deep.setHex(deepCols[d.pal] || deepCols.pink), (1 - d.shade) * 0.85);
     canopyIM.setColorAt(i, tmpCol);
   });
+  canopyIM.name = 'sakuraCanopy';
   canopyIM.castShadow = true; canopyIM.receiveShadow = true; canopyIM.frustumCulled = false;
   const leafIM = new THREE.InstancedMesh(leafGeo, mats.leafSway, Math.max(1, leafItems.length));
   leafItems.forEach((d, i) => {
@@ -1582,6 +1584,7 @@ export async function installBeautyFx(ctx) {
     tmpCol.setHSL(0.27 + Math.random() * 0.06, 0.45, 0.42 + Math.random() * 0.12);
     leafIM.setColorAt(i, tmpCol);
   });
+  leafIM.name = 'sakuraLeaves';
   leafIM.castShadow = true; leafIM.frustumCulled = false;
   const fillMat = translucent(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { trans: 0.55, rim: 0.2, glow: 0.05, sway: 0.016 });
   const fillIM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), fillMat, Math.max(1, fillItems.length));
@@ -1591,6 +1594,7 @@ export async function installBeautyFx(ctx) {
     fillIM.setMatrixAt(i, dummy.matrix);
     fillIM.setColorAt(i, tmpCol.setHex(fillCols[d.pal] || fillCols.pink));
   });
+  fillIM.name = 'sakuraFill';
   fillIM.castShadow = true; fillIM.receiveShadow = true; fillIM.frustumCulled = false;
   dressing.add(canopyIM, leafIM, fillIM);
   window.__FX_V3_STATS__ = { tips: tips.length, blossoms: canopyItems.length, leaves: leafItems.length, fills: fillItems.length, trunkVerts: tb.pos.length / 3 };
@@ -1617,6 +1621,7 @@ export async function installBeautyFx(ctx) {
       im.setColorAt(i, cols[i % cols.length]);
     }
     im.receiveShadow = true;
+    im.name = 'sakuraGroundPetals';
     dressing.add(im);
   }
 
@@ -2190,6 +2195,7 @@ export async function installBeautyFx(ctx) {
   fall.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   fall.frustumCulled = false;
   fall.castShadow = high;
+  fall.name = 'sakuraFallingPetals';
   dressing.add(fall);
   const petalData = [];
   {
@@ -2658,12 +2664,18 @@ export async function installBeautyFx(ctx) {
 
   addEventListener('resize', () => { composer.setSize(innerWidth, innerHeight); syncGradeRes(); });
 
+  // 聖誕季節皮膚（12/15–12/29 台北時間自動；?xmas=1 預覽）。失敗不影響原畫面
+  let xmas = null;
+  if (!isCyber) {
+    try { xmas = installXmas({ scene, dressing, camera, renderer, moon, grade, atmos, high, mid, keep, canopy: canopyItems.map((d) => d.p), trees: treeList.map(([x, z, sc]) => ({ x, z, s: sc })).concat([{ x: -12.2, z: 31.5, s: 2.4 }, { x: 29.5, z: 41.0, s: 1.6 }, { x: -25.0, z: 42.0, s: 1.8 }]) }); }
+    catch (e) { console.warn('聖誕皮膚載入失敗', e); xmas = null; }
+  }
   const api = {
     composer,
     high,
     atmos, bloom, grade, renderer, scene, fxU, avatar,
     CINE_END,
-    tick,
+    tick: (dt, state) => { tick(dt, state); if (xmas) xmas.tick(dt, state); },
     driveIntro,
     cameraAt,
     placeAvatarOnPath,
@@ -2671,7 +2683,7 @@ export async function installBeautyFx(ctx) {
     render() { composer.render(); },
     shouldStartWalk(introT) { return introT >= 14.2 && !walkStarted && (walkStarted = true); },
     fps: () => fps,
-    setLedAnim(on) { ledAnimOn = !!on; },
+    setLedAnim(on) { ledAnimOn = !!on; if (xmas) xmas.setMotion(!!on); },
     /** 本機截圖用：0–1（或任意實數）對齊帶子循環位移；低動態時停捲，仍可見多檔。 */
     setTickerOffset(x) {
       if (!tickerState) return;
