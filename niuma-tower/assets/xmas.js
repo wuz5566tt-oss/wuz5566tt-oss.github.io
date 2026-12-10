@@ -481,6 +481,8 @@ export function installXmas(ctx) {
 
   /* 8) 耶誕老人騎麋鹿雪橇：天上循環飛過；點擊掉禮物 */
   const sleigh = new THREE.Group(); sleigh.name = 'xmasSanta'; root.add(sleigh);
+  let motion = true;
+  let t = 0;
   const creamM = keep(new THREE.MeshStandardMaterial({ color: 0xfff1cf, metalness: 0.25, roughness: 0.4, emissive: 0xffe2a0, emissiveIntensity: 0.55 }));
   const goldM = keep(new THREE.MeshStandardMaterial({ color: 0xd9ae55, metalness: 0.7, roughness: 0.35, emissive: 0x3a2508, emissiveIntensity: 0.45 }));
   const brownM = keep(new THREE.MeshStandardMaterial({ color: 0x6b3f1c, roughness: 0.7, metalness: 0.1 }));
@@ -528,7 +530,7 @@ export function installXmas(ctx) {
       tube([V3(-1.12, 1.25, z), V3(-1.38, 1.12, z), V3(-1.42, 0.8, z), V3(-1.2, 0.5, z), V3(-0.6, 0.44, z)], 0.03, creamM, 24);
     });
     /* 耶誕老人：圓肚子、白色大鬍子、斜戴尖帽＋絨球 */
-    const santa = new THREE.Group(); santa.position.set(0.35, 0.8, 0); sleigh.add(santa);
+    const santa = new THREE.Group(); santa.name = 'xmasSantaBody'; santa.position.set(0.35, 0.8, 0); sleigh.add(santa);
     sph(0.46, goldM, 0.0, 0.42, 0, 1.0, 0.95, 0.92, santa);            // 圓肚子
     const belt = new THREE.Mesh(keep(new THREE.TorusGeometry(0.44, 0.05, 6, 20)), creamM); belt.rotation.x = Math.PI / 2; belt.position.set(0, 0.22, 0); belt.scale.set(1.0, 0.92, 1); santa.add(belt);
     sph(0.24, goldM, 0.0, 0.86, 0, 1, 0.8, 0.95, santa);                // 胸口／肩
@@ -548,13 +550,13 @@ export function installXmas(ctx) {
     [-0.1, 0.1].forEach((z) => sph(0.035, deerDarkM, -0.29, 1.31, z, 1, 1, 1, santa)); // 眼睛
     // 帽：白絨邊＋往後斜的金色尖帽＋絨球
     const brim = new THREE.Mesh(keep(new THREE.TorusGeometry(0.24, 0.065, 8, 20)), softM); brim.rotation.x = Math.PI / 2; brim.position.set(-0.06, 1.4, 0); santa.add(brim);
-    const hatG = new THREE.Group(); hatG.position.set(-0.06, 1.4, 0); hatG.rotation.z = -0.6; santa.add(hatG);
+    const hatG = new THREE.Group(); hatG.name = 'xmasSantaHat'; hatG.position.set(-0.06, 1.4, 0); hatG.rotation.z = -0.6; santa.add(hatG);
     const hat = new THREE.Mesh(keep(new THREE.ConeGeometry(0.24, 0.7, 14)), goldM); hat.position.set(0, 0.35, 0); hatG.add(hat);
     sph(0.1, softM, 0, 0.72, 0, 1, 1, 1, hatG);                         // 絨球（跟著帽尖）
     /* 麋鹿 ×2 */
     const deerHeads = [];
-    [-0.5, 0.5].forEach((z) => {
-      const deer = new THREE.Group(); deer.position.set(-2.95, 0.0, z); sleigh.add(deer);
+    [-0.5, 0.5].forEach((z, di) => {
+      const deer = new THREE.Group(); deer.name = di === 0 ? 'xmasDeerA' : 'xmasDeerB'; deer.position.set(-2.95, 0.0, z); sleigh.add(deer);
       sph(0.42, deerM, 0, 0.72, 0, 1.45, 0.85, 0.72, deer);            // 身體
       sph(0.2, muzzleM, 0.5, 0.66, 0, 0.8, 0.8, 0.62, deer);           // 尾部淺色
       // 脖子：往前上
@@ -579,10 +581,17 @@ export function installXmas(ctx) {
       });
       // 四條腿：奔跑姿勢（前腿前伸、後腿後蹬）
       const legGeo = keep(new THREE.CapsuleGeometry(0.055, 0.62, 3, 6));
-      [[-0.38, -0.15, -0.55], [-0.38, 0.15, -0.25], [0.4, -0.15, 0.6], [0.4, 0.15, 0.35]].forEach(([lx, lz, tilt]) => {
-        const leg = new THREE.Mesh(legGeo, deerM); leg.position.set(lx + Math.sin(tilt) * 0.3, 0.36, lz); leg.rotation.z = tilt; deer.add(leg);
+      // 每條腿＋蹄合成一組，樞軸在髖部（膠囊上端），繞 z 擺動＝奔跑
+      const LEG_HALF = 0.31 + 0.055;
+      [[-0.38, -0.15, -0.55, 0], [-0.38, 0.15, -0.25, 0.9], [0.4, -0.15, 0.6, Math.PI], [0.4, 0.15, 0.35, Math.PI + 0.9]].forEach(([lx, lz, tilt, ph], li) => {
+        const pivot = new THREE.Group(); pivot.name = 'xmasDeerLeg' + li;
+        const lcx = lx + Math.sin(tilt) * 0.3, lcy = 0.36;
+        pivot.position.set(lcx - Math.sin(tilt) * LEG_HALF, lcy + Math.cos(tilt) * LEG_HALF, lz);
+        deer.add(pivot);
+        const leg = new THREE.Mesh(legGeo, deerM); leg.position.set(Math.sin(tilt) * LEG_HALF, -Math.cos(tilt) * LEG_HALF, 0); leg.rotation.z = tilt; pivot.add(leg);
         const hoof = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.065, 0.075, 0.09, 6)), deerDarkM);
-        hoof.position.set(lx + Math.sin(tilt) * 0.62, 0.36 - Math.cos(tilt) * 0.33, lz); hoof.rotation.z = tilt; deer.add(hoof);
+        const hx = lx + Math.sin(tilt) * 0.62 - pivot.position.x, hy = 0.36 - Math.cos(tilt) * 0.33 - pivot.position.y;
+        hoof.position.set(hx, hy, 0); hoof.rotation.z = tilt; pivot.add(hoof);
       });
       deerHeads.push(V3(-2.95 - 1.0, 1.42, z));
     });
@@ -597,7 +606,13 @@ export function installXmas(ctx) {
     hit.name = 'xmasSantaHit'; hit.position.set(-1.4, 1.2, 0); hit.userData.xmasSanta = true; sleigh.add(hit);
   }
   const santaHit = sleigh.getObjectByName('xmasSantaHit');
-  let santaPhase = 0;
+  const santaBody = sleigh.getObjectByName('xmasSantaBody');
+  const santaHatG = sleigh.getObjectByName('xmasSantaHat');
+  const deerRigList = [sleigh.getObjectByName('xmasDeerA'), sleigh.getObjectByName('xmasDeerB')].map((deer, di) => ({
+    deer, baseY: deer.position.y, phase: di * Math.PI,
+    legs: deer.children.filter((c) => /^xmasDeerLeg/.test(c.name)).map((pivot, li) => ({ pivot, phase: [0, 0.9, Math.PI, Math.PI + 0.9][li] })),
+  }));
+  let santaPhase = 0.5; // 與下方 placeSanta(0.5) 一致，避免第一幀跳到左邊
   // v6：飛行路徑改到「預設廣場視角」（電腦 holdCam 廣場／手機廣場）看得到的大樓玻璃帷幕前上方天空。
   // 由左往右直線飛過（模型前方＝本地 -x，固定朝右），飛出畫面後從左邊再進來；高度在行情列／樓名上方，不壓到耶誕樹。
   // 跟著鏡頭：放在鏡頭前方偏上，開場遠景與廣場跟隨鏡頭都看得到整組耶誕老人＋麋鹿。
@@ -623,13 +638,60 @@ export function installXmas(ctx) {
     const span = portrait ? 0.22 : SANTA_CAM.side;
     const side = (-span + 2 * span * u + sideBias) * dist;
     const up = (upBias + Math.sin(u * Math.PI * 4) * SANTA_CAM.bob) * dist;
+    // 活人感：蝴蝶式飄動（鏡頭座標），用 tick 的時間 t；上下漂＋左右小幅擺＋前後俯仰搖擺
+    const fl = santaFloat(portrait);
     sleigh.position.copy(camera.position)
       .addScaledVector(_santaFwd, dist)
-      .addScaledVector(_santaRight, side)
-      .addScaledVector(_santaUp, up);
+      .addScaledVector(_santaRight, side + fl.side * dist)
+      .addScaledVector(_santaUp, up + fl.up * dist);
     sleigh.quaternion.copy(camera.quaternion);
     sleigh.rotateY(Math.PI); // 本地 -x（麋鹿）對準畫面右側
-    sleigh.rotateZ(Math.cos(u * Math.PI * 4) * 0.04);
+    // 本地 z 經 rotateY(π) 後指向鏡頭：rotateZ＝畫面內前後俯仰（前高後低／前低後高）
+    sleigh.rotateZ(Math.cos(u * Math.PI * 4) * 0.04 + fl.pitch);
+    sleigh.rotateX(fl.roll); // 繞飛行方向左右側傾
+  }
+  // 飄動（相對鏡頭距離的比例）：蝴蝶式曲線漫遊——與 beauty-fx 蝴蝶同一組不成比例頻率
+  //   左右 = sin(a) + 0.35·sin(2.3a+1.3)，上下 = sin(1.6a+0.7) + 0.3·sin(3.7a+0.4)，a = t·w
+  // 左右明顯、上下保留；upBias 把停留高度往下移一點，避免往上漂時鹿角／帽子出上緣。
+  // 手機直式右側麋鹿已被裁一點：左右漫遊整段往左偏（sideBias），不比原本更往右。
+  // 側傾（roll）跟著左右速度、俯仰（pitch）跟著上下速度 → 轉彎時往彎內傾、上升時前端抬高。
+  const SANTA_FLOAT = {
+    land: { w: 0.62, side: 0.050, sideBias: -0.004, up: 0.030, upBias: -0.020, bank: 2.4, bankMax: 0.11, pitchK: 1.9, pitchMax: 0.10 },
+    port: { w: 0.62, side: 0.034, sideBias: -0.136, up: 0.027, upBias: -0.004, bank: 2.4, bankMax: 0.10, pitchK: 1.9, pitchMax: 0.09 },
+  };
+  function santaFloat(portrait) {
+    if (!motion) return { up: 0, side: 0, pitch: 0, roll: 0 };
+    const k = portrait ? SANTA_FLOAT.port : SANTA_FLOAT.land;
+    const a = t * k.w;
+    const fs = Math.sin(a) + 0.35 * Math.sin(a * 2.3 + 1.3);
+    const fu = Math.sin(a * 1.6 + 0.7) + 0.3 * Math.sin(a * 3.7 + 0.4);
+    const side = k.sideBias + fs * k.side;
+    const up = k.upBias + fu * k.up;
+    // 對時間的速度（da/dt = w）
+    const vs = (Math.cos(a) + 0.35 * 2.3 * Math.cos(a * 2.3 + 1.3)) * k.w * k.side;
+    const vu = (1.6 * Math.cos(a * 1.6 + 0.7) + 0.3 * 3.7 * Math.cos(a * 3.7 + 0.4)) * k.w * k.up;
+    const cl = (v, m) => Math.max(-m, Math.min(m, v));
+    const roll = cl(vs * k.bank, k.bankMax);
+    const pitch = cl(vu * k.pitchK, k.pitchMax);
+    return { up, side, pitch, roll };
+  }
+  // 麋鹿奔跑（腿繞髖擺動、身體上下起伏，兩隻錯開半週期）＋耶誕老人在雪橇裡輕彈、帽子輕晃
+  const GALLOP_W = 8.4; // rad/s ≈ 1.34 步/秒
+  function animateSantaAlive() {
+    const on = motion;
+    deerRigList.forEach((d) => {
+      if (!d.deer) return;
+      const ph = t * GALLOP_W + d.phase;
+      d.deer.position.y = d.baseY + (on ? Math.sin(ph * 2) * 0.05 + Math.sin(ph) * 0.025 : 0);
+      d.deer.rotation.z = on ? Math.sin(ph + 0.8) * 0.07 : 0;
+      d.legs.forEach((lg) => { lg.pivot.rotation.z = on ? Math.sin(ph + lg.phase) * 0.5 : 0; });
+    });
+    if (santaBody) {
+      santaBody.position.y = 0.8 + (on ? Math.sin(t * 3.8 + 0.4) * 0.055 : 0);
+      santaBody.rotation.z = on ? Math.sin(t * 1.9 + 0.9) * 0.05 : 0;
+      santaBody.rotation.x = on ? Math.sin(t * 1.35 + 2.0) * 0.04 : 0;
+    }
+    if (santaHatG) santaHatG.rotation.z = -0.6 + (on ? Math.sin(t * 4.6 + 1.3) * 0.16 : 0);
   }
   placeSanta(0.5);
 
@@ -678,7 +740,6 @@ export function installXmas(ctx) {
   const warm0 = grade && grade.uniforms && grade.uniforms.uWarm ? grade.uniforms.uWarm.value : null;
   if (warm0 != null) grade.uniforms.uWarm.value = 0.15;
 
-  let motion = true;
   try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) motion = false; } catch (e) { /* ignore */ }
   try { if (document.body.classList.contains('uk-lowmotion')) motion = false; } catch (e) { /* ignore */ }
   function setMotion(on) {
@@ -688,7 +749,6 @@ export function installXmas(ctx) {
   }
   setMotion(motion);
 
-  let t = 0;
   let lastDropAt = -99;
   function tick(dt, state) {
     if (motion) t += dt;
@@ -711,10 +771,10 @@ export function installXmas(ctx) {
     }
     // 耶誕老人飛行／靜止
     sleigh.visible = outside || (camera && camera.position.z > 0);
-    if (motion) {
-      santaPhase = (santaPhase + dt * 0.03) % 1;
-      placeSanta(santaPhase);
-    }
+    if (motion) santaPhase = (santaPhase + dt * 0.03) % 1;
+    // 每幀重新貼到鏡頭座標（低動態時也跟隨鏡頭，但不加飄動）
+    placeSanta(santaPhase);
+    animateSantaAlive();
     // 禮物落下
     for (let i = gifts.length - 1; i >= 0; i--) {
       const g = gifts[i];

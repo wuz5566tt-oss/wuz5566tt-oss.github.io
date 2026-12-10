@@ -5,6 +5,7 @@
 // （3D 繪製、手機分頁節流）來不及排程而卡頓。預設 H 帶 assets/audio 裡的小 mp3，
 // 其他 ?music= 主題則用 OfflineAudioContext 預先算好。
 import { fxBytes } from './fxpack.js';
+import { xmasActive } from './xmas.js?v=20261211a';
 let ctx = null, master = null, timer = null, on = false, gestureHook = null, nextT = 0, phrase = 0;
 let loopBuf = null, loopSrc = null, bakePromise = null;
 
@@ -531,6 +532,18 @@ function readThemeId() {
 
 const themeId = readThemeId();
 const activeTheme = themeId === 'classic' ? null : (THEMES[themeId] || THEMES.h);
+// 耶誕季節（與場景同一個開關 xmasActive：台北 12/10–12/29、?xmas=1／0）：預設配樂改為合唱〈Deck the Halls〉
+// 網址明確指定 ?music= 時不替換，照指定的主題播放
+function musicExplicitlyChosen() {
+  try {
+    const q = new URLSearchParams(location.search).get('music');
+    return !!(q && String(q).trim());
+  } catch {
+    return false;
+  }
+}
+let xmasMusic = false;
+try { xmasMusic = !musicExplicitlyChosen() && xmasActive(); } catch (_) { xmasMusic = false; }
 
 export function getActiveMusicTheme() { return themeId; }
 
@@ -1316,6 +1329,8 @@ export function blip(freq = 659) {
 export function musicDebug() {
   return {
     themeId,
+    xmasMusic,
+    musicFile: loadedMusicFile,
     on,
     usingLoop: !!(loopSrc && loopBuf),
     loopReady: !!loopBuf,
@@ -1483,6 +1498,8 @@ async function bakeThemeBuffer(id, { sampleRate = 44100, peakDb = -8 } = {}) {
 const BUNDLED = {
   // v4：夢幻豎琴花園配樂（CC0，The Cynic Project〈A New Town〉，見 assets/fx/SOURCES.md）
   h: { file: 'fx-garden-harp-loop.mp3', samples: 2557800, sampleRate: 44100 },
+  // 耶誕：美國空軍樂隊合唱團 Singing Sergeants〈Deck the Halls〉（公眾領域，見 assets/fx/SOURCES.md），20 秒無縫循環
+  xmas: { file: 'fx-xmas-deck-the-halls-loop.mp3', samples: 882000, sampleRate: 44100 },
 };
 
 function trimToLoop(buf, expect) {
@@ -1502,8 +1519,8 @@ function trimToLoop(buf, expect) {
   return makeAudioBuffer(buf.sampleRate, copies);
 }
 
-async function loadBundledBuffer() {
-  const spec = BUNDLED[themeId];
+let loadedMusicFile = null;
+async function loadBundledSpec(spec) {
   if (!spec) return null;
   let ab = null;
   try { const b = await fxBytes(spec.file); if (b) ab = b.slice().buffer; } catch (e) { /* 封包沒有就讀原檔 */ }
@@ -1517,6 +1534,18 @@ async function loadBundledBuffer() {
   const decoded = await ctx.decodeAudioData(ab.slice(0));
   const expect = Math.round(spec.samples * (decoded.sampleRate / spec.sampleRate));
   return trimToLoop(decoded, expect);
+}
+
+async function loadBundledBuffer() {
+  if (xmasMusic) {
+    try {
+      const xb = await loadBundledSpec(BUNDLED.xmas);
+      if (xb && xb.length) { loadedMusicFile = BUNDLED.xmas.file; return xb; }
+    } catch (_) { /* 耶誕檔載入失敗就退回原本的預設配樂 */ }
+  }
+  const b = await loadBundledSpec(BUNDLED[themeId]);
+  if (b && b.length) loadedMusicFile = BUNDLED[themeId].file;
+  return b;
 }
 
 function beginBake(sampleRate) {
