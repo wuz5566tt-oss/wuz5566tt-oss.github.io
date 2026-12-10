@@ -10,7 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fxUrl } from './fxpack.js';
-import { installXmas } from './xmas.js?v=20261210b';
+import { installXmas } from './xmas.js?v=20261211a';
 
 const BASE = new URL('./fx/', import.meta.url).href;
 
