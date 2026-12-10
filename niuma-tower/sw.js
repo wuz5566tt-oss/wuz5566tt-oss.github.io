@@ -1,7 +1,7 @@
 /* 牛馬交易上班日｜最小網路優先 Service Worker（相對路徑，可掛在 /niuma-tower/） */
 'use strict';
 
-const CACHE = 'niuma-tower-netfirst-v24';
+const CACHE = 'niuma-tower-netfirst-v25';
 const SCOPE = self.registration.scope;
 
 function isAudioRequest(request, url) {
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     try {
-      const fresh = await fetch(event.request);
+      const fresh = await fetch(event.request, { cache: 'no-store' });
       if (fresh && fresh.ok && fresh.type === 'basic') {
         const copy = fresh.clone();
         const cache = await caches.open(CACHE);
