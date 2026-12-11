@@ -750,6 +750,7 @@ export function installXmas(ctx) {
   setMotion(motion);
 
   let lastDropAt = -99;
+  let santaHidden = false;
   function tick(dt, state) {
     if (motion) t += dt;
     bulbMat.uniforms.uTime.value = t;
@@ -770,7 +771,17 @@ export function installXmas(ctx) {
       if (u.uFogCol) u.uFogCol.value.set(0.90, 0.72, 0.56);
     }
     // 耶誕老人飛行／靜止
-    sleigh.visible = outside || (camera && camera.position.z > 0);
+    // 進到大樓（大廳室內／其他樓層）就隱藏耶誕老人＋麋鹿；回到戶外廣場才再出現。
+    // 開場／落地頁（intro／orbit／circle／ride）照舊顯示；跟隨鏡頭走到戶外廣場（follow／hold／zone…）也顯示。
+    const cine = m === 'intro' || m === 'orbit' || m === 'circle' || m === 'ride';
+    const outdoorNow = !!(state && state.outdoor);
+    const wasHidden = santaHidden;
+    santaHidden = !(cine || outdoorNow);
+    sleigh.visible = !santaHidden;
+    if (santaHidden && !wasHidden) {
+      // 剛進大樓：清掉還在飄的小禮物
+      for (let i = gifts.length - 1; i >= 0; i--) { try { gifts[i].mesh.removeFromParent(); } catch (e) {} gifts.splice(i, 1); }
+    }
     if (motion) santaPhase = (santaPhase + dt * 0.03) % 1;
     // 每幀重新貼到鏡頭座標（低動態時也跟隨鏡頭，但不加飄動）
     placeSanta(santaPhase);
