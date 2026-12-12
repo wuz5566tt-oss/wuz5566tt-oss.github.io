@@ -1,5 +1,6 @@
 /* 服裝店目錄：舊商品 id 不可改，以免已購買與備份碼失效。 */
 export const TABS = [
+  { id: 'xmas', name: '耶誕限定' },
   { id: 'new', name: '新品上新' },
   { id: 'set', name: '套裝' },
   { id: 'glasses', name: '墨鏡' },
@@ -16,7 +17,7 @@ const I = (id, cats, slot, name, price, look = {}, extra = {}) => ({
   id, cats: Array.isArray(cats) ? cats : [cats], slot, name, price, look, ...extra,
 });
 
-const N = ['new'];
+const N = ['new'], X = 'xmas';
 const G = 'glasses', H = 'hat', C = 'clothes', P = 'pants', S = 'shoes', J = 'jewelry', SET = 'set';
 
 export const SHOP = [
@@ -229,11 +230,39 @@ export const SHOP = [
     series: 'kline', featured: true,
     pieces: { glasses: 'kline-glasses-gold', jacket: 'kline-jacket-gold', pants: 'kline-pants-gold', shoes: 'kline-shoes-gold', watch: 'kline-watch-gold' },
   }),
+  /* ---- 耶誕限定（12 月上架，站內虛擬裝扮，只用站內薪水兌換；新 id 一律加在最後，舊 id 不動） ---- */
+  I('xmas-santa-hat', [H, X], 'hat', '耶誕老人帽＋白鬍子', 360, { type: 'hat', shape: 'santa', color: 0xa8102a, color2: 0xfbf7ee, rough: .85, metal: .02, swatch: 0xfbf7ee, costume: true }, { series: 'xmas', desc: '垂墜紅帽會晃絨球，附蓬蓬白鬍子' }),
+  I('xmas-santa-coat', [C, X], 'jacket', '耶誕老人絨毛大衣', 680, { type: 'jacket', shape: 'santa', color: 0xa8102a, color2: 0xfbf7ee, color3: 0xe2b95e, rough: .85, metal: .02, swatch: 0xe2b95e }, { series: 'xmas', desc: '絲絨大衣＋白絨邊＋金釦皮帶' }),
+  I('xmas-santa-pants', [P, X], 'pants', '耶誕老人絨褲', 260, { type: 'pants', color: 0x96122a, rough: .85, metal: .02, swatch: 0xe2b95e }, { series: 'xmas', desc: '暖暖絨面長褲' }),
+  I('xmas-santa-boots', [S, X], 'shoes', '耶誕老人白絨長靴', 280, { type: 'shoes', shape: 'boot', color: 0x151515, cuff: 0xfbf7ee, rough: .35, swatch: 0xfbf7ee }, { series: 'xmas', desc: '黑亮長靴配白絨靴口' }),
+  I('xmas-reindeer-antlers', [H, X], 'hat', '麋鹿鹿角＋紅鼻子', 320, { type: 'hat', shape: 'antlers', color: 0xc89a5e, color2: 0xe0182e, rough: .6, metal: .05, swatch: 0xc89a5e, costume: true, hideHorns: true }, { series: 'xmas', desc: '分岔鹿角＋會發光的魯道夫紅鼻' }),
+  I('xmas-reindeer-fleece', [C, X], 'jacket', '麋鹿焦糖刷毛裝', 520, { type: 'jacket', shape: 'reindeer', color: 0x94592b, color2: 0xf3e2c4, color3: 0xe2b95e, color4: 0x9c1428, rough: .95, metal: 0, swatch: 0xc89a5e }, { series: 'xmas', desc: '奶油肚肚＋金邊圍巾，背後有小尾巴' }),
+  I('xmas-reindeer-bell', [J, X], 'necklace', '麋鹿金鈴鐺頸圈', 180, { type: 'necklace', shape: 'bell', color: 0xe8c370, color2: 0x7a4a24, metal: .85, swatch: 0xe8c370 }, { series: 'xmas', desc: '叮叮噹的小金鈴' }),
+  I('xmas-reindeer-pants', [P, X], 'pants', '麋鹿焦糖褲', 200, { type: 'pants', color: 0x7a4a24, rough: .95, metal: 0, swatch: 0xc89a5e }, { series: 'xmas', desc: '同色系刷毛長褲' }),
+  I('xmas-reindeer-hooves', [S, X], 'shoes', '麋鹿小蹄靴', 220, { type: 'shoes', shape: 'boot', color: 0x3a2414, cuff: 0xf3e2c4, rough: .6, swatch: 0xf3e2c4 }, { series: 'xmas', desc: '深棕蹄靴＋奶油毛邊' }),
+  I('xmas-snow-hat', [H, X], 'hat', '雪人迷你高帽＋紅蘿蔔鼻', 300, { type: 'hat', shape: 'snowtop', color: 0x161616, color2: 0xe2b95e, rough: .5, metal: .1, swatch: 0xe2b95e, costume: true }, { series: 'xmas', desc: '金緞帶小高帽，插一片冬青葉' }),
+  I('xmas-snow-body', [C, X], 'jacket', '雪人蓬蓬雪球裝', 480, { type: 'jacket', shape: 'snowman', color: 0xf4f6fa, color2: 0x1a1a1e, rough: .9, metal: 0, swatch: 0xf4f6fa }, { series: 'xmas', desc: '兩層雪球身體＋黑炭鈕扣' }),
+  I('xmas-snow-scarf', [J, X], 'necklace', '雪人紅金條紋圍巾', 200, { type: 'necklace', shape: 'scarf', color: 0xb3162e, color2: 0xe8c370, rough: .9, metal: 0, swatch: 0xe8c370 }, { series: 'xmas', desc: '會隨風飄的條紋圍巾尾巴' }),
+  I('xmas-snow-pants', [P, X], 'pants', '雪人白絨褲', 180, { type: 'pants', color: 0xeef1f6, rough: .9, metal: 0, swatch: 0xeef1f6 }, { series: 'xmas', desc: '雪白絨褲' }),
+  I('xmas-snow-boots', [S, X], 'shoes', '雪人黑炭短靴', 180, { type: 'shoes', shape: 'boot', color: 0x1a1a1e, rough: .5, swatch: 0xeef1f6 }, { series: 'xmas', desc: '黑炭色小短靴' }),
+  I('set-xmas-santa', [SET, X, ...N], 'set', '耶誕老人套裝', 1280, { color: 0xa8102a, swatch: 0xe2b95e }, {
+    series: 'xmas', featured: true, desc: '紅絨大衣＋垂墜帽＋白鬍子，整套變耶誕老人',
+    pieces: { hat: 'xmas-santa-hat', jacket: 'xmas-santa-coat', pants: 'xmas-santa-pants', shoes: 'xmas-santa-boots' },
+  }),
+  I('set-xmas-reindeer', [SET, X, ...N], 'set', '麋鹿套裝', 980, { color: 0x94592b, swatch: 0xc89a5e }, {
+    series: 'xmas', featured: true, desc: '鹿角＋發光紅鼻＋金鈴鐺，魯道夫上班',
+    pieces: { hat: 'xmas-reindeer-antlers', jacket: 'xmas-reindeer-fleece', necklace: 'xmas-reindeer-bell', pants: 'xmas-reindeer-pants', shoes: 'xmas-reindeer-hooves' },
+  }),
+  I('set-xmas-snowman', [SET, X, ...N], 'set', '暖冬雪人套裝', 880, { color: 0xf4f6fa, swatch: 0xf4f6fa }, {
+    series: 'xmas', featured: true, desc: '雪球身體＋小高帽＋紅蘿蔔鼻，暖暖過冬',
+    pieces: { hat: 'xmas-snow-hat', jacket: 'xmas-snow-body', necklace: 'xmas-snow-scarf', pants: 'xmas-snow-pants', shoes: 'xmas-snow-boots' },
+  }),
 ];
 
 const MAP = new Map(SHOP.map(it => [it.id, it]));
 export const itemById = id => MAP.get(id);
 export function itemsInTab(tab) {
-  return SHOP.filter(it => it.cats.includes(tab)).slice().sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, 'zh-Hant'));
+  const setFirst = tab === 'xmas'; // 耶誕限定：三套整套放最前面，單品接在後面
+  return SHOP.filter(it => it.cats.includes(tab)).slice().sort((a, b) => (setFirst ? (b.slot === 'set') - (a.slot === 'set') : 0) || a.price - b.price || a.name.localeCompare(b.name, 'zh-Hant'));
 }
 export const OLD_IDS = ['jacket-navy','jacket-black','tie-gold','tie-cyan','tie-red','hat-cap','hat-bowler','glasses-black','glasses-gold','cape-cyan','cape-gold','horns-gold'];

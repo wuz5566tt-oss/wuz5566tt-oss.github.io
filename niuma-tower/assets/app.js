@@ -14,7 +14,7 @@ import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, care
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
-import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js?v=20261212b';
+import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js?v=20261212c';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -233,7 +233,7 @@ function applyLook(l) {
 function paintAvatars() { document.querySelectorAll('[data-avatar]').forEach(a => { a.innerHTML = avatarSVG(equipped()); }); }
 
 
-let shopTab = 'new';
+let shopTab = xmasActive() ? 'xmas' : 'new'; // 耶誕期間服裝店先打開「耶誕限定」
 function setPieces() {
   const st = shopState();
   const cur = itemById(st.eq.set);
@@ -252,6 +252,9 @@ function grantPieces(st, it) {
 }
 function equipItem(st, it) {
   if (it.slot === 'set' && it.pieces) {
+    // 換套裝時，把上一套「耶誕限定」留下的單品（例如雪人圍巾）一起脫掉，避免混搭殘留
+    const keepIds = new Set(Object.values(it.pieces));
+    Object.keys(st.eq).forEach(slot => { const cur = itemById(st.eq[slot]); if (slot !== 'set' && cur && cur.series === 'xmas' && !keepIds.has(cur.id)) delete st.eq[slot]; });
     Object.entries(it.pieces).forEach(([slot, id]) => { st.eq[slot] = id; });
     st.eq.set = it.id;
     return;
@@ -1097,10 +1100,11 @@ function renderQuests(el, opt) {
 
 function renderShop(el) {
   const st = shopView();
-  const tab = TABS.some(t => t.id === shopTab) ? shopTab : 'new';
+  if (shopTab === 'xmas' && !xmasActive()) shopTab = 'new';
+  const tab = TABS.some(t => t.id === shopTab && (t.id !== 'xmas' || xmasActive())) ? shopTab : 'new';
   shopTab = tab;
   const list = itemsInTab(tab);
-  const tabs = TABS.map(t => `<button type="button" class="shop-tab${t.id === tab ? ' on' : ''}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${t.name}</button>`).join('');
+  const tabs = TABS.filter(t => t.id !== 'xmas' || xmasActive()).map(t => `<button type="button" class="shop-tab${t.id === tab ? ' on' : ''}" role="tab" aria-selected="${t.id === tab}" data-tab="${t.id}">${t.name}</button>`).join('');
   const cards = list.map(it => {
     const own = st.owned.includes(it.id) || (it.pieces && Object.values(it.pieces).every(id => st.owned.includes(id)));
     const on = isOn(st, it);
@@ -1113,14 +1117,16 @@ function renderShop(el) {
       it.series === 'yageo' ? `<em class="shop-badge yageo">國巨 2327</em>` : '',
       it.series === 'tsmc' ? `<em class="shop-badge tsmc">漲停 2330</em>` : '',
       it.series === 'liuguang' ? `<em class="shop-badge kline">鎏光敘物</em>` : '',
+      it.series === 'xmas' ? `<em class="shop-badge xmas">耶誕限定</em>` : '',
     ].join('');
-    const sw = cssHex(it.look && it.look.color);
+    const sw = cssHex(it.look && (it.look.swatch ?? it.look.color));
     const preview = it.series === 'yageo' ? `<div class="shop-preview yageo"><strong>國巨 2327</strong><em>跌停</em></div>`
       : it.series === 'tsmc' ? `<div class="shop-preview tsmc"><strong>台積電 2330</strong><em>漲停</em></div>` : '';
-    return `<div class="shop-item${on ? ' on' : ''}${it.featured ? ' feat' : ''}${it.series === 'yageo' ? ' yageo' : ''}${it.series === 'tsmc' ? ' tsmc' : ''}" data-id="${it.id}">
+    return `<div class="shop-item${on ? ' on' : ''}${it.featured ? ' feat' : ''}${it.series === 'yageo' ? ' yageo' : ''}${it.series === 'tsmc' ? ' tsmc' : ''}${it.series === 'xmas' ? ' xmas' : ''}" data-id="${it.id}">
       ${preview}
       <div class="shop-item-top"><i class="shop-swatch" style="background:${sw}"></i><b>${it.name}</b></div>
       ${badges ? `<div class="shop-badges">${badges}</div>` : ''}
+      ${it.desc ? `<p class="shop-desc">${it.desc}</p>` : ''}
       <span class="price${free && !own ? ' free' : ''}">${price}</span>
       <button class="btn ${own ? (on ? 'ghost' : 'cyan') : 'primary'} sm" data-shop="${it.id}">${act}</button>
     </div>`;
@@ -2003,7 +2009,13 @@ function avatarSVG(eq = {}) {
   if (hL) {
     const hc = cssHex(hL.color);
     const sh = hL.shape;
-    if (sh === 'candle') {
+    if (sh === 'santa') {
+      hat = `<path d="M24 12 Q40 -14 64 -6 Q58 2 62 12 Z" fill="${hc}"/><circle cx="66" cy="-5" r="5" fill="#fbf7ee"/><rect x="20" y="8" width="50" height="9" rx="4.5" fill="#fbf7ee"/><ellipse cx="45" cy="44" rx="20" ry="10" fill="#fbf7ee"/>`;
+    } else if (sh === 'antlers') {
+      hat = `<path d="M32 8 L26 -8 M28 -2 L20 -4 M26 -8 L30 -16 M58 8 L64 -8 M62 -2 L70 -4 M64 -8 L60 -16" stroke="${hc}" stroke-width="3.5" stroke-linecap="round" fill="none"/><circle cx="45" cy="35" r="5" fill="#e0182e"/>`;
+    } else if (sh === 'snowtop') {
+      hat = `<ellipse cx="46" cy="11" rx="24" ry="4.5" fill="${hc}"/><rect x="33" y="-10" width="26" height="21" rx="3" fill="${hc}"/><rect x="33" y="5" width="26" height="4" fill="${cssHex(hL.color2 || 0xe2b95e)}"/><path d="M45 33 L58 35 L45 37 Z" fill="#f07a1c"/>`;
+    } else if (sh === 'candle') {
       const wick = cssHex(hL.color2 || 0xffe3a0);
       hat = `<rect x="41" y="-18" width="8" height="30" rx="1" fill="${hc}"/><rect x="43.5" y="-24" width="3" height="40" fill="${wick}"/>`;
     } else if (sh === 'cap') hat = `<rect x="18" y="2" width="54" height="12" rx="4" fill="${hc}"/><rect x="28" y="8" width="34" height="6" rx="2" fill="${hc}"/>`;
@@ -2036,7 +2048,7 @@ function avatarSVG(eq = {}) {
   const patG = gL && gL.pattern ? klineMarks(28, 26, gL.pattern, 3) + klineMarks(52, 26, gL.pattern, 3) : '';
   const patW = wL && wL.pattern ? klineMarks(12, 72, wL.pattern, 2) : '';
   const tieShape = tL && tL.shape === 'bow' ? `<rect x="36" y="50" width="18" height="7" rx="2" fill="${tie}"/>` : `<path d="M45 50 l-5 6 5 22 5-22z" fill="${tie}"/>`;
-  const vb = hL && hL.shape === 'candle' ? '0 -24 90 134' : '0 0 90 110';
+  const vb = hL && (hL.shape === 'candle' || hL.shape === 'santa' || hL.shape === 'antlers' || hL.shape === 'snowtop') ? '0 -24 90 134' : '0 0 90 110';
   return `<div class="av-in"><svg viewBox="${vb}"><ellipse cx="45" cy="106" rx="22" ry="4" fill="#000" opacity=".35"/>
 ${cape ? `<path d="M22 52 q23 40 46 0 v36 q-23 16 -46 0z" fill="${cape}" opacity=".9"/>` : ''}
 <rect x="31" y="78" width="11" height="22" rx="4" fill="${pants}"/><rect x="48" y="78" width="11" height="22" rx="4" fill="${pants}"/>
@@ -2185,7 +2197,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js?v=20261212b');
+  const m = await import('./scene3d.js?v=20261212c');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;

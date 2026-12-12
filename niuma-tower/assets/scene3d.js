@@ -5,8 +5,8 @@ import { STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber, logoStyle } from './bran
 import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
-import { installBeautyFx } from './beauty-fx.js?v=20261212b';
-import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212b';
+import { installBeautyFx } from './beauty-fx.js?v=20261212c';
+import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -871,6 +871,122 @@ export async function create3D(canvas, hooks) {
       box(.008 * scale, bh + .05 * scale, .008 * scale, std(wickC, { metalness: .4 }), px, y, z + .01, parent);
     }
   }
+  /* ---------- 耶誕限定套裝（耶誕老人／麋鹿／雪人）：純程式 3D，無外部素材 ---------- */
+  const _cUp = new THREE.Vector3(0, 1, 0);
+  function cStick(parent, a, b, r0, r1, mat, seg = 7) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length();
+    const m = new THREE.Mesh(keep(new THREE.CylinderGeometry(r1, r0, len, seg)), mat);
+    m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(_cUp, d.normalize()); parent.add(m); return m;
+  }
+  function cBall(parent, r, mat, x, y, z, sx = 1, sy = 1, sz = 1, seg = 12) {
+    const m = new THREE.Mesh(keep(new THREE.SphereGeometry(r, seg, Math.max(6, seg - 3))), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); parent.add(m); return m;
+  }
+  function cTorus(parent, R, r, mat, x, y, z, sz = 1) {
+    const m = new THREE.Mesh(keep(new THREE.TorusGeometry(R, r, 10, 26)), mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); m.scale.set(1, sz, 1); parent.add(m); return m;
+  }
+  const cNow = () => performance.now() / 1000;
+  const furMat = () => std(0xfbf7ee, { roughness: .95, metalness: 0, emissive: 0xfff6e0, emissiveIntensity: .12 });
+  let scarfTexC = null;
+  function scarfTex() {
+    if (scarfTexC) return scarfTexC;
+    scarfTexC = canvasTex(128, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#e8c370' : '#b3162e'; g.fillRect(i * w / 8, 0, w / 8, h); } });
+    scarfTexC.wrapS = scarfTexC.wrapT = THREE.RepeatWrapping; return scarfTexC;
+  }
+  function costumeHat(look) {
+    const sh = look.shape, hm = lookMat(look);
+    if (sh === 'santa') {
+      const fur = furMat();
+      const hat = new THREE.Group(); hat.position.set(0, .3, .01); wearHead.add(hat);
+      cTorus(hat, .37, .095, fur, 0, .02, 0, .92);
+      const lower = cyl(.2, .37, .3, 20, hm, 0, .17, -.01, hat);
+      const tip = new THREE.Group(); tip.position.set(0, .3, -.02); tip.rotation.set(-1.05, 0, .35); hat.add(tip);
+      const upper = new THREE.Mesh(keep(new THREE.ConeGeometry(.2, .42, 18)), hm); upper.position.y = .2; tip.add(upper);
+      const pom = cBall(tip, .1, fur, 0, .43, 0, 1, 1, 1, 14);
+      upper.onBeforeRender = () => { const t = cNow(); tip.rotation.x = -1.05 + Math.sin(t * 2.6) * .12; tip.rotation.z = .35 + Math.sin(t * 1.9 + 1) * .1; pom.position.y = .43 + Math.sin(t * 5.2) * .025; };
+      // 蓬蓬白鬍子（包住口鼻下緣，不擋眼睛）
+      const beard = new THREE.Group(); wearHead.add(beard);
+      [[-.24, -.24, .3, .11], [-.12, -.3, .38, .12], [0, -.32, .41, .13], [.12, -.3, .38, .12], [.24, -.24, .3, .11], [-.16, -.42, .33, .11], [0, -.47, .36, .12], [.16, -.42, .33, .11], [0, -.58, .3, .09]].forEach(([x, y, z, r]) => cBall(beard, r, fur, x, y, z, 1, 1, .8, 10));
+      [-1, 1].forEach(k => { const mu = cBall(beard, .085, fur, k * .1, -.2, .46, 1.35, .7, .8, 10); mu.rotation.z = k * -.25; });
+    } else if (sh === 'antlers') {
+      const am = std(look.color, { roughness: .6, metalness: .05 });
+      [-1, 1].forEach(k => {
+        const B = [k * .17, .26, -.04], M = [k * .27, .5, -.07], T = [k * .36, .76, -.12];
+        cStick(wearHead, B, M, .055, .045, am); cStick(wearHead, M, T, .045, .03, am);
+        cStick(wearHead, M, [k * .5, .58, -.02], .035, .022, am); cStick(wearHead, [k * .32, .64, -.1], [k * .2, .84, -.08], .03, .02, am);
+        cStick(wearHead, T, [k * .52, .9, -.12], .03, .018, am);
+        [[k * .5, .58, -.02], [k * .2, .84, -.08], [k * .52, .9, -.12], T].forEach(p => cBall(wearHead, .026, am, p[0], p[1], p[2], 1, 1, 1, 8));
+      });
+      const nm = std(look.color2 || 0xe0182e, { roughness: .25, metalness: .1, emissive: 0xff1a30, emissiveIntensity: .9 });
+      const nose = cBall(wearHead, .09, nm, 0, -.07, .47, 1, .9, .9, 16);
+      cBall(wearHead, .025, glow(0xffffff), .03, -.04, .55, 1, 1, 1, 6);
+      nose.onBeforeRender = () => { nm.emissiveIntensity = .75 + Math.sin(cNow() * 3.4) * .35; };
+    } else if (sh === 'snowtop') {
+      const hat = new THREE.Group(); hat.position.set(.04, .3, 0); hat.rotation.z = -.12; wearHead.add(hat);
+      cyl(.4, .4, .045, 24, hm, 0, .03, 0, hat);
+      cyl(.25, .27, .4, 22, hm, 0, .24, 0, hat);
+      cyl(.255, .275, .02, 22, hm, 0, .44, 0, hat);
+      cyl(.278, .278, .07, 22, std(look.color2 || 0xe2b95e, { roughness: .35, metalness: .6 }), 0, .1, 0, hat);
+      const lm = std(0x2c7a3c, { roughness: .5 }), bm = std(0xd01e30, { roughness: .3, emissive: 0x600010, emissiveIntensity: .4 });
+      [-1, 1].forEach(k => { const lf = cBall(hat, .07, lm, .2 + k * .045, .13, .16, 1.5, .5, .35, 8); lf.rotation.set(0, -.9, k * .55); });
+      [[.18, .15, .2], [.22, .16, .19], [.2, .11, .21]].forEach(p => cBall(hat, .024, bm, p[0], p[1], p[2], 1, 1, 1, 8));
+      const cm = std(0xf07a1c, { roughness: .55, metalness: 0 });
+      const nose = new THREE.Mesh(keep(new THREE.ConeGeometry(.06, .3, 12)), cm); nose.rotation.x = Math.PI / 2; nose.position.set(0, -.08, .58); wearHead.add(nose);
+    }
+  }
+  function costumeSleeves(main, cuffMat) {
+    wearArms.forEach(w => { box(.25, .54, .28, main, 0, -.27, 0, w); if (cuffMat) box(.28, .12, .31, cuffMat, 0, -.55, 0, w); });
+  }
+  function costumeJacket(look, m) {
+    const sh = look.shape;
+    if (sh === 'santa') {
+      const fur = furMat();
+      rbox(.9, .9, .6, .14, m, 0, 1.2, 0, wearRoot);
+      rbox(.96, .15, .66, .06, fur, 0, .79, 0, wearRoot);
+      cTorus(wearRoot, .27, .085, fur, 0, 1.6, .01, .9);
+      box(.15, .64, .05, fur, 0, 1.2, .31, wearRoot);
+      box(.94, .11, .64, std(0x111111, { roughness: .3, metalness: .2 }), 0, 1.0, 0, wearRoot);
+      const gold = std(look.color3 || 0xe2b95e, { roughness: .25, metalness: .9, emissive: 0x5a3a08, emissiveIntensity: .35 });
+      box(.2, .16, .04, gold, 0, 1.0, .335, wearRoot); box(.11, .07, .03, std(0x111111, { roughness: .3 }), 0, 1.0, .35, wearRoot);
+      costumeSleeves(m, fur);
+    } else if (sh === 'reindeer') {
+      rbox(.9, .9, .6, .16, m, 0, 1.2, 0, wearRoot);
+      rbox(.54, .58, .08, .04, std(look.color2 || 0xf3e2c4, { roughness: .95, metalness: 0 }), 0, 1.12, .29, wearRoot);
+      const sm = std(look.color4 || 0x9c1428, { roughness: .85, metalness: 0 }), gold = std(look.color3 || 0xe2b95e, { roughness: .3, metalness: .8 });
+      cTorus(wearRoot, .28, .08, sm, 0, 1.61, .01, .9);
+      cTorus(wearRoot, .28, .02, gold, 0, 1.53, .01, .9);
+      const tail = new THREE.Group(); tail.position.set(.15, 1.6, .3); wearRoot.add(tail);
+      const tm = box(.15, .36, .05, sm, 0, -.18, 0, tail); box(.15, .04, .055, gold, 0, -.33, 0, tail);
+      tm.onBeforeRender = () => { tail.rotation.x = .12 + Math.sin(cNow() * 2.2) * .07; tail.rotation.z = Math.sin(cNow() * 1.7) * .06; };
+      cBall(wearRoot, .1, std(0xfbf7ee, { roughness: 1, metalness: 0 }), 0, .9, -.33, 1, 1, 1, 10);
+      costumeSleeves(m, std(look.color2 || 0xf3e2c4, { roughness: .95, metalness: 0 }));
+    } else if (sh === 'snowman') {
+      const snow = std(look.color, { roughness: .9, metalness: 0, emissive: 0xdfe8ff, emissiveIntensity: .12 });
+      cBall(wearRoot, .5, snow, 0, .98, 0, .9, .7, .8, 20);
+      cBall(wearRoot, .44, snow, 0, 1.38, 0, .95, .75, .8, 20);
+      const coal = std(look.color2 || 0x1a1a1e, { roughness: .9, metalness: 0 });
+      [[1.48, .345], [1.32, .355], [1.08, .4], [.9, .41]].forEach(([y, z]) => cBall(wearRoot, .045, coal, 0, y, z, 1, 1, .7, 8));
+      costumeSleeves(snow, null);
+      wearArms.forEach(w => cBall(w, .13, snow, 0, -.58, 0, 1, 1, 1, 10));
+    }
+  }
+  function costumeNeck(look) {
+    if (look.shape === 'bell') {
+      const gm = std(look.color, { roughness: .25, metalness: .9, emissive: 0x5a3a08, emissiveIntensity: .3 });
+      const band = cyl(.21, .21, .045, 20, std(look.color2 || 0x7a4a24, { roughness: .6 }), 0, 1.57, .04, wearRoot); band.rotation.x = Math.PI / 2;
+      const bell = cBall(wearRoot, .075, gm, 0, 1.44, .3, 1, 1, 1, 14);
+      cTorus(wearRoot, .03, .01, gm, 0, 1.53, .29); box(.11, .012, .02, std(0x2a1a08, { roughness: .5 }), 0, 1.42, .37, wearRoot);
+      bell.onBeforeRender = () => { bell.rotation.z = Math.sin(cNow() * 6) * .25; };
+    } else if (look.shape === 'scarf') {
+      const tex = scarfTex(), sm = std(0xffffff, { roughness: .9, metalness: 0, map: tex });
+      cTorus(wearRoot, .29, .085, sm, 0, 1.6, .01, .9);
+      const tail = new THREE.Group(); tail.position.set(-.17, 1.58, .37); wearRoot.add(tail);
+      const red = std(look.color || 0xb3162e, { roughness: .9, metalness: 0 }), gold = std(look.color2 || 0xe8c370, { roughness: .8, metalness: .1 });
+      const tm = box(.16, .44, .05, red, 0, -.22, 0, tail);
+      [-.1, -.22, -.34].forEach(y => box(.165, .045, .055, gold, 0, y, 0, tail));
+      for (let i = 0; i < 4; i++) box(.025, .06, .03, gold, -.06 + i * .04, -.47, 0, tail);
+      tm.onBeforeRender = () => { const t = cNow(); tail.rotation.x = .38 + Math.sin(t * 3.1) * .12; tail.rotation.z = -.08 + Math.sin(t * 2.3 + .6) * .1; };
+    }
+  }
   function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
   function applyOutfit(eq) {
     eq = eq || {};
@@ -878,9 +994,13 @@ export async function create3D(canvas, hooks) {
     wearLegs.forEach(clearGroup); wearArms.forEach(clearGroup);
     legPants.forEach(m => { m.material = defaultPantsMat; m.scale.set(.24, .7, .26); m.visible = true; });
     legShoes.forEach(m => { m.material = defaultShoeMat; m.scale.set(.27, .12, .38); m.visible = true; });
-    defaultTie.visible = !eq.tie; defaultBadge.visible = !eq.tie;
-    defaultHorns.forEach(h => h.visible = !eq.horns);
+    const cJk = itemById(eq.jacket), cJs = cJk && cJk.look && cJk.look.shape;
+    const cJacket = cJs === 'santa' || cJs === 'reindeer' || cJs === 'snowman';
+    defaultTie.visible = !eq.tie && !cJacket; defaultBadge.visible = !eq.tie && !cJacket;
     const it = slot => itemById(eq[slot]);
+    const cHat = it('hat') && it('hat').look && it('hat').look.costume ? it('hat') : null;
+    defaultHorns.forEach(h => h.visible = !eq.horns && !(cHat && cHat.look.hideHorns));
+    hairRoot.visible = !cHat;
 
     const jacket = it('jacket');
     if (jacket) {
@@ -888,7 +1008,9 @@ export async function create3D(canvas, hooks) {
       const shape = look.shape || 'suit';
       const yageo = look.pattern === 'yageo';
       const tsmc = look.pattern === 'tsmc';
-      if (yageo) {
+      if (shape === 'santa' || shape === 'reindeer' || shape === 'snowman') {
+        costumeJacket(look, m);
+      } else if (yageo) {
         rbox(.88, .88, .56, .12, m, 0, 1.2, 0, wearRoot);
         plane(.74, .66, yageoChestTex(), 0, 1.16, .305, wearRoot);
         addCandles(wearRoot, -.34, 1.28, .36, .9, 'yageo', 4);
@@ -909,7 +1031,7 @@ export async function create3D(canvas, hooks) {
         rbox(.86, .86, .56, .12, m, 0, 1.2, 0, wearRoot);
         box(.16, .7, .06, std(look.color2 || 0xe8eef6, { roughness: .6, metalness: look.color2 ? (look.metal || .4) : 0 }), 0, 1.18, .28, wearRoot);
       }
-      if (!yageo && !tsmc) addCandles(wearRoot, 0, 1.25, .36, 1.15, look.pattern, 6);
+      if (!yageo && !tsmc && !look.swatch) addCandles(wearRoot, 0, 1.25, .36, 1.15, look.pattern, 6);
     }
 
     const tie = it('tie');
@@ -928,7 +1050,9 @@ export async function create3D(canvas, hooks) {
     const neck = it('necklace');
     if (neck) {
       const look = neck.look || {}, nm = lookMat(look);
-      if (look.shape === 'chip' || look.pattern === 'yageo') {
+      if (look.shape === 'bell' || look.shape === 'scarf') {
+        costumeNeck(look);
+      } else if (look.shape === 'chip' || look.pattern === 'yageo') {
         const ring = cyl(.2, .2, .035, 18, std(0x9ee6c4, { metalness: .7, roughness: .3 }), 0, 1.58, .04, wearRoot);
         ring.rotation.x = Math.PI / 2;
         addChipCap(wearRoot, 0, 1.52, .22, 1);
@@ -978,6 +1102,7 @@ export async function create3D(canvas, hooks) {
       });
       wearLegs.forEach((w, i) => {
         if (shape === 'boot') box(.28, .22, .3, sm, 0, -.58, .02, w);
+        if (look.cuff) box(.32, .1, .34, std(look.cuff, { roughness: .95, metalness: 0 }), 0, -.46, .02, w);
         if (look.color2 && shape !== 'sneaker') box(.27, .03, .4, std(look.color2, { roughness: .4, metalness: look.metal || .3 }), 0, -.79, .05, w);
         if (shape === 'sneaker') box(.3, .04, .44, std(look.color2 || 0xf2f5fb, { roughness: .7 }), 0, -.8, .06, w);
         if (look.pattern === 'yageo') {
@@ -990,7 +1115,8 @@ export async function create3D(canvas, hooks) {
     }
 
     const hat = it('hat');
-    if (hat && !xmasActive()) {
+    if (cHat) costumeHat(cHat.look);
+    else if (hat && !xmasActive()) {
       const look = hat.look || {}, hm = lookMat(look);
       const sh = look.shape || 'bowler';
       if (sh === 'candle' || look.pattern === 'tsmc' && sh === 'candle') {
@@ -1054,7 +1180,7 @@ export async function create3D(canvas, hooks) {
     }
 
     // 耶誕期間：頭上改戴暖金／奶油聖誕帽（取代原帽子顯示；眼鏡保留；不改擁有資料）
-    if (xmasActive()) {
+    if (xmasActive() && !cHat) {
       applyXmasHat(wearHead, { keep, std, cyl, box });
       // 聖誕帽會清掉 wearHead，眼鏡需重畫
       const glasses2 = it('glasses');
@@ -1072,7 +1198,7 @@ export async function create3D(canvas, hooks) {
     }
 
     const horns = it('horns');
-    if (horns) {
+    if (horns && !(cHat && cHat.look.hideHorns)) {
       const hm = lookMat(horns.look || {}, { metalness: horns.look?.metal ?? 1, roughness: .25, envMapIntensity: 1.1 });
       [-1, 1].forEach(s => { const hb = cyl(.07, .1, .28, 6, hm, s * .38, .3, 0, wearHead); hb.rotation.z = s * -1.1; const ht = cyl(.01, .07, .3, 6, hm, s * .55, .48, 0, wearHead); ht.rotation.z = s * -.35; });
     }

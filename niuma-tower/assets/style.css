@@ -746,3 +746,8 @@ body.uk-lowmotion .od-fw-cap--on{opacity:.9}
 body.uk-lowmotion #btnStart.is-loading::before{animation:none!important;display:none}
 body.uk-lowmotion #btnStart .btn-progress::after{transition:none!important}
 body.uk-lowmotion #btnStart.is-ready{animation:none!important}
+/* 耶誕限定套裝（暖金／奶油，避開行情紅綠） */
+.shop-badge.xmas{background:rgba(226,185,94,.18);color:#ffe6a8;box-shadow:inset 0 0 0 1px rgba(226,185,94,.5)}
+.shop-item.xmas{box-shadow:inset 0 0 0 1px rgba(226,185,94,.35);background:linear-gradient(180deg,rgba(255,240,205,.08),rgba(255,255,255,.03))}
+.shop-item.xmas.on{box-shadow:inset 0 0 0 1px var(--gold),0 0 16px rgba(255,200,90,.25)}
+.shop-desc{margin:0;font-size:.74rem;line-height:1.4;color:rgba(255,246,224,.72);overflow-wrap:anywhere}
