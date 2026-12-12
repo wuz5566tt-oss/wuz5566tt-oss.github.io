@@ -5,7 +5,7 @@
 // （3D 繪製、手機分頁節流）來不及排程而卡頓。預設 H 帶 assets/audio 裡的小 mp3，
 // 其他 ?music= 主題則用 OfflineAudioContext 預先算好。
 import { fxBytes } from './fxpack.js';
-import { xmasActive } from './xmas.js?v=20261212a';
+import { xmasActive } from './xmas.js?v=20261212b';
 let ctx = null, master = null, timer = null, on = false, gestureHook = null, nextT = 0, phrase = 0;
 let loopBuf = null, loopSrc = null, bakePromise = null;
 

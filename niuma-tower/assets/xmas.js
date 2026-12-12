@@ -65,15 +65,16 @@ function pointsMat({ map, size, fall = 0, tw = 0, opacity = 1, additive = true, 
         if (uFall > 0.0) {
           float sp = 0.55 + fract(aPhase * 7.13) * 0.5;
           p.y = uOrigin.y + mod(p.y - uOrigin.y - uTime * sp * uFall, uBox.y);
-          p.x += sin(uTime * 0.6 + aPhase * 6.28) * 0.35;
-          p.z += cos(uTime * 0.5 + aPhase * 4.1) * 0.25;
+          p.x += sin(uTime * 0.6 + aPhase * 6.28) * 0.55 + sin(uTime * 0.23 + p.y * 0.35) * 0.6;
+          p.z += cos(uTime * 0.5 + aPhase * 4.1) * 0.35;
         }
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         float tw = 1.0 - uTw * (0.5 + 0.5 * sin(uTime * (1.6 + fract(aPhase * 3.7) * 2.2) + aPhase * 40.0));
         vA = mix(0.55, 1.0, tw);
         vCol = aColor;
-        gl_PointSize = clamp(uSize * uScale / max(0.5, -mv.z), 1.0, 48.0);
+        float sz = uFall > 0.0 ? uSize * (0.55 + fract(aPhase * 13.7) * 0.9) : uSize;
+        gl_PointSize = clamp(sz * uScale / max(0.5, -mv.z), 1.0, 56.0);
       }`,
     fragmentShader: `
       uniform sampler2D uMap; uniform float uOpacity, uGain;
@@ -407,6 +408,178 @@ export function installXmas(ctx) {
     });
   }
 
+  /* 4b) 大門耶誕佈置（v7）：大紅絲絨蝴蝶結＋金邊、門口兩條松枝燈串垂掛、金柱燈串螺旋、柱上花圈。
+        紅／綠只用在 3D 建築裝飾，離樓名上方行情跑馬燈很遠（蝴蝶結頂 y≈5.3，行情帶 y≈8 以上）。 */
+  const facadeDecor = new THREE.Group(); facadeDecor.name = 'xmasFacadeDecor'; root.add(facadeDecor);
+  const fBulbs = [];
+  {
+    const addBulb = (x, y, z) => fBulbs.push(x, y, z); // 門口燈串放自己的點雲，進大樓跟著佈置一起隱藏
+    const velvet = keep(new THREE.MeshPhysicalMaterial({ color: 0xb81424, roughness: 0.5, metalness: 0.0, sheen: 1.0, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xff6a78), clearcoat: 0.25, clearcoatRoughness: 0.45, emissive: 0x4a0610, emissiveIntensity: 0.55, side: THREE.DoubleSide }));
+    const velvetHi = keep(new THREE.MeshPhysicalMaterial({ color: 0xd91e32, roughness: 0.42, sheen: 1.0, sheenRoughness: 0.3, sheenColor: new THREE.Color(0xff8a90), emissive: 0x5a0812, emissiveIntensity: 0.6, side: THREE.DoubleSide }));
+    const goldTrim = keep(new THREE.MeshStandardMaterial({ color: 0xf5d07a, metalness: 0.85, roughness: 0.26, emissive: 0x6a4808, emissiveIntensity: 0.7 }));
+    const pine = keep(new THREE.MeshStandardMaterial({ color: 0x1f4f2e, roughness: 0.85, metalness: 0.0, emissive: 0x0a1a0e, emissiveIntensity: 0.5 }));
+    const BOW = new THREE.Vector3(0, 3.95, 3.98);
+    const bow = new THREE.Group(); bow.name = 'xmasGiantBow'; bow.position.copy(BOW); bow.scale.setScalar(phone ? 1.3 : 1.25); facadeDecor.add(bow);
+    // 兩個蓬鬆蝴蝶耳：扁圓環＋內外金邊滾條
+    const loopGeo = keep(new THREE.TorusGeometry(0.72, 0.27, 14, 40));
+    const pipeOut = keep(new THREE.TorusGeometry(0.72 + 0.255, 0.035, 6, 48));
+    const pipeIn = keep(new THREE.TorusGeometry(0.72 - 0.255, 0.03, 6, 40));
+    [-1, 1].forEach((s) => {
+      const lg = new THREE.Group(); lg.position.set(s * 0.98, 0.12, 0); lg.rotation.set(0, s * -0.35, s * 0.22); lg.scale.set(1.38, 0.86, 0.5); bow.add(lg);
+      lg.add(new THREE.Mesh(loopGeo, s < 0 ? velvet : velvetHi));
+      const po = new THREE.Mesh(pipeOut, goldTrim); po.position.z = 0.12; lg.add(po);
+      const pi = new THREE.Mesh(pipeIn, goldTrim); pi.position.z = 0.12; lg.add(pi);
+      // 內摺陰影：小一點的深紅環往後
+      const fold = new THREE.Mesh(keep(new THREE.TorusGeometry(0.3, 0.3, 10, 28)), velvet); fold.scale.z = 0.6; fold.position.set(-s * 0.08, -0.02, -0.1); lg.add(fold);
+    });
+    // 中央結＋金色束帶＋小金鈴
+    const knot = new THREE.Mesh(keep(new THREE.SphereGeometry(0.4, 24, 18)), velvetHi); knot.scale.set(0.95, 1.0, 0.72); knot.position.z = 0.08; bow.add(knot);
+    const band = new THREE.Mesh(keep(new THREE.TorusGeometry(0.36, 0.05, 8, 32)), goldTrim); band.rotation.y = Math.PI / 2; band.scale.set(1, 1.05, 0.9); band.position.z = 0.1; bow.add(band);
+    const bellGeo = keep(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62));
+    [-0.16, 0.16].forEach((bx) => { const b = new THREE.Mesh(bellGeo, goldTrim); b.position.set(bx, -0.5, 0.32); bow.add(b); });
+    // 兩條垂墜緞帶尾巴：彎曲 S 形，尾端 V 字剪口，兩側金邊
+    const tailCurve = (s, v) => new THREE.Vector3(s * (0.22 + v * 0.95 + Math.sin(v * 3.4) * 0.16), -0.25 - v * 2.05, 0.05 + Math.sin(v * 4.2 + 0.6) * 0.14);
+    [-1, 1].forEach((s) => {
+      const segs = 28, wid = 0.5;
+      const pos = [], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const v = i / segs, c = tailCurve(s, v);
+        const tw = Math.sin(v * 3.0 + (s > 0 ? 0.8 : 0)) * 0.5; // 緞帶扭轉
+        const hw = wid / 2 * (1 - v * 0.12);
+        const dx = Math.cos(tw) * hw, dz = Math.sin(tw) * hw;
+        const notch = i === segs ? 0.22 : 0;
+        pos.push(c.x - dx, c.y, c.z - dz,  c.x, c.y + notch, c.z,  c.x + dx, c.y, c.z + dz);
+        if (i < segs) { const a = i * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
+      }
+      const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals();
+      bow.add(new THREE.Mesh(keep(tg), s < 0 ? velvet : velvetHi));
+      [0, 2].forEach((e) => {
+        const ep = []; for (let i = 0; i <= segs; i++) { const k = (i * 3 + e) * 3; ep.push(new THREE.Vector3(pos[k], pos[k + 1], pos[k + 2] + 0.01)); }
+        bow.add(new THREE.Mesh(keep(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep), 40, 0.026, 5, false)), goldTrim));
+      });
+    });
+    // 暖光襯底（取代實體燈，避免全場重編譯著色器）
+    const haloMat = keep(new THREE.SpriteMaterial({ map: disc, color: 0xffc77a, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const halo = new THREE.Sprite(haloMat); halo.scale.set(6.2, 4.2, 1); halo.position.set(0, -0.2, -0.35); bow.add(halo);
+
+    // 門口松枝燈串：柱頂 → 中央（蝴蝶結上方）兩段垂弧
+    const swag = (a, b, sag) => { const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(new THREE.Vector3(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * sag, a.z + (b.z - a.z) * u + Math.sin(u * Math.PI) * 0.12)); } return pts; };
+    const sw = [swag(new THREE.Vector3(-4.35, 5.55, 3.85), new THREE.Vector3(0, 5.55, 4.0), 0.42), swag(new THREE.Vector3(0, 5.55, 4.0), new THREE.Vector3(4.35, 5.55, 3.85), 0.42)];
+    const tuftG = keep(new THREE.IcosahedronGeometry(0.15, 0));
+    const tufts = [];
+    sw.forEach((pts) => {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      facadeDecor.add(new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 60, 0.11, 7, false)), pine));
+      for (let i = 0; i <= 60; i++) { const p = curve.getPoint(i / 60); tufts.push(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.14, (Math.random() - 0.5) * 0.12))); }
+      for (let i = 0; i <= 34; i++) { const p = curve.getPoint(i / 34); addBulb(p.x, p.y - 0.06, p.z + 0.14); }
+      for (let i = 1; i < 8; i++) { const p = curve.getPoint(i / 8); const ball = new THREE.Mesh(keep(new THREE.SphereGeometry(0.1, 10, 8)), goldTrim); ball.position.set(p.x, p.y - 0.2, p.z + 0.05); facadeDecor.add(ball); }
+    });
+    const tim = new THREE.InstancedMesh(tuftG, pine, tufts.length); const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    tufts.forEach((p, i) => { e.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.setFromEuler(e); mm.compose(p, q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + Math.random() * 0.5)); tim.setMatrixAt(i, mm); });
+    tim.instanceMatrix.needsUpdate = true; tim.frustumCulled = false; facadeDecor.add(tim);
+
+    // 金柱燈串螺旋（跟金緞帶反向）＋柱上花圈（松枝＋金珠＋小紅蝴蝶結＋金鈴）
+    [-4.35, 4.35].forEach((x) => {
+      const n = high ? 90 : 60;
+      for (let i = 0; i < n; i++) { const u = i / n, a = -u * Math.PI * 2 * 4 * Math.sign(x) + 1.2; addBulb(x + Math.cos(a) * 0.4, 0.45 + u * 5.1, 3.45 + Math.sin(a) * 0.4); }
+      const wr = new THREE.Group(); wr.name = 'xmasWreath'; wr.position.set(x, 3.05, 3.97); facadeDecor.add(wr);
+      wr.add(new THREE.Mesh(keep(new THREE.TorusGeometry(0.52, 0.17, 10, 30)), pine));
+      const wt = []; for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; wt.push(new THREE.Vector3(Math.cos(a) * (0.52 + (Math.random() - 0.5) * 0.18), Math.sin(a) * (0.52 + (Math.random() - 0.5) * 0.18), 0.08 + Math.random() * 0.06)); }
+      const wim = new THREE.InstancedMesh(tuftG, pine, wt.length);
+      wt.forEach((p, i) => { e.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); q.setFromEuler(e); mm.compose(p, q, new THREE.Vector3(1, 1, 1)); wim.setMatrixAt(i, mm); });
+      wim.instanceMatrix.needsUpdate = true; wim.frustumCulled = false; wr.add(wim);
+      for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3; const b = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 8, 6)), goldTrim); b.position.set(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.22); wr.add(b); }
+      const wb = new THREE.Group(); wb.position.set(0, -0.55, 0.22); wr.add(wb);
+      [-1, 1].forEach((s) => { const l = new THREE.Mesh(keep(new THREE.TorusGeometry(0.15, 0.06, 8, 18)), velvetHi); l.scale.set(1.3, 0.8, 0.6); l.position.x = s * 0.17; wb.add(l); });
+      wb.add(new THREE.Mesh(keep(new THREE.SphereGeometry(0.075, 10, 8)), velvet));
+      const bl = new THREE.Mesh(bellGeo, goldTrim); bl.position.set(0, -0.15, 0.02); wb.add(bl);
+      // 柱頭積雪
+      const cap = new THREE.Mesh(keep(new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0xdde6f0, emissiveIntensity: 0.35 })));
+      cap.scale.set(1, 0.35, 1); cap.position.set(x, 5.62, 3.45); facadeDecor.add(cap);
+    });
+  }
+
+  /* 4c) 落地窗耶誕佈置（v8）：1 樓正面落地玻璃（z≈0，x∈[-9,-1.6]∪[1.6,9]，高 0~6.6；門上方中段 y 3.4~6.6）。
+        屬於建築玻璃本身，從廣場和大廳裡面都看得到（不跟雪／耶誕老人一起在室內隱藏）。只用暖金／奶油／白，不用紅綠。 */
+  const winDecor = new THREE.Group(); winDecor.name = 'xmasWindowDecor'; root.add(winDecor);
+  const winSway = [];
+  {
+    const GH = 6.6, TOPY = GH - 0.06;
+    const BAYS = [[-9, -8], [-8, -5.4], [-5.4, -2.8], [-2.8, -1.6], [1.6, 2.4], [2.4, 5], [5, 7.6], [7.6, 9]];
+    // 垂墜暖光燈串（點光）：每個窗格每 0.42 一條，長短錯落；頂端一條橫串
+    const wp = [], wc = [], wph = [];
+    const addW = (x, y, z) => { const c = WARM[(wp.length / 3) % 3 | 0]; wp.push(x, y, z); wc.push(c.r, c.g, c.b); wph.push(Math.random()); };
+    const threads = [];
+    const strandsOf = (x0, x1, yTop) => {
+      const n = Math.max(2, Math.round((x1 - x0) / 0.62));
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + (x1 - x0) * (i + 0.5) / (n + 1) + 0.0;
+        const len = 1.0 + (0.5 + 0.5 * Math.sin(i * 2.3 + x * 1.7)) * 1.5 + (i % 3 === 0 ? 0.5 : 0);
+        const m = Math.floor(len / 0.26);
+        threads.push(x, yTop, 0.0, x, yTop - len, 0.0);
+        for (let k = 1; k <= m; k++) addW(x, yTop - k * 0.26, 0.0);
+      }
+    };
+    BAYS.forEach(([a, b]) => { strandsOf(a + 0.05, b - 0.05, TOPY); for (let x = a; x <= b; x += 0.24) addW(x, TOPY - 0.02 - Math.sin((x - a) / (b - a) * Math.PI) * 0.08, 0.0); });
+    strandsOf(-1.5, 1.5, GH - 0.06 > 0 ? TOPY : TOPY); // 門上方中段（頂端同高，長度被 3.4 以下的門框限制：只垂到約 4 以上）
+    // 吊飾：雪花／星星掛在細線上，高低錯落
+    const flakeTex = (hex) => keep(cv(128, 128, (g, w, h) => {
+      g.translate(w / 2, h / 2); g.strokeStyle = hex; g.fillStyle = hex; g.lineCap = 'round'; g.shadowColor = hex; g.shadowBlur = 8;
+      for (let i = 0; i < 6; i++) {
+        g.save(); g.rotate(i * Math.PI / 3); g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -54); g.stroke();
+        g.lineWidth = 4; [[-26, 15], [-40, 11]].forEach(([y, l]) => { g.beginPath(); g.moveTo(0, y); g.lineTo(-l, y - l * 0.8); g.moveTo(0, y); g.lineTo(l, y - l * 0.8); g.stroke(); });
+        g.restore();
+      }
+      g.beginPath(); g.arc(0, 0, 8, 0, 6.283); g.fill();
+    }));
+    const flakeMats = [0xf5d07a, 0xfff1cf, 0xffffff].map((c) => { const t = flakeTex('#' + c.toString(16).padStart(6, '0')); return keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false })); });
+    const flakeGeo = keep(new THREE.PlaneGeometry(1, 1));
+    const starMat = [treeGold, treeCream];
+    let oi = 0;
+    BAYS.forEach(([a, b], bi) => {
+      const n = Math.max(1, Math.round((b - a) / 1.1));
+      for (let i = 0; i < n; i++) {
+        const x = a + (b - a) * (i + 0.5) / n + (((bi * 7 + i * 3) % 5) - 2) * 0.06;
+        const drop = 0.6 + ((bi * 5 + i * 11) % 7) * 0.32; // 0.6 ~ 2.5
+        const kind = (oi++) % 3; // 0 雪花、1 星星、2 雪花
+        const sz = kind === 1 ? 0.3 : 0.42 + ((oi * 3) % 4) * 0.08;
+        const y = TOPY - drop;
+        const g = new THREE.Group(); g.position.set(x + 0.14, y, 0.0); winDecor.add(g);
+        threads.push(x + 0.14, TOPY, 0.0, x + 0.14, y + sz * 0.5, 0.0);
+        if (kind === 1) { const s = new THREE.Mesh(starGeo, starMat[oi % 2]); s.scale.setScalar(sz / 0.38 * 0.5 + 0.0); s.position.y = -0.1; g.add(s); const h = new THREE.Sprite(starHaloMat); h.scale.set(sz * 2.2, sz * 2.2, 1); g.add(h); }
+        else { const f = new THREE.Mesh(flakeGeo, flakeMats[oi % 3]); f.scale.set(sz, sz, 1); f.position.y = -sz * 0.5; g.add(f); }
+        winSway.push({ g, ph: Math.random() * 6.28, amp: 0.25 + Math.random() * 0.2 });
+      }
+    });
+    // 線（金色細線）
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(threads, 3));
+    const lines = new THREE.LineSegments(keep(tg), keep(new THREE.LineBasicMaterial({ color: 0xf1d48c, transparent: true, opacity: 0.55, fog: false }))); lines.frustumCulled = false; lines.renderOrder = 5; winDecor.add(lines);
+    // 點光
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute('aColor', new THREE.Float32BufferAttribute(wc, 3)); wg.setAttribute('aPhase', new THREE.Float32BufferAttribute(wph, 1));
+    var winMat = keep(pointsMat({ map: disc, size: 0.15, tw: 0.8, opacity: 1, gain: 1.6 }));
+    const wpts = new THREE.Points(keep(wg), winMat); wpts.frustumCulled = false; wpts.renderOrder = 6; wpts.name = 'xmasWindowLights'; winDecor.add(wpts);
+    // 窗角霜花貼花：半透明白色冰霜＋雪花，貼在玻璃四角（兩面都看得到），不遮中間視線
+    const frostTex = keep(cv(256, 256, (g, w, h) => {
+      g.translate(0, h); g.scale(1, -1); // 讓圖案的原點落在貼花平面的左下角（貼到玻璃角落）
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.95);
+      gr.addColorStop(0, 'rgba(255,255,255,0.78)'); gr.addColorStop(0.35, 'rgba(235,246,255,0.36)'); gr.addColorStop(0.7, 'rgba(235,246,255,0.1)'); gr.addColorStop(1, 'rgba(235,246,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineCap = 'round';
+      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI / 2, l = 40 + Math.random() * 150; g.lineWidth = 0.8 + Math.random() * 1.4; g.beginPath(); g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); g.lineTo(Math.cos(a) * l, Math.sin(a) * l); g.stroke();
+        const bx = Math.cos(a) * l * 0.55, by = Math.sin(a) * l * 0.55; [-0.6, 0.6].forEach((d) => { g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + Math.cos(a + d) * 22, by + Math.sin(a + d) * 22); g.stroke(); }); }
+      g.save(); g.translate(78, 78); g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 3;
+      for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -34); g.moveTo(0, -20); g.lineTo(-9, -29); g.moveTo(0, -20); g.lineTo(9, -29); g.stroke(); g.restore(); }
+      g.restore();
+    }));
+    const frostMat = keep(new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
+    const frostGeo = keep(new THREE.PlaneGeometry(1, 1)); frostGeo.translate(0.5, 0.5, 0); // 原點在左下角
+    const corner = (x, y, sx, sy, size) => { const m = new THREE.Mesh(frostGeo, frostMat); m.scale.set(sx * size, sy * size, 1); m.position.set(x, y, 0.0); m.renderOrder = 4; winDecor.add(m); };
+    const S = phone ? 2.2 : 2.5;
+    [[-9, -1.6], [1.6, 9]].forEach(([a, b]) => { corner(a, 0, 1, 1, S); corner(b, 0, -1, 1, S); corner(a, GH, 1, -1, S); corner(b, GH, -1, -1, S); });
+    corner(-1.6, GH, 1, -1, 1.6); corner(1.6, GH, -1, -1, 1.6);
+  }
+
   const bulbGeo = new THREE.BufferGeometry();
   const nB = bulbs.length / 3;
   const bCol = new Float32Array(nB * 3), bPh = new Float32Array(nB);
@@ -416,18 +589,31 @@ export function installXmas(ctx) {
   bulbGeo.setAttribute('aPhase', new THREE.BufferAttribute(bPh, 1));
   const bulbMat = keep(pointsMat({ map: disc, size: 0.42, tw: 0.8, opacity: 1, gain: 2.6 }));
   const bulbPts = new THREE.Points(keep(bulbGeo), bulbMat); bulbPts.frustumCulled = false; bulbPts.renderOrder = 6; bulbPts.name = 'xmasLights'; root.add(bulbPts);
+  {
+    const nF = fBulbs.length / 3, fc = new Float32Array(nF * 3), fp = new Float32Array(nF);
+    for (let i = 0; i < nF; i++) { const c = WARM[i % 3]; fc.set([c.r, c.g, c.b], i * 3); fp[i] = Math.random(); }
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(fBulbs, 3)); fg.setAttribute('aColor', new THREE.BufferAttribute(fc, 3)); fg.setAttribute('aPhase', new THREE.BufferAttribute(fp, 1));
+    const fpts = new THREE.Points(keep(fg), bulbMat); fpts.frustumCulled = false; fpts.renderOrder = 6; fpts.name = 'xmasFacadeLights'; facadeDecor.add(fpts);
+  }
 
-  /* 5) 細雪：電腦 900、手機 360；低動態不顯示 */
-  const nS = high ? 900 : mid ? 360 : 0;
-  let snow = null;
-  if (nS) {
-    const p = new Float32Array(nS * 3), c = new Float32Array(nS * 3), ph = new Float32Array(nS);
-    for (let i = 0; i < nS; i++) { p.set([-32 + Math.random() * 64, Math.random() * 24, 3.5 + Math.random() * 36], i * 3); c.set([1, 1, 1], i * 3); ph[i] = Math.random(); }
+  /* 5) 大雪紛飛（v7）：三層——遠中景密雪＋近鏡頭大雪片（柔光、隨風打旋、少量閃光）；低動態不顯示 */
+  const snowLayers = [];
+  function makeSnow(n, x0, x1, y0, y1, z0, z1, size, opacity, name, tw) {
+    const p = new Float32Array(n * 3), c = new Float32Array(n * 3), ph = new Float32Array(n);
+    for (let i = 0; i < n; i++) { p.set([x0 + Math.random() * (x1 - x0), y0 + Math.random() * (y1 - y0), z0 + Math.random() * (z1 - z0)], i * 3); const w = 0.92 + Math.random() * 0.08; c.set([w, w, 1], i * 3); ph[i] = Math.random(); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aColor', new THREE.BufferAttribute(c, 3)); g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-    const m = keep(pointsMat({ map: disc, size: phone ? 0.07 : 0.06, fall: 1.1, tw: 0, opacity: 0.85, additive: false }));
-    snow = new THREE.Points(keep(g), m); snow.frustumCulled = false; snow.renderOrder = 7; snow.name = 'xmasSnow'; root.add(snow);
+    const m = keep(pointsMat({ map: disc, size, fall: 1.15, tw, opacity, additive: false, gain: 1.15 }));
+    m.uniforms.uBox.value.set(x1 - x0, y1 - y0, z1 - z0); m.uniforms.uOrigin.value.set(x0, y0, z0);
+    const s = new THREE.Points(keep(g), m); s.frustumCulled = false; s.renderOrder = 7; s.name = name; root.add(s); snowLayers.push(s);
+    return s;
   }
+  const nS = high ? 4200 : mid ? 2400 : 700;
+  makeSnow(Math.round(nS * 0.55), -40, 40, 0, 34, -30, 12, phone ? 0.17 : 0.15, 0.95, 'xmasSnowFar', 0.25);
+  makeSnow(Math.round(nS * 0.32), -22, 22, 0, 22, 6, 30, phone ? 0.19 : 0.17, 1.0, 'xmasSnow', 0.2);
+  makeSnow(Math.round(nS * 0.13), -9, 9, 0, 16, 26, 44, phone ? 0.26 : 0.24, 0.9, 'xmasSnowNear', 0.1);
+  const setSnowVis = (v) => snowLayers.forEach((s) => { s.visible = v; });
 
   /* 6) 地面薄霜：極淡、步道壓在霜之上；中間留空讓彩虹路清楚 */
   {
@@ -657,7 +843,7 @@ export function installXmas(ctx) {
   // 側傾（roll）跟著左右速度、俯仰（pitch）跟著上下速度 → 轉彎時往彎內傾、上升時前端抬高。
   const SANTA_FLOAT = {
     land: { w: 0.62, side: 0.050, sideBias: -0.004, up: 0.030, upBias: -0.020, bank: 2.4, bankMax: 0.11, pitchK: 1.9, pitchMax: 0.10 },
-    port: { w: 0.62, side: 0.034, sideBias: -0.136, up: 0.027, upBias: -0.004, bank: 2.4, bankMax: 0.10, pitchK: 1.9, pitchMax: 0.09 },
+    port: { w: 0.62, side: 0.034, sideBias: -0.136, up: 0.027, upBias: 0.036, bank: 2.4, bankMax: 0.10, pitchK: 1.9, pitchMax: 0.09 },
   };
   function santaFloat(portrait) {
     if (!motion) return { up: 0, side: 0, pitch: 0, roll: 0 };
@@ -744,8 +930,8 @@ export function installXmas(ctx) {
   try { if (document.body.classList.contains('uk-lowmotion')) motion = false; } catch (e) { /* ignore */ }
   function setMotion(on) {
     motion = !!on;
-    bulbMat.uniforms.uTw.value = motion ? 0.8 : 0;
-    if (snow) snow.visible = motion;
+    bulbMat.uniforms.uTw.value = motion ? 0.8 : 0; winMat.uniforms.uTw.value = motion ? 0.8 : 0;
+    setSnowVis(motion);
   }
   setMotion(motion);
 
@@ -753,17 +939,17 @@ export function installXmas(ctx) {
   let santaHidden = false;
   function tick(dt, state) {
     if (motion) t += dt;
-    bulbMat.uniforms.uTime.value = t;
-    if (snow) snow.material.uniforms.uTime.value = t;
+    bulbMat.uniforms.uTime.value = t; winMat.uniforms.uTime.value = t;
+    winSway.forEach((w) => { w.g.rotation.z = motion ? Math.sin(t * 0.9 + w.ph) * 0.08 : 0; w.g.rotation.y = motion ? Math.sin(t * 0.6 + w.ph) * w.amp : 0; });
+    snowLayers.forEach((s) => { s.material.uniforms.uTime.value = t; });
     const pr = renderer ? renderer.getPixelRatio() : 1, hpx = (renderer && renderer.domElement && renderer.domElement.height) || 800;
     const scale = hpx * 0.5 / Math.tan(THREE.MathUtils.degToRad((camera && camera.fov) || 50) / 2) / Math.max(1, pr) * pr;
-    bulbMat.uniforms.uScale.value = scale; if (snow) snow.material.uniforms.uScale.value = scale;
+    bulbMat.uniforms.uScale.value = scale; winMat.uniforms.uScale.value = scale; snowLayers.forEach((s) => { s.material.uniforms.uScale.value = scale; });
     if (camera) beams.forEach((b) => { b.rotation.y = Math.atan2(camera.position.x - b.position.x, camera.position.z - b.position.z); });
     const m = state && state.mode;
     const outside = !!(state && state.outdoor) || m === 'intro' || m === 'circle' || m === 'orbit' || m === 'ride';
     if (renderer && dressing.visible && outside) renderer.toneMappingExposure *= 0.92;
     if (warm0 != null) grade.uniforms.uWarm.value = outside ? 0.15 : warm0;
-    if (snow) snow.visible = motion && (outside || (camera && camera.position.z > 3));
     beams.forEach((b) => { b.visible = !camera || camera.position.z > -10; });
     if (atmos && atmos.uniforms) {
       const u = atmos.uniforms;
@@ -778,6 +964,9 @@ export function installXmas(ctx) {
     const wasHidden = santaHidden;
     santaHidden = !(cine || outdoorNow);
     sleigh.visible = !santaHidden;
+    // 大雪與大門佈置只在戶外（落地頁＋廣場）；進大樓（大廳／任何樓層）完全不下雪
+    setSnowVis(motion && !santaHidden);
+    facadeDecor.visible = !santaHidden;
     if (santaHidden && !wasHidden) {
       // 剛進大樓：清掉還在飄的小禮物
       for (let i = gifts.length - 1; i >= 0; i--) { try { gifts[i].mesh.removeFromParent(); } catch (e) {} gifts.splice(i, 1); }
@@ -848,7 +1037,7 @@ export function installXmas(ctx) {
   }
   function info() {
     return {
-      active: true, bulbs: nB, snow: nS, snowVisible: !!(snow && snow.visible), motion,
+      active: true, bulbs: nB, snow: nS, snowVisible: snowLayers.some((s) => s.visible), decorVisible: facadeDecor.visible, winVisible: winDecor.visible, motion,
       tree: TREE.toArray(), treeScale: TREE_SCALE, santa: sleigh.position.toArray(), gifts: gifts.length,
       santaBox: (() => { root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(sleigh); return { min: b.min.toArray(), max: b.max.toArray(), center: b.getCenter(new THREE.Vector3()).toArray() }; })(),
       cam: camera ? { pos: camera.position.toArray(), fov: camera.fov, aspect: camera.aspect } : null,
