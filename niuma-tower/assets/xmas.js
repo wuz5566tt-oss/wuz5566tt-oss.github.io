@@ -443,7 +443,7 @@ export function installXmas(ctx) {
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
     }));
     mask.colorSpace = THREE.NoColorSpace;
-    const fm = keep(new THREE.MeshBasicMaterial({ map: tex, alphaMap: mask, color: 0xf4f1ea, transparent: true, opacity: phone ? 0.22 : 0.38, depthWrite: false, fog: true,
+    const fm = keep(new THREE.MeshBasicMaterial({ map: tex, alphaMap: mask, color: 0xf4f1ea, transparent: true, opacity: phone ? 0.12 : 0.2, depthWrite: false, fog: true,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     const frost = new THREE.Mesh(keep(new THREE.PlaneGeometry(90, 70)), fm);
     frost.rotation.x = -Math.PI / 2; frost.position.set(0, 0.035, 14); frost.renderOrder = 1; frost.name = 'xmasFrost'; root.add(frost);
