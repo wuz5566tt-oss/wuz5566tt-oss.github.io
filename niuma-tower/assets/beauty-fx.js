@@ -10,6 +10,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { fxUrl } from './fxpack.js';
+import { installFinCity } from './fin-city.js?v=20261213b';
 import { installXmas } from './xmas.js?v=20261212c';
 
 const BASE = new URL('./fx/', import.meta.url).href;
@@ -1608,6 +1609,10 @@ export async function installBeautyFx(ctx) {
     for (let i = 0; i < v2Ticks.length; i++) v2Ticks[i](t);
   }
 
+  /* ----- 金融城街景：濕亮大道、天際線招牌、高架橋、NPC 與車流（掛在 dressing，室內自動隱藏） ----- */
+  let finCity = null;
+  if (!isCyber) { try { finCity = installFinCity({ dressing, high, mid, fxU, streetClassic }); } catch (e) { console.warn('金融城街景載入失敗', e); } }
+
   /* ----- 花材 v3：彎曲杯狀幾何＋逆光透光（次表面感）＋邊緣光 ----- */
   function translucent(mat, { trans = 0.9, rim = 0.35, glow = 0.10, sway = 0 } = {}) {
     mat.onBeforeCompile = (shader) => {
@@ -2937,6 +2942,7 @@ export async function installBeautyFx(ctx) {
 
     waterU.uTime.value = tAll;
     vista2Tick(tAll);
+    if (finCity) finCity.tick(tAll);
     if (waterSwirl) waterSwirl.offset.set(tAll * 0.006, tAll * 0.003);
     if (causticsTex) causticsTex.offset.set(tAll * 0.02, tAll * 0.014);
     swirlMat.opacity = 0.36 + Math.sin(tAll * 0.25) * 0.05;
