@@ -2197,7 +2197,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js?v=20261213b');
+  const m = await import('./scene3d.js?v=20261213c');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;
