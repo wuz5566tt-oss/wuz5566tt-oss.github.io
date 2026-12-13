@@ -141,7 +141,7 @@ class AtmospherePass extends Pass {
 const FinalGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uSat: { value: 1.3 }, uWarm: { value: 0.035 }, uVig: { value: 0.36 },
+    uSat: { value: 1.3 }, uWarm: { value: 0.05 }, uVig: { value: 0.36 },
     uGrain: { value: 0.035 }, uCA: { value: 0.0014 }, uTime: { value: 0 },
     uSoft: { value: 0.05 }, uRes: { value: new THREE.Vector2(1280, 720) },
   },
@@ -261,8 +261,9 @@ export async function installBeautyFx(ctx) {
   [barkMap, barkNrm].forEach((t) => { if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; } });
 
   /* 太陽方位：預設放在場景左前上方（逆光／側逆光），讓花瓣透光、樹縫出神光。?sun=角度 可調。 */
-  const sunAz = THREE.MathUtils.degToRad(parseFloat(params.get('sun')) || -128);
-  const sunEl = THREE.MathUtils.degToRad(48);   // 與 HDRI 太陽仰角一致
+  const sunAz = THREE.MathUtils.degToRad(parseFloat(params.get('sun')) || -122);
+  const sunEl = THREE.MathUtils.degToRad(parseFloat(params.get('sunel')) || 17);   // 黃金時刻低角度夕陽（HDRI 只剩雲層細節）
+  const hdrSunDir = new THREE.Vector3(Math.cos(sunAz) * Math.cos(THREE.MathUtils.degToRad(48)), Math.sin(THREE.MathUtils.degToRad(48)), Math.sin(sunAz) * Math.cos(THREE.MathUtils.degToRad(48))).normalize();
   const sunDirW = new THREE.Vector3(Math.cos(sunAz) * Math.cos(sunEl), Math.sin(sunEl), Math.sin(sunAz) * Math.cos(sunEl)).normalize();
   const sunWorld = sunDirW.clone().multiplyScalar(104);
   const fxU = {
@@ -272,6 +273,39 @@ export async function installBeautyFx(ctx) {
   };
 
   let hdrTex = null, hdrEnv = null, skyDome = null;
+  /* 黃金時刻天空：地平線桃金 → 杏橘 → 玫瑰暮色 → 深藍紫天頂；低角度夕陽盤＋暖霾；雲層沿用 HDRI 的雲形但重新上色 */
+  const f3 = (v) => v.x.toFixed(5) + ',' + v.y.toFixed(5) + ',' + v.z.toFixed(5);
+  const sunsetSkyPatch = (sh) => {
+    sh.vertexShader = 'varying vec3 vWd;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWd = (modelMatrix * vec4(transformed, 1.0)).xyz - cameraPosition;');
+    sh.fragmentShader = 'varying vec3 vWd;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 c0 = diffuseColor.rgb;
+        vec3 d = normalize(vWd);
+        vec3 sd = vec3(${f3(sunDirW)});
+        vec3 od = vec3(${f3(hdrSunDir)});
+        float h = d.y;
+        float hp = pow(clamp(h, 0.0, 1.0), 0.55);
+        vec3 cHor = vec3(1.00, 0.68, 0.42);
+        vec3 cLow = vec3(0.98, 0.60, 0.48);
+        vec3 cRose = vec3(0.62, 0.36, 0.52);
+        vec3 cZen = vec3(0.12, 0.16, 0.40);
+        vec3 sky = mix(cHor, cLow, smoothstep(0.0, 0.18, hp));
+        sky = mix(sky, cRose, smoothstep(0.15, 0.50, hp));
+        sky = mix(sky, cZen, smoothstep(0.42, 0.95, hp));
+        float mu = max(dot(d, sd), 0.0);
+        vec2 dh = normalize(d.xz + 1e-4); vec2 sh2 = normalize(sd.xz);
+        float az = max(dot(dh, sh2), 0.0);
+        sky += vec3(1.0, 0.70, 0.36) * (pow(mu, 5.0) * 0.40 + pow(mu, 36.0) * 0.85);
+        sky += vec3(1.0, 0.62, 0.30) * pow(az, 3.0) * exp(-max(h, 0.0) * 6.0) * 0.50;
+        sky += vec3(0.95, 0.55, 0.42) * exp(-abs(h) * 14.0) * 0.18;
+        float cl = smoothstep(0.30, 0.80, min(c0.r, 1.0)) * (1.0 - smoothstep(0.90, 0.985, dot(d, od))) * smoothstep(0.0, 0.10, h);
+        vec3 cloudLit = mix(vec3(0.80, 0.44, 0.50), vec3(1.0, 0.80, 0.52), pow(az, 1.6));
+        cloudLit = mix(cloudLit, vec3(0.60, 0.42, 0.62), smoothstep(0.30, 0.80, h) * 0.75);
+        sky = mix(sky, cloudLit * (0.82 + 0.5 * c0.r * c0.r), cl * 0.62);
+        sky += vec3(1.0, 0.86, 0.60) * smoothstep(0.9990, 0.99940, mu) * 12.0;
+        diffuseColor.rgb = sky;
+      }`);
+  };
   if (high || mid) {
     try {
       let hdrUrl = BASE + 'kloofendal_48d_partly_cloudy_puresky_2k.hdr';
@@ -283,6 +317,7 @@ export async function installBeautyFx(ctx) {
       const mkDome = (radius, intensity) => {
         const g = new THREE.SphereGeometry(radius, 64, 32); g.scale(-1, 1, 1);
         const m = new THREE.MeshBasicMaterial({ map: hdrTex, fog: false, depthWrite: false, toneMapped: true });
+        m.onBeforeCompile = sunsetSkyPatch; m.customProgramCacheKey = () => 'v5sunsetsky';
         m.color.setScalar(intensity);
         const mesh = new THREE.Mesh(g, m); mesh.rotation.y = rotY; mesh.renderOrder = -10; mesh.frustumCulled = false;
         return mesh;
@@ -293,18 +328,8 @@ export async function installBeautyFx(ctx) {
       keep(hdrEnv);
       skyDome = mkDome(780, 1.0);
       skyDome.name = 'beautySkyDome';
-      skyDome.material.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-          {
-            vec3 c = diffuseColor.rgb;
-            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-            float blue = clamp((c.b - c.r) / max(c.b, 1e-3) * 2.2, 0.0, 1.0);
-            c = mix(c, c * vec3(0.58, 0.78, 1.10), blue * 0.85);
-            c = mix(vec3(l), c, 1.18);
-            diffuseColor.rgb = max(c, 0.0);
-          }`);
-      };
-      skyDome.material.customProgramCacheKey = () => 'v4sky';
+      skyDome.material.onBeforeCompile = sunsetSkyPatch;
+      skyDome.material.customProgramCacheKey = () => 'v5sunsetsky';
       skyDome.onBeforeRender = (r, s, cam) => { skyDome.position.copy(cam.position); skyDome.updateMatrixWorld(); };
       scene.add(skyDome);
     } catch (e) { console.warn('HDRI 載入失敗，改用程序天空', e); }
@@ -330,8 +355,8 @@ export async function installBeautyFx(ctx) {
 
   /* ----- 日光 ----- */
   if (moon) {
-    moon.color.set(0xffe9c8);
-    moon.intensity = high ? 2.9 : 2.1;
+    moon.color.set(0xffb468);
+    moon.intensity = high ? 4.4 : 3.2;
     moon.position.copy(sunWorld);
     moon.castShadow = high;
     if (high) {
@@ -352,7 +377,7 @@ export async function installBeautyFx(ctx) {
   const snapL = (L, arr) => { if (L) arr.push({ L, c: L.color ? L.color.clone() : null, g: L.groundColor ? L.groundColor.clone() : null, i: L.intensity }); };
   [hemi, hubLight, backL, backR, entL].forEach((L) => snapL(L, lookOrig));
   const envOrig = scene.environment, bgOrig = scene.background;
-  if (hemi) { hemi.color.set(0xd6ecff); hemi.groundColor.set(0x7a5a3a); hemi.intensity = 0.95; }
+  if (hemi) { hemi.color.set(0x9a92dc); hemi.groundColor.set(0x9c6c4a); hemi.intensity = 0.9; }
   if (hubLight) hubLight.intensity = 18;
   if (backL) { backL.color.set(0xffd9a8); backL.intensity = 10; }
   if (backR) { backR.color.set(0xfff0c8); backR.intensity = 10; }
@@ -362,11 +387,11 @@ export async function installBeautyFx(ctx) {
     scene.environment = hdrEnv;
     scene.background = skyDome ? null : hdrTex;
   } else {
-    scene.background = new THREE.Color(0x8ec8ff);
+    scene.background = new THREE.Color(0xe9a57c);
   }
   [hemi, hubLight, backL, backR, entL].forEach((L) => snapL(L, lookFx));
   const envFx = scene.environment;
-  scene.fog = new THREE.FogExp2(0xc6d6e6, (high || mid) ? 0.0026 : 0.0052);
+  scene.fog = new THREE.FogExp2(0xe2a98e, (high || mid) ? 0.0030 : 0.0056);
 
   /* ----- 大樓材質 ----- */
   if (tower) {
@@ -637,9 +662,9 @@ export async function installBeautyFx(ctx) {
         // 內凹玻璃（留邊＝進深感）
         const inset = 10;
         const gr = g.createLinearGradient(x0, y0, x0, y0 + PX);
-        gr.addColorStop(0, `rgb(${120 + lift},${170 + lift},${210 + lift})`);
-        gr.addColorStop(0.45, `rgb(${78 + lift},${130 + lift},${178 + lift})`);
-        gr.addColorStop(1, `rgb(${48 + lift},${92 + lift},${140 + lift})`);
+        gr.addColorStop(0, `rgb(${Math.min(255, 248 + lift * 0.4)},${176 + lift * 1.2},${112 + lift})`);
+        gr.addColorStop(0.42, `rgb(${196 + lift * 0.8},${112 + lift},${108 + lift})`);
+        gr.addColorStop(1, `rgb(${78 + lift},${72 + lift},${122 + lift})`);
         g.fillStyle = gr; g.fillRect(x0 + inset, y0 + inset, PX - inset * 2, PX - inset * 2 - 18);
         // 高光斜面
         g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x0 + inset, y0 + inset, PX - inset * 2, 5);
@@ -656,18 +681,18 @@ export async function installBeautyFx(ctx) {
       g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
       for (let f = 0; f < TILE_F; f++) for (let p = 0; p < TILE_P; p++) {
         // 約 42% 窗格有暖光，透光感
-        if (hsh(p * 5.9 + f * 13.1 + 4.4) > 0.42) continue;
+        if (hsh(p * 5.9 + f * 13.1 + 4.4) > 0.56) continue;
         const x0 = p * PX + 12, y0 = f * PX + 12;
         const gr = g.createLinearGradient(0, y0, 0, y0 + PX - 40);
-        gr.addColorStop(0, 'rgba(255,240,210,0.85)'); gr.addColorStop(1, 'rgba(255,210,150,0.22)');
+        gr.addColorStop(0, 'rgba(255,226,168,0.9)'); gr.addColorStop(1, 'rgba(255,176,98,0.28)');
         g.fillStyle = gr; g.fillRect(x0, y0, PX - 24, PX - 40);
       }
     });
     glassTex = glassC; glassTex.anisotropy = 8;
     glowC.anisotropy = 4;
     glassMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: glassTex, metalness: 0.18, roughness: 0.22, envMapIntensity: 0.85,
-      emissive: 0xfff0d8, emissiveMap: glowC, emissiveIntensity: 0.72,
+      color: 0xffffff, map: glassTex, metalness: 0.30, roughness: 0.16, envMapIntensity: 1.25,
+      emissive: 0xffd9a0, emissiveMap: glowC, emissiveIntensity: 0.90,
     });
     keep(glassMat); keep(glassTex); keep(glowC);
     // 每個樓層外殼：UV 依實際尺寸取整格數（寬 = 整數窗格、高 = 整數樓層），框線在每面對齊
@@ -1020,7 +1045,7 @@ export async function installBeautyFx(ctx) {
   water.name = 'beautyWater';
   dressing.add(water);
 
-  const waterU = { uTime: { value: 0 }, uNormalMap: { value: waterNrm }, uDistort: { value: high ? 0.030 : 0.022 }, uSunDir: { value: sunDirW.clone() }, uFogCol: { value: new THREE.Color(0xc6d6e6) }, uFogD: { value: 0.0026 } };
+  const waterU = { uTime: { value: 0 }, uNormalMap: { value: waterNrm }, uDistort: { value: high ? 0.030 : 0.022 }, uSunDir: { value: sunDirW.clone() }, uFogCol: { value: new THREE.Color(0xe2a98e) }, uFogD: { value: 0.0030 } };
   water.material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = waterU.uTime;
     shader.uniforms.uNormalMap = waterU.uNormalMap;
@@ -1039,30 +1064,55 @@ export async function installBeautyFx(ctx) {
       `)
       .replace('vec4 base = texture2DProj( tDiffuse, vUv );\n\t\t\tgl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );', `
         vec2 wp = vW.xz;
-        vec3 n1 = texture2D(uNormalMap, wp * 0.035 + vec2(uTime * 0.010, uTime * 0.007)).xyz * 2.0 - 1.0;
-        vec3 n2 = texture2D(uNormalMap, wp * 0.09 - vec2(uTime * 0.016, -uTime * 0.011)).xyz * 2.0 - 1.0;
-        vec3 n3 = texture2D(uNormalMap, wp * 0.26 + vec2(-uTime * 0.028, uTime * 0.022)).xyz * 2.0 - 1.0;
-        vec2 rip = n1.xy * 0.5 + n2.xy * 0.33 + n3.xy * 0.22;
+        float T = uTime;
+        vec3 n1 = texture2D(uNormalMap, wp * 0.035 + vec2(T * 0.010, T * 0.007)).xyz * 2.0 - 1.0;
+        vec3 n2 = texture2D(uNormalMap, wp * 0.09 - vec2(T * 0.016, -T * 0.011)).xyz * 2.0 - 1.0;
+        vec3 n3 = texture2D(uNormalMap, wp * 0.26 + vec2(-T * 0.028, T * 0.022)).xyz * 2.0 - 1.0;
+        vec3 n4 = texture2D(uNormalMap, wp * 0.71 + vec2(T * 0.047, -T * 0.039)).xyz * 2.0 - 1.0;
+        // 有機行進波：三組方向不同的長波（網域扭曲），帶出波峰／波谷
+        vec2 qq = wp + vec2(sin(wp.y * 0.21 + T * 0.35), cos(wp.x * 0.17 - T * 0.30)) * 1.4;
+        vec2 sw = vec2(0.0); float hgt = 0.0; float ph;
+        ph = dot(qq, vec2(0.62, 0.31)) * 1.9 - T * 0.9;  sw += vec2(0.62, 0.31) * cos(ph) * 0.55; hgt += sin(ph) * 0.50;
+        ph = dot(qq, vec2(-0.35, 0.70)) * 2.6 - T * 1.15; sw += vec2(-0.35, 0.70) * cos(ph) * 0.40; hgt += sin(ph) * 0.35;
+        ph = dot(qq, vec2(0.80, -0.45)) * 3.9 - T * 1.6;  sw += vec2(0.80, -0.45) * cos(ph) * 0.28; hgt += sin(ph) * 0.22;
         float dist = length(cameraPosition - vW);
+        float fineAmt = exp(-dist * 0.018);
+        vec2 rip = n1.xy * 0.45 + n2.xy * 0.30 + n3.xy * 0.22 + sw * 0.22;
+        vec2 ripF = rip + n4.xy * 0.16 * fineAmt;
         vec3 V = (cameraPosition - vW) / max(dist, 1e-3);
-        vec3 N = normalize(vec3(rip.x * 0.32, 1.0, rip.y * 0.32));
+        vec3 N = normalize(vec3(rip.x * 0.30, 1.0, rip.y * 0.30));
+        vec3 Nf = normalize(vec3(ripF.x * 0.34, 1.0, ripF.y * 0.34));
         vec4 uv2 = vUv;
         uv2.xy += rip * uDistort * vUv.w * (0.35 + 0.65 * exp(-dist * 0.03));
         vec3 refl = texture2DProj( tDiffuse, uv2 ).rgb;
         float cosT = clamp(dot(N, V), 0.0, 1.0);
-        float fres = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
-        fres = clamp(0.42 + fres * 0.75, 0.0, 1.0);
+        float f0 = pow(1.0 - cosT, 5.0);
+        float fres = clamp(0.40 + f0 * 0.62, 0.0, 1.0);
         float sh = smoothstep(4.0, 40.0, length(wp - vec2(0.0, 16.0)));
-        vec3 shallow = vec3(0.11, 0.36, 0.34);
-        vec3 deep = vec3(0.035, 0.15, 0.20);
+        // 深青翡翠水體：波谷深、淺處偏翠
+        vec3 shallow = vec3(0.045, 0.36, 0.31);
+        vec3 deep = vec3(0.012, 0.16, 0.19);
         vec3 body = mix(shallow, deep, sh);
-        body += vec3(0.05, 0.10, 0.06) * max(0.0, rip.x + rip.y) * (1.0 - sh);
-        vec3 col = mix(body, refl * vec3(0.94, 1.0, 1.04) * 1.06, fres);
+        float crest = smoothstep(0.15, 1.05, hgt);
+        float trough = smoothstep(0.1, -0.9, hgt);
+        body *= 1.0 - trough * 0.30;
+        body += vec3(0.05, 0.12, 0.07) * max(0.0, rip.x + rip.y) * (1.0 - sh);
+        // 波峰吃到夕陽：琥珀／蜜桃暖光
+        float toSun = max(dot(normalize(V.xz + 1e-4), normalize(-uSunDir.xz)), 0.0);
+        body += vec3(1.0, 0.56, 0.24) * crest * (0.05 + 0.20 * pow(toSun, 2.0));
+        vec3 col = mix(body, refl * vec3(1.05, 0.98, 0.92) * 1.08, fres);
+        // 太陽波光：細碎 wavelets（銳）＋中寬光斑＋整條金色光路
         vec3 H = normalize(uSunDir + V);
-        float nh = max(dot(N, H), 0.0);
-        col += vec3(1.0, 0.93, 0.76) * (pow(nh, 420.0) * 5.0 + pow(nh, 70.0) * 0.18);
-        float glint = pow(max(0.0, n3.x * 0.5 + n3.y * 0.86), 14.0) * exp(-dist * 0.025);
-        col += vec3(1.0, 0.95, 0.82) * glint * 0.55;
+        float nh = max(dot(Nf, H), 0.0);
+        float tw = 0.62 + 0.38 * sin(T * 3.7 + dot(wp, vec2(12.9, 7.3)));
+        float spec = pow(nh, 1900.0) * 16.0 * tw + pow(nh, 380.0) * 2.4 + pow(nh, 70.0) * 0.32;
+        vec3 R = reflect(-V, vec3(0.0, 1.0, 0.0));
+        float mu = max(dot(R, uSunDir), 0.0);
+        float path = pow(mu, 260.0) * 0.55 + pow(mu, 28.0) * 0.12;
+        path *= 0.55 + 0.45 * smoothstep(-0.6, 0.8, n2.x + n3.y);
+        col += vec3(1.0, 0.76, 0.42) * spec + vec3(1.0, 0.62, 0.30) * path;
+        float glint = pow(max(0.0, n3.x * 0.5 + n3.y * 0.86), 12.0) * exp(-dist * 0.02) * (0.35 + 0.65 * pow(toSun, 1.5));
+        col += vec3(1.0, 0.82, 0.55) * glint * 0.75;
         col = mix(col, uFogCol, 1.0 - exp(-dist * dist * uFogD * uFogD));
         gl_FragColor = vec4(col, 1.0);
       `);
@@ -1272,6 +1322,21 @@ export async function installBeautyFx(ctx) {
     const nrm = waterNrm ? waterNrm.clone() : null;
     if (nrm) { nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping; nrm.repeat.set(1, 1); nrm.needsUpdate = true; }
     const lakeMat = new THREE.MeshStandardMaterial({ color: 0x8fb9c4, metalness: 1.0, roughness: 0.08, normalMap: nrm, normalScale: new THREE.Vector2(0.22, 0.22), envMapIntensity: 1.15 });
+    lakeMat.color.set(0x6fb2a8);
+    lakeMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSunV = fxU.uSunV; sh.uniforms.uGT = fxU.uTime;
+      sh.fragmentShader = 'uniform vec3 uSunV; uniform float uGT;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+        {
+          vec3 Vv = normalize(vViewPosition);
+          vec3 Hh = normalize(normalize(uSunV) + Vv);
+          float nh = max(dot(normalize(normal), Hh), 0.0);
+          float tw = 0.6 + 0.4 * sin(uGT * 3.1 + vViewPosition.x * 1.7 + vViewPosition.y * 2.3 + vViewPosition.z * 0.9);
+          float lk = pow(nh, 1500.0) * 9.0 * tw + pow(nh, 220.0) * 0.9 + pow(nh, 40.0) * 0.12;
+          outgoingLight += vec3(1.0, 0.74, 0.40) * lk;
+        }
+        #include <opaque_fragment>`);
+    };
+    lakeMat.customProgramCacheKey = () => 'v5lakeglint';
     const lake = new THREE.Mesh(g, lakeMat); lake.position.y = 0.012; lake.receiveShadow = high; lake.name = 'v2Lake';
     dressing.add(lake);
     v2Ticks.push((t) => { if (nrm) { nrm.offset.set(t * 0.006, t * 0.004); } });
@@ -1466,6 +1531,21 @@ export async function installBeautyFx(ctx) {
     rockList.forEach(([x, z, s], i) => { dm.position.set(x, 0, z); dm.rotation.set(0, rnd() * 6.283, 0); dm.scale.set(s * (1 + rnd() * 0.5), s * (0.7 + rnd() * 0.5), s); dm.updateMatrix(); rocks.setMatrixAt(i, dm.matrix); });
     rocks.castShadow = high; rocks.receiveShadow = high; rocks.name = 'v2Rocks';
     dressing.add(rocks); V2.rocks = rockList.length;
+    // 水岸暖光漣漪：荷葉與石頭周圍的細閃光圈（夕陽邊緣高光／泡沫）
+    {
+      const rgeo = new THREE.RingGeometry(0.9, 1.0, 40); rgeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd7a0, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+      const rg2 = new THREE.RingGeometry(1.12, 1.2, 40); rg2.rotateX(-Math.PI / 2);
+      const ringMat2 = new THREE.MeshBasicMaterial({ color: 0xffb877, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+      const items = [];
+      lotusSpots.forEach((p) => items.push([p[0], p[1], p[2] * 1.25]));
+      rockList.forEach(([x, z, sc]) => { if (Math.abs(z) < 60 && Math.abs(x) < 60) items.push([x, z, sc * 1.7]); });
+      const r1 = new THREE.InstancedMesh(rgeo, ringMat, items.length), r2 = new THREE.InstancedMesh(rg2, ringMat2, items.length);
+      items.forEach(([x, z, sc], i) => { dm.position.set(x, 0.07, z); dm.rotation.set(0, 0, 0); dm.scale.setScalar(sc); dm.updateMatrix(); r1.setMatrixAt(i, dm.matrix); dm.scale.setScalar(sc * 1.05); dm.updateMatrix(); r2.setMatrixAt(i, dm.matrix); });
+      r1.renderOrder = 3; r2.renderOrder = 3; r1.frustumCulled = false; r2.frustumCulled = false; r1.name = 'sunsetEdgeGlint'; r2.name = 'sunsetEdgeGlint2';
+      dressing.add(r1); dressing.add(r2);
+      v2Ticks.push((t) => { ringMat.opacity = 0.26 + 0.12 * Math.sin(t * 1.9); ringMat2.opacity = 0.14 + 0.08 * Math.sin(t * 1.3 + 1.7); });
+    }
     // 小野花（白／淡粉）貼在石邊
     const fN = high ? 260 : 120;
     const fg = new THREE.SphereGeometry(0.07, 5, 3);
@@ -1990,13 +2070,13 @@ export async function installBeautyFx(ctx) {
   /* ----- 世界空間神光柱 + 太陽 ----- */
   const sunCore = new THREE.Mesh(
     new THREE.SphereGeometry(2.8, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xfff6d0, fog: false, depthWrite: false, transparent: true, opacity: 0.95 }),
+    new THREE.MeshBasicMaterial({ color: 0xffe0a0, fog: false, depthWrite: false, transparent: true, opacity: 0.95 }),
   );
   sunCore.position.copy(sunWorld);
   dressing.add(sunCore);
   const sunHalo = new THREE.Mesh(
     new THREE.SphereGeometry(7.5, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0xffe2a0, fog: false, depthWrite: false, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending }),
+    new THREE.MeshBasicMaterial({ color: 0xffb060, fog: false, depthWrite: false, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending }),
   );
   sunHalo.position.copy(sunWorld);
   dressing.add(sunHalo);
@@ -2804,7 +2884,7 @@ export async function installBeautyFx(ctx) {
   }
   function setOutdoor(on) {
     dressing.visible = on && !isCyber;
-    if (scene.fog) scene.fog.density = on ? ((high || mid) ? 0.0026 : 0.0052) : 0.0018;
+    if (scene.fog) scene.fog.density = on ? ((high || mid) ? 0.0030 : 0.0056) : 0.0018;
     shafts.visible = !on;
     shaftGroup.visible = on;
     sunCore.visible = on;
@@ -2938,8 +3018,8 @@ export async function installBeautyFx(ctx) {
       u.uRayStrength.value = isLobby && !isCyber && outdoor ? (high ? 1.20 : 0.90) : (plazaRays ? (high ? 0.78 : 0.52) : 0);
       u.uFogAmt.value = isLobby && !isCyber && outdoor ? 1 : (plazaRays ? 0.72 : 0);
       u.uFogDensity.value = high ? 0.0016 : 0.0018;
-      u.uFogCol.value.set(0.55, 0.68, 0.92);
-      u.uSunCol.value.set(1.0, 0.88, 0.62);
+      u.uFogCol.value.set(0.92, 0.62, 0.50);
+      u.uSunCol.value.set(1.0, 0.70, 0.38);
       u.uAperture.value = outdoor && high ? shotAp : 0.0;
       u.uTime.value = tAll;
     }
