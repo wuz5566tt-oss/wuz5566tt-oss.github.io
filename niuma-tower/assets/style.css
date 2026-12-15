@@ -751,3 +751,13 @@ body.uk-lowmotion #btnStart.is-ready{animation:none!important}
 .shop-item.xmas{box-shadow:inset 0 0 0 1px rgba(226,185,94,.35);background:linear-gradient(180deg,rgba(255,240,205,.08),rgba(255,255,255,.03))}
 .shop-item.xmas.on{box-shadow:inset 0 0 0 1px var(--gold),0 0 16px rgba(255,200,90,.25)}
 .shop-desc{margin:0;font-size:.74rem;line-height:1.4;color:rgba(255,246,224,.72);overflow-wrap:anywhere}
+
+/* 入門觀念館等知識卡翻面修正（iOS Safari）：面板 backdrop-filter 會讓 3D 被壓平，
+   backface-visibility 失效，翻面後正反面文字疊在一起。這裡只在「靜止狀態」把不該看到的那一面藏起來，
+   翻面動畫進行中兩面照原本的 3D 旋轉顯示；不改 academy.css／academy-host.css／ui-kit。 */
+.ac-card:not(.is-flipped) .ac-card__face--back{visibility:hidden;transition:visibility 0s linear .35s}
+.ac-card.is-flipped .ac-card__face--front{visibility:hidden;transition:visibility 0s linear .35s}
+@media (prefers-reduced-motion:reduce){
+  .ac-card:not(.is-flipped) .ac-card__face--back,.ac-card.is-flipped .ac-card__face--front{transition-delay:0s!important}
+}
+body.uk-lowmotion .ac-card:not(.is-flipped) .ac-card__face--back,body.uk-lowmotion .ac-card.is-flipped .ac-card__face--front{transition-delay:0s!important}
