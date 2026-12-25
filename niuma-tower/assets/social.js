@@ -130,14 +130,21 @@ function remoteBackend() {
     'arena-streak': { q: 'select=player_id,nick,rank,arena_streak,arena_best,arena_win,arena_n&arena_n=gt.0&order=arena_streak.desc,arena_rate.desc', v: r => r.arena_streak },
     'arena-rate': { q: 'select=player_id,nick,rank,arena_rate,arena_win,arena_n&arena_n=gte.5&order=arena_rate.desc,arena_n.desc', v: r => +r.arena_rate },
     sim: { q: () => `select=player_id,nick,rank,sim_ret,sim_mdd&sim_month=eq.${tpeMonth()}&order=sim_ret.desc`, v: r => +r.sim_ret },
+    // 等級榜：board.rank 是文字職級名（多為舊 6 階名稱），伺服器無法依階數排序，所以多抓一些回來在前端依職級順序排
+    level: { q: 'select=player_id,nick,rank,wealth,updated_at&order=wealth.desc,updated_at.asc', v: r => r.wealth, limit: 500 },
   };
+  // 職級順序：目前 16 階＋資料庫裡的舊職級名（舊名對到相近的階）
+  const LEVELS = ['實習專員', '助理專員', '專員', '資深專員', '主任', '組長', '副理', '經理', '資深經理', '協理', '副總監', '總監', '資深總監', '執行總監', '事業協理', '資深副總'];
+  const LEGACY = { '實習牛馬': 0, '正職牛馬': 2, '董事': 15 };
+  const levelOf = name => { const t = String(name || '').trim(); const i = LEVELS.indexOf(t); return i >= 0 ? i : (t in LEGACY ? LEGACY[t] : -1); };
   async function getLeaderboard(kind, me) {
     const S = SEL[kind]; let rows, status = 'ok';
     try {
       const q = typeof S.q === 'function' ? S.q() : S.q;
-      const data = await cached('b:' + kind + ':' + q, BOARD_TTL, () => call(`/rest/v1/board?${q}&limit=${TOP}`));
+      const data = await cached('b:' + kind + ':' + q, BOARD_TTL, () => call(`/rest/v1/board?${q}&limit=${S.limit || TOP}`));
       const id = myId();
-      rows = data.map(r => ({ name: r.nick, rank: r.rank, value: S.v(r), me: !!id && r.player_id === id,
+      if (kind === 'level') data.sort((a, b) => (levelOf(b.rank) - levelOf(a.rank)) || ((b.wealth | 0) - (a.wealth | 0)) || String(a.updated_at || '').localeCompare(String(b.updated_at || '')));
+      rows = data.slice(0, TOP).map(r => ({ name: r.nick, rank: r.rank, value: S.v(r), me: !!id && r.player_id === id, level: kind === 'level' ? levelOf(r.rank) : undefined,
         extra: kind === 'sim' ? { ret: +r.sim_ret, mdd: +r.sim_mdd } : kind.startsWith('arena') ? { win: r.arena_win, n: r.arena_n } : null }));
     } catch { rows = []; status = 'offline'; }
     if (me && !rows.some(r => r.me)) rows.push({ ...me, me: true, unranked: status === 'ok' });

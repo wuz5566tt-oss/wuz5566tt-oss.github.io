@@ -395,13 +395,127 @@ export function weekBoardHTML(place) {
   </section>`;
 }
 // 先畫現有資料，再向伺服器抓最新榜單，抓到後只在畫面還在時換掉內容
-export function weekBoardMount(el, place) {
-  el.innerHTML = weekBoardHTML(place);
-  if (!C.weekBoardLoad) return;
-  Promise.resolve(C.weekBoardLoad()).then(() => {
-    if (!el.isConnected || !el.querySelector('[data-uk="week-board"]')) return;
-    el.innerHTML = weekBoardHTML(place);
+
+/* ---------- 三榜排行榜（財富榜／等級榜／猜盤榜）：同一套面板，頂部分頁切換；只用真實玩家資料，不編造名單 ---------- */
+const LB_TABS = [['wealth', '財富榜'], ['level', '等級榜'], ['guess', '猜盤榜']];
+let lbTab = 'wealth';
+const lbCache = { wealth: null, level: null };
+const lbLoadP = {};
+const lbMoney = n => (Number(n) || 0).toLocaleString('zh-TW');
+function lbLoad(kind) {
+  if (!C.boardLoad) return Promise.resolve(null);
+  if (lbLoadP[kind]) return lbLoadP[kind];
+  lbLoadP[kind] = Promise.resolve(C.boardLoad(kind)).then(rows => {
+    lbCache[kind] = { status: rows && rows.status === 'ok' ? 'ok' : 'offline', rows: rows ? Array.from(rows).filter(r => r && r.name && !r.unranked) : [] };
+    return lbCache[kind];
+  }).catch(() => { lbCache[kind] = { status: 'offline', rows: [] }; return lbCache[kind]; })
+    .finally(() => { lbLoadP[kind] = null; });
+  return lbLoadP[kind];
+}
+function lbLevelLabel(r) {
+  const lv = Number.isInteger(r.level) ? r.level : -1;
+  return lv >= 0 ? '第 ' + (lv + 1) + ' 階・' + C.esc(r.rank || '') : C.esc(r.rank || '—');
+}
+function lbTabsHTML() {
+  return '<div class="lb-tabs" role="tablist" aria-label="排行榜分頁">' + LB_TABS.map(([k, t]) =>
+    '<button type="button" role="tab" class="lb-tab' + (lbTab === k ? ' is-on' : '') + '" data-lb-tab="' + k + '" aria-selected="' + (lbTab === k) + '">' + t + '</button>').join('') + '</div>';
+}
+function lbBoardHTML(kind, place) {
+  const where = place === 'f4' ? '四樓大廳螢幕' : place === 'plaza' ? '戶外廣場大螢幕' : '2 樓晨會室';
+  const title = kind === 'wealth' ? '財富榜' : '等級榜';
+  const c = lbCache[kind];
+  const status = c ? c.status : 'loading';
+  const rows = c ? c.rows : [];
+  const meName = horseName(C.S);
+  const myWealth = (C.coins && C.coins()) | 0;
+  const myRi = C.rankIndex ? C.rankIndex() : 0;
+  const myRankName = C.rankName ? C.rankName() : '';
+  const gm = C.isGM && C.isGM();
+  let list;
+  if (status === 'ok' && rows.length) {
+    list = rows.slice(0, 20).map((r, i) => {
+      const right = kind === 'wealth'
+        ? '<span class="lb-right"><b class="lb-val">' + lbMoney(r.value) + '</b><small>' + C.esc(r.rank || '') + '</small></span>'
+        : '<span class="lb-right"><b class="lb-val">' + lbLevelLabel(r) + '</b><small>薪水 ' + lbMoney(r.value) + '</small></span>';
+      return '<li data-rank="' + (i + 1) + '" class="' + (r.me ? 'is-me' : '') + '"><i>' + (i + 1) + '</i><b class="lb-name">' + C.esc(r.name) + (r.me ? '<em class="lb-me-tag">我</em>' : '') + '</b>' + right + '</li>';
+    }).join('');
+  } else {
+    const t = status === 'offline' ? '榜單暫時連不上' : status === 'loading' ? '榜單載入中…' : (kind === 'wealth' ? '財富榜還沒有人上榜' : '等級榜還沒有人上榜');
+    const sub = status === 'ok' ? '<small>每天來上班、完成任務累積薪水，就會出現在這裡</small>' : '';
+    list = '<li class="uk-board__empty lb-empty" data-uk-empty><span>' + t + '</span>' + sub + '</li>';
+  }
+  const i = status === 'ok' ? rows.findIndex(r => r.me) : -1;
+  const pos = i >= 0 ? i + 1 : null;
+  const rankTxt = pos ? '第 ' + pos + ' 名' : (status === 'ok' && rows.length >= 20 ? '未進前 20 名' : '名次 —');
+  let gap;
+  if (kind === 'wealth') {
+    if (pos === 1) gap = '目前是第 1 名';
+    else if (i > 0) gap = '跟前一名差 ' + lbMoney(Math.max(0, (rows[i - 1].value | 0) - myWealth)) + ' 薪水';
+    else if (status === 'ok' && rows.length) gap = '距榜上最後一名差 ' + lbMoney(Math.max(0, (rows[rows.length - 1].value | 0) - myWealth)) + ' 薪水';
+    else gap = '跟前一名差 — 薪水';
+  } else {
+    const hint = C.nextRankHint ? C.nextRankHint() : '';
+    let ahead = '';
+    if (pos === 1) ahead = '目前是第 1 名';
+    else if (i > 0) {
+      const a = rows[i - 1];
+      ahead = (Number.isInteger(a.level) && a.level > myRi) ? '前一名是第 ' + (a.level + 1) + ' 階・' + C.esc(a.rank || '') : '同階，跟前一名差 ' + lbMoney(Math.max(0, (a.value | 0) - myWealth)) + ' 薪水';
+    }
+    gap = [hint, ahead].filter(Boolean).join('；');
+  }
+  const meLine = kind === 'wealth'
+    ? '<b data-lb-wealth>薪水 ' + lbMoney(myWealth) + '</b><span>' + C.esc(myRankName) + '</span>'
+    : '<b data-lb-level>第 ' + (myRi + 1) + ' 階・' + C.esc(myRankName) + '</b><span>薪水 ' + lbMoney(myWealth) + '</span>';
+  const lead = kind === 'wealth'
+    ? '依薪水（財富）由高到低排列。每一列顯示牛馬名字、職級與薪水。'
+    : '依職級階數由高到低排列，同階比薪水，再比先達成的時間。每一列顯示第幾階、職級與薪水。';
+  const note = (status === 'offline'
+    ? '榜單暫時連不上，先顯示你自己的真實成績，不編造其他名次。稍後再看看。'
+    : status === 'loading' ? '榜單載入中，先顯示你自己的真實成績，不拿假名字撐場面。'
+    : '榜上只用真實玩家的牛馬名字。') + (gm ? ' GM 預覽：只看排行榜，不會上傳任何資料。' : '') + ' 非投資建議。';
+  return '<section class="uk-root uk-board lb-board" data-uk="week-board" data-lb="' + kind + '" aria-label="三榜排行榜">'
+    + '<header class="uk-board__bar"><small>' + where + '</small><b>三榜排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>'
+    + lbTabsHTML()
+    + '<p class="uk-board__lead"><b class="lb-title">' + title + '</b>　' + lead + '</p>'
+    + '<ol class="uk-board__list lb-list" data-uk-board>' + list + '</ol>'
+    + '<div class="uk-board__me lb-me"><span>' + (kind === 'wealth' ? '我的財富成績' : '我的等級成績') + '</span><b class="uk-board__name">' + C.esc(meName) + '</b><b data-lb-rank>' + rankTxt + '</b>' + meLine + '<em data-lb-gap>' + gap + '</em></div>'
+    + '<p class="uk-note">' + note + '</p>'
+    + '</section>';
+}
+function lbGuessHTML(place) {
+  const html = weekBoardHTML(place);
+  return html
+    .replace('<b>本週猜盤總榜</b><span>戶外、2 樓與 4 樓同一張榜</span></header>', '<b>三榜排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>' + lbTabsHTML())
+    .replace('<p class="uk-board__lead">', '<p class="uk-board__lead"><b class="lb-title">猜盤榜</b>　本週猜盤總榜：');
+}
+function lbHTML(place) { return lbTab === 'guess' ? lbGuessHTML(place) : lbBoardHTML(lbTab, place); }
+function lbPaint(el, place) {
+  el.innerHTML = lbHTML(place);
+  el.querySelectorAll('[data-lb-tab]').forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.lbTab;
+      if (k === lbTab) return;
+      lbTab = k;
+      lbPaint(el, place);
+      lbRefresh(el, place);
+    };
+  });
+}
+function lbRefresh(el, place) {
+  const k = lbTab;
+  const p = k === 'guess' ? (C.weekBoardLoad ? Promise.resolve(C.weekBoardLoad()) : null) : lbLoad(k);
+  if (!p) return;
+  p.then(() => {
+    if (!el.isConnected || lbTab !== k || !el.querySelector('[data-uk="week-board"]')) return;
+    lbPaint(el, place);
   }).catch(() => {});
+}
+export function weekBoardMount(el, place) {
+  lbPaint(el, place);
+  lbRefresh(el, place);
+  // 另外兩個榜先在背景抓，切分頁時直接用快取
+  ['wealth', 'level'].forEach(k => { if (k !== lbTab) lbLoad(k); });
+  if (lbTab !== 'guess' && C.weekBoardLoad) Promise.resolve(C.weekBoardLoad()).catch(() => {});
 }
 function leaderLocal(el) {
   weekBoardMount(el, 'f2');
