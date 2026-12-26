@@ -1378,7 +1378,7 @@ export async function create3D(canvas, hooks) {
     g.fillStyle = warm ? '#140a06' : '#06101f'; g.fillRect(0, 0, w, h);
     if (!warm) { g.strokeStyle = '#3ef2ff'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); }
     g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillStyle = warm ? '#ffcf8a' : '#9ff4ff'; g.font = `900 56px ${FONT}`; g.fillText('三榜排行榜', 48, 64);
+    g.fillStyle = warm ? '#ffcf8a' : '#9ff4ff'; g.font = `900 56px ${FONT}`; g.fillText('牛馬排行榜', 48, 64);
     const rows = (info && info.board) || [];
     const me = info && info.meBoard;
     const mark = (side, rec) => {
@@ -1463,7 +1463,7 @@ export async function create3D(canvas, hooks) {
   { const g = zoneGroup('weekboard', 'F', F4);
     plane(5.2, 3.2, f4BoardTex, 0, 2.8, 0, g, -Math.PI / 2);
     box(.2, .08, 5.4, goldGlow, 0, 1.1, 0, g);
-    wallSign('三榜排行榜', '大廳大螢幕', 'F', F4, true, 4.9); }
+    wallSign('牛馬排行榜', '大廳大螢幕', 'F', F4, true, 4.9); }
   [[-6.5, -4.5], [-6.5, -11.5]].forEach(([x, z]) => { cyl(.35, .45, 1, 8, armor2, x, .5, z, F4); cyl(.28, .14, .5, 10, goldM, x, 1.25, z, F4); });
 
   // ---- 5 樓：目標值研究室（藍紫實驗室・六角地板・懸浮靶環） ----

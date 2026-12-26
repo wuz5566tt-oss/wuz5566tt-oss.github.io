@@ -112,9 +112,17 @@ function remoteBackend() {
     if (!pending || sending || isGM()) return;
     sending = true; const s = pending; pending = null; lastSend = Date.now();
     try {
-      await call('/rest/v1/rpc/submit_score', { method: 'POST', auth: true, body: {
+      const body = {
         p_nick: s.nick, p_rank: s.rank, p_wealth: s.wealth | 0, p_streak: s.streak | 0, p_best: s.best | 0, p_win: s.win | 0, p_n: s.n | 0,
-        p_sim_month: s.sim_month || null, p_sim_ret: +(s.sim_ret || 0).toFixed(2), p_sim_mdd: +(s.sim_mdd || 0).toFixed(2) } });
+        p_sim_month: s.sim_month || null, p_sim_ret: +(s.sim_ret || 0).toFixed(2), p_sim_mdd: +(s.sim_mdd || 0).toFixed(2) };
+      try {
+        await call('/rest/v1/rpc/submit_score', { method: 'POST', auth: true, body });
+      } catch (e) {
+        const legacy = s.rankLegacy;
+        const rankRejected = /board_rank_check|check constraint/i.test(String(e.message || '') + JSON.stringify(e.data || ''));
+        if (!rankRejected || !legacy || legacy === s.rank) throw e;
+        await call('/rest/v1/rpc/submit_score', { method: 'POST', auth: true, body: Object.assign({}, body, { p_rank: legacy }) });
+      }
       lsSet(SENT_KEY, { key: JSON.stringify(s), snap: s, uid: myId(), at: Date.now() });
       [...cache.keys()].forEach(k => k.startsWith('b:') && cache.delete(k));
     } catch (e) {

@@ -3,14 +3,14 @@ import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
 import { GM_HASH } from './gm.js';
-import { backend as socialBackend, tpeWeekKey } from './social.js?v=20261226b';
+import { backend as socialBackend, tpeWeekKey } from './social.js?v=20261226c';
 import { SHOP, TABS, itemById, itemsInTab, cssHex } from './shop-catalog.js';
-import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js?v=20261226b';
+import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js?v=20261226c';
 import { DESK_LEVELS, DESK_ITEMS, DESK_DECOR, GUESS_WIN, GUESS_STREAK_STEP, GUESS_STREAK_CAP, WEEK_PT, normOffice, nextDesk, deskOf, itemUnlocked, guessPick, tipFor, decorOf, ownsDecor } from './office.js';
 import { LAB_RENDER, LAB_ICON, initLab, labTodos } from './lab.js';
 import { ACAD_RENDER, initAcademy, renderLecturerQuiz, shouldTour, startTour, acadTodos, acad, giftFirstCard } from './academy.js';
 import { normAcademy, hallById, hallCards, CARDS, FIRST_CARD } from './academy-logic.js';
-import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, weekBoardMount, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js?v=20261226b';
+import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, weekBoardMount, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js?v=20261226c';
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
@@ -100,13 +100,13 @@ export const ZONES = [
   { id: 'xbag', floor: '_ui', slot: 'A', name: '包包', kicker: '耶誕小禮物' },
   { id: 'guess', floor: 'f2', slot: 'D', name: '猜盤桌', kicker: '台股・美股猜漲跌' },
   { id: 'tea', floor: 'f2', slot: 'B', name: '咖啡吧', kicker: '晨會前來一杯', hidden: true },
-  { id: 'leader', floor: 'f2', slot: 'G', name: '三榜排行榜', kicker: '財富榜・等級榜・猜盤榜', gold: true },
+  { id: 'leader', floor: 'f2', slot: 'G', name: '牛馬排行榜', kicker: '財富榜・等級榜・猜盤榜', gold: true },
   { id: 'kline', floor: 'f3', slot: 'C', name: '看K線猜下一根', kicker: '小遊戲' },
   { id: 'fakeout', floor: 'f3', slot: 'D', name: '躲假突破', kicker: '反應小遊戲', gold: true },
   { id: 'bag', floor: 'f3', slot: 'E', name: '訓練沙包', kicker: '連續來就對了', hidden: true },
   { id: 'tips', floor: 'f3', slot: 'G', name: '心法小提醒', kicker: '練完記一句' },
   { id: 'reports', floor: 'f4', slot: 'G', name: '戰報牆', kicker: '台股・美股每日戰報' },
-  { id: 'weekboard', floor: 'f4', slot: 'F', name: '三榜排行榜', kicker: '財富榜・等級榜・猜盤榜', gold: true },
+  { id: 'weekboard', floor: 'f4', slot: 'F', name: '牛馬排行榜', kicker: '財富榜・等級榜・猜盤榜', gold: true },
   { id: 'target', floor: 'f5', slot: 'G', name: '目標值系統', kicker: '最高獎勵', gold: true },
   { id: 'cta5', type: 'cta', floor: 'f5', slot: 'B', flatSlot: 'E', name: '加入 LINE', kicker: '領取目標值系統', gold: true },
   { id: 'labsim', floor: 'f6', slot: 'G', name: '參數實驗台', kicker: '拖動參數・看結構變化', gold: true },
@@ -137,7 +137,7 @@ const STATION_EXTRA = {
   reports: { title: '看戰報牆', close: '收起戰報牆', render: 'reports' },
   honor: { title: '看升職之路', close: '收起升職之路', render: 'honor' },
   hr: { title: '進入人資室', close: '離開人資室', render: 'hr' },
-  weekboard: { title: '看三榜排行榜', close: '離開大螢幕', render: 'weekboard' },
+  weekboard: { title: '看牛馬排行榜', close: '離開大螢幕', render: 'weekboard' },
   target: { title: '看目標值系統', close: '收起目標值系統', render: 'target' },
   library: { title: '看藏經閣講義', close: '收起講義', render: 'library' },
   arena: { title: '看演武場', close: '收起演武場', render: 'arena' },
@@ -2197,7 +2197,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js?v=20261226b');
+  const m = await import('./scene3d.js?v=20261226c');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;

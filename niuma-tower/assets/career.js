@@ -473,8 +473,8 @@ function lbBoardHTML(kind, place) {
     ? '榜單暫時連不上，先顯示你自己的真實成績，不編造其他名次。稍後再看看。'
     : status === 'loading' ? '榜單載入中，先顯示你自己的真實成績，不拿假名字撐場面。'
     : '榜上只用真實玩家的牛馬名字。') + (gm ? ' GM 預覽：只看排行榜，不會上傳任何資料。' : '') + ' 非投資建議。';
-  return '<section class="uk-root uk-board lb-board" data-uk="week-board" data-lb="' + kind + '" aria-label="三榜排行榜">'
-    + '<header class="uk-board__bar"><small>' + where + '</small><b>三榜排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>'
+  return '<section class="uk-root uk-board lb-board" data-uk="week-board" data-lb="' + kind + '" aria-label="牛馬排行榜">'
+    + '<header class="uk-board__bar"><small>' + where + '</small><b>牛馬排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>'
     + lbTabsHTML()
     + '<p class="uk-board__lead"><b class="lb-title">' + title + '</b>　' + lead + '</p>'
     + '<ol class="uk-board__list lb-list" data-uk-board>' + list + '</ol>'
@@ -485,7 +485,7 @@ function lbBoardHTML(kind, place) {
 function lbGuessHTML(place) {
   const html = weekBoardHTML(place);
   return html
-    .replace('<b>本週猜盤總榜</b><span>戶外、2 樓與 4 樓同一張榜</span></header>', '<b>三榜排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>' + lbTabsHTML())
+    .replace('<b>本週猜盤總榜</b><span>戶外、2 樓與 4 樓同一張榜</span></header>', '<b>牛馬排行榜</b><span>財富榜・等級榜・猜盤榜</span></header>' + lbTabsHTML())
     .replace('<p class="uk-board__lead">', '<p class="uk-board__lead"><b class="lb-title">猜盤榜</b>　本週猜盤總榜：');
 }
 function lbHTML(place) { return lbTab === 'guess' ? lbGuessHTML(place) : lbBoardHTML(lbTab, place); }
