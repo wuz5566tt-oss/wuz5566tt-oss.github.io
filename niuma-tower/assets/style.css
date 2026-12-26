@@ -51,6 +51,16 @@ body.flat #gl,body.flat #labels{display:none}
 .iconbtn.on{box-shadow:inset 0 0 0 1px var(--cyan),0 0 14px rgba(62,242,255,.35);color:var(--cyan)}
 @media (max-width:420px){.chip.streak small:first-child{display:none}.chip{padding:5px 8px;font-size:.85rem}.iconbtn{padding:7px 8px}}
 
+/* 手機：頂列按鈕靠右收斂，中間留給大樓行情跑馬燈 */
+@media (max-width:899px){
+  .hud{padding-top:calc(8px + var(--safe-t));align-items:flex-start}
+  .hud-left{max-width:calc(100% - 118px);gap:4px}
+  .hud-right{flex-direction:column;align-items:stretch;gap:4px;max-width:112px}
+  .hud-right .iconbtn{padding:6px 8px;font-size:.72rem;justify-content:center}
+  .hud-right .iconbtn span{display:none}
+}
+
+
 /* 底部選單 */
 .dock{position:fixed;left:0;right:0;bottom:calc(26px + var(--safe-b));z-index:20;display:flex;justify-content:center;pointer-events:none}
 .dock-track{pointer-events:auto;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:8px 10px;max-width:100%;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
@@ -181,7 +191,7 @@ body.flat #gl,body.flat #labels{display:none}
 /* 其他 */
 .toast{position:fixed;left:50%;top:calc(64px + var(--safe-t));transform:translate(-50%,-20px);opacity:0;z-index:70;padding:10px 16px;border-radius:12px;background:rgba(10,22,44,.92);box-shadow:inset 0 0 0 1px rgba(62,242,255,.4);font-size:.9rem;transition:opacity .25s,transform .35s var(--ease-out);pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.disclaimer{position:fixed;left:0;right:0;bottom:0;z-index:19;text-align:center;font-size:.68rem;color:#8193b4;padding:4px 8px calc(5px + var(--safe-b));background:linear-gradient(180deg,transparent,rgba(5,10,24,.85))}
+.disclaimer{position:fixed;left:0;right:0;bottom:0;z-index:19;text-align:center;font-size:.68rem;color:#e8f2ff;padding:6px 10px calc(6px + var(--safe-b));background:rgba(5,10,24,.88);box-shadow:0 -8px 24px rgba(5,10,24,.45);text-shadow:0 1px 2px rgba(0,0,0,.65)}
 
 /* 平面版 */
 #flat{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#1a2b55 0%,#0a1330 45%,#050a18 100%)}
@@ -655,10 +665,13 @@ body[data-floor=f6] .chip.floor{box-shadow:inset 0 0 0 1px rgba(46,255,196,.55),
 .dock button.dock-main.active{color:#2a1700}
 .next-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(26px + var(--safe-b) + 80px);z-index:21;display:flex;align-items:center;gap:8px;max-width:min(92vw,460px);padding:7px 8px 7px 14px;border-radius:999px;background:rgba(8,16,36,.82);box-shadow:inset 0 0 0 1px rgba(255,200,90,.55),0 6px 20px rgba(0,0,0,.4);backdrop-filter:blur(10px);font-size:.82rem;white-space:nowrap}
 .next-hint small{color:var(--gold);font-size:.72rem}
-.next-hint b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.next-hint b{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
 .next-hint em{font-style:normal;font-weight:800;color:#2a1700;background:linear-gradient(180deg,#ffe08f,var(--gold));padding:3px 10px;border-radius:999px}
 body:has(#zonePrompt:not([hidden])) .next-hint{display:none}
-@media (max-width:899px){body.play3d .next-hint{left:auto;right:10px;transform:none;max-width:calc(100vw - 150px);bottom:calc(26px + var(--safe-b) + 96px)}}
+@media (max-width:899px){body.play3d .next-hint{left:calc(10px + var(--safe-l,0px) + 126px);right:10px;transform:none;max-width:none;width:auto;bottom:calc(26px + var(--safe-b) + 96px);white-space:normal;flex-wrap:wrap;align-items:center;border-radius:16px;padding:8px 8px 8px 12px;z-index:23;gap:6px 8px}
+body.play3d .next-hint b{white-space:normal;overflow:visible;text-overflow:unset;display:block;flex:1 1 100%;line-height:1.3;font-size:.78rem;order:3}
+body.play3d .next-hint small{flex:0 0 auto;order:1}
+body.play3d .next-hint em{flex:0 0 auto;align-self:center;order:2;margin-left:auto}}
 
 .main-menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 4px}
 .main-menu .ac-menuitem{display:flex;align-items:center;gap:8px;min-height:0;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
@@ -762,7 +775,7 @@ body.uk-lowmotion #btnStart.is-ready{animation:none!important}
 }
 body.uk-lowmotion .ac-card:not(.is-flipped) .ac-card__face--back,body.uk-lowmotion .ac-card.is-flipped .ac-card__face--front{transition-delay:0s!important}
 
-/* 三榜排行榜分頁（2026-12-26）：財富榜／等級榜／猜盤榜。只加在 style.css，不動 ui-kit */
+/* 牛馬排行榜分頁（2026-12-26）：財富榜／等級榜／猜盤榜。只加在 style.css，不動 ui-kit */
 .lb-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 16px 4px;padding:5px;border-radius:14px;background:rgba(4,10,24,.72);box-shadow:inset 0 0 0 1px rgba(255,200,90,.38)}
 .lb-tab{appearance:none;border:0;cursor:pointer;min-height:42px;padding:8px 6px;border-radius:10px;font:inherit;font-weight:800;font-size:.98rem;letter-spacing:.12em;color:#f3ead2;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);white-space:nowrap}
 .lb-tab.is-on{color:#1b1206;background:linear-gradient(180deg,#ffe3a0,#e2b95e);box-shadow:0 0 14px rgba(255,200,90,.45),inset 0 1px 0 rgba(255,255,255,.6)}

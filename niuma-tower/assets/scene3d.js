@@ -2431,7 +2431,7 @@ export async function create3D(canvas, hooks) {
       if (hooks.outfit) applyOutfit(hooks.outfit());
       orbitYaw = 0;
       const narrow = innerWidth < 900;
-      orbitPitch = narrow ? 0.62 : 0.45; orbitDist = narrow ? 14 : 10;
+      orbitPitch = narrow ? 0.48 : 0.45; orbitDist = narrow ? 16 : 10;
       mode = 'follow'; camK = 2.4;
       playCam(); camPos.copy(camPosT); camLook.copy(camLookT);
       camera.fov = fovFor(); camera.updateProjectionMatrix();
@@ -2822,21 +2822,60 @@ export async function create3D(canvas, hooks) {
   addEventListener('resize', onResize); onResize();
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); hooks.fallback('立體畫面中斷，已切換為省電平面版'); }, { once: true });
 
-  /* ---------- 效能監控：太慢就降級，再慢就切平面版 ---------- */
+  /* ---------- 效能監控：太慢就降級，再慢就切平面版 ----------
+     降級只關光暈、降解析度；色調（grade）仍走 composer，避免顏色永久變淡。
+     FPS 回升時恢復光暈與解析度。 */
   let fpsFrames = 0, fpsTime = 0, fpsLevel = 0, fpsWarm = 0, visible = true;
   const onVis = () => { visible = !document.hidden; fpsFrames = 0; fpsTime = 0; };
   document.addEventListener('visibilitychange', onVis);
+  function applyFpsLevel(level) {
+    fpsLevel = level;
+    const hasBeautyBloom = !!(beauty && beauty.bloom);
+    if (level === 0) {
+      if (hasBeautyBloom) beauty.bloom.enabled = true;
+      bloomOn = !!composer;
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap));
+    } else if (level === 1) {
+      if (hasBeautyBloom) {
+        beauty.bloom.enabled = false;
+        bloomOn = true; /* 仍走 composer，保留調色 */
+      } else {
+        bloomOn = false; /* 無 beauty 的舊後製：只能整組關掉 */
+      }
+      renderer.setPixelRatio(1);
+    } else {
+      if (hasBeautyBloom) {
+        beauty.bloom.enabled = false;
+        bloomOn = true;
+      } else {
+        bloomOn = false;
+      }
+      renderer.setPixelRatio(.75);
+    }
+    renderer.setSize(innerWidth, innerHeight, false);
+    if (composer) composer.setSize(innerWidth, innerHeight);
+    if (beauty && beauty.grade && beauty.grade.uniforms && beauty.grade.uniforms.uRes) {
+      const _sz = new THREE.Vector2();
+      renderer.getDrawingBufferSize(_sz);
+      beauty.grade.uniforms.uRes.value.copy(_sz);
+    }
+  }
   function perf(dt) {
     if (!hooks.autoFallback || !visible) return;
     fpsWarm += dt; if (fpsWarm < 2) return;
     fpsFrames++; fpsTime += dt;
     if (fpsTime >= 3) {
       const fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0;
-      if (fps < 26 && fpsLevel === 0) { fpsLevel = 1; bloomOn = false; renderer.setPixelRatio(1); }
-      else if (fps < 24 && fpsLevel === 1) { fpsLevel = 2; renderer.setPixelRatio(.75); }
+      if (fps < 26 && fpsLevel === 0) applyFpsLevel(1);
+      else if (fps < 24 && fpsLevel === 1) applyFpsLevel(2);
       else if (fps < 18 && fpsLevel === 2) { fpsLevel = 3; hooks.fallback('偵測到畫面不順，已自動切換為省電平面版'); }
+      else if (fps >= 30 && fpsLevel === 1) applyFpsLevel(0);
+      else if (fps >= 28 && fpsLevel === 2) applyFpsLevel(1);
     }
   }
+  /* 本機預覽／截圖：強制效能檔（0 滿配、1 關光暈 DPR1、2 DPR0.75），不寫存檔 */
+  api.setPerfLevel = (n) => applyFpsLevel(Math.max(0, Math.min(2, n | 0)));
+  api.getPerfLevel = () => fpsLevel;
 
   /* ---------- 主迴圈 ---------- */
   const clock = new THREE.Clock(); let raf = 0, screenT = 0;
