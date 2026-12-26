@@ -152,7 +152,7 @@ export function finSync() {
   if (C.testHook && C.testHook()) return; // 測試進度帳號不上正式榜
   // 2026-12-26 老闆核准重新開啟：一般玩家的薪水與職級同步到 board（財富榜／等級榜）。GM、測試帳號不送。
   const st = F().arenaStat || {};
-  const snap = { nick: boardNick(), rank: boardRank(C.rankName()), wealth: C.S.coins | 0, streak: st.streak | 0, best: st.best | 0, win: st.win | 0, n: st.n | 0 };
+  const snap = { nick: boardNick(), rank: fullRank(C.rankName()), rankLegacy: boardRank(C.rankName()), wealth: C.S.coins | 0, streak: st.streak | 0, best: st.best | 0, win: st.win | 0, n: st.n | 0 };
   if (D.prices && etfList().length && F().sim.trades.length) {
     const ds = allDates(), cur = ds[ds.length - 1], m = cur && cur.slice(0, 7);
     if (m) { const ms = monthStats(F().sim, m); snap.sim_month = m; snap.sim_ret = Math.round(ms.ret * 100) / 100; snap.sim_mdd = Math.round(ms.mdd * 100) / 100; }
@@ -163,6 +163,8 @@ const F = () => C.S.fin;
 // board.rank 資料庫只接受舊 6 階名稱（board_rank_check），目前 16 階職級先對應到舊名稱再上傳；前端等級榜再依舊名稱排序
 const BOARD_RANK_MAP = { '實習專員': '實習牛馬', '助理專員': '正職牛馬', '專員': '正職牛馬', '資深專員': '正職牛馬', '主任': '正職牛馬', '組長': '組長', '副理': '組長', '經理': '經理', '資深經理': '經理', '協理': '經理', '副總監': '總監', '總監': '總監', '資深總監': '總監', '執行總監': '總監', '事業協理': '董事', '資深副總': '董事' };
 const boardRank = name => BOARD_RANK_MAP[String(name || '').trim()] || '實習牛馬';
+const LEVELS_16 = ['實習專員', '助理專員', '專員', '資深專員', '主任', '組長', '副理', '經理', '資深經理', '協理', '副總監', '總監', '資深總監', '執行總監', '事業協理', '資深副總'];
+const fullRank = name => { const t = String(name || '').trim(); return LEVELS_16.includes(t) ? t : '實習專員'; };
 // 榜上名字＝捏臉後的牛馬名字；空白、超過 10 字或含伺服器不收的字元時，改用 牛馬XXXX
 function boardNick() {
   const fb = '牛馬' + String(C.S.vid || '0000').slice(-4);
