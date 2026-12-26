@@ -3,14 +3,15 @@ import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
 import { GM_HASH } from './gm.js';
-import { backend as socialBackend, tpeWeekKey } from './social.js?v=20261226d';
+import { installLeisure } from './leisure.js?v=20261227a';
+import { backend as socialBackend, tpeWeekKey } from './social.js?v=20261227a';
 import { SHOP, TABS, itemById, itemsInTab, cssHex } from './shop-catalog.js';
-import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js?v=20261226d';
+import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js?v=20261227a';
 import { DESK_LEVELS, DESK_ITEMS, DESK_DECOR, GUESS_WIN, GUESS_STREAK_STEP, GUESS_STREAK_CAP, WEEK_PT, normOffice, nextDesk, deskOf, itemUnlocked, guessPick, tipFor, decorOf, ownsDecor } from './office.js';
 import { LAB_RENDER, LAB_ICON, initLab, labTodos } from './lab.js';
 import { ACAD_RENDER, initAcademy, renderLecturerQuiz, shouldTour, startTour, acadTodos, acad, giftFirstCard } from './academy.js';
 import { normAcademy, hallById, hallCards, CARDS, FIRST_CARD } from './academy-logic.js';
-import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, weekBoardMount, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js?v=20261226d';
+import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, careerTodos, lookColor, isDay1, currentPath, needsLook, QUEST_STEPS, weekBoardHTML, weekBoardMount, hallComplete, horseName, reportsViewedOn, reportAnalysisHTML, reportRows, MKT_TITLE } from './career.js?v=20261227a';
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
@@ -2197,7 +2198,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js?v=20261226d');
+  const m = await import('./scene3d.js?v=20261227a');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;
@@ -2219,6 +2220,8 @@ function showLobbyUI() {
   wearAll();
   if (world && world.refresh) world.refresh({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office });
   setTimeout(enterLobbyFlow, 700);
+  const lBtn = document.getElementById('btnLeisure'); if (lBtn) lBtn.hidden = false;
+  if (leisureUI && leisureUI.bind3DPick) leisureUI.bind3DPick();
   syncNextHint();
   syncOutdoorChrome();
 }
@@ -2299,6 +2302,7 @@ bindJoy();
 const lowBtn = document.getElementById('btnLow');
 lowBtn && (lowBtn.onclick = () => setLowMotion(!isLowMotionOn()));
 const shopBtn = document.getElementById('btnShop'); shopBtn && (shopBtn.onclick = () => openPanel('shop'));
+const leisureUI = installLeisure({ isGM, getCoins: () => S.coins, addCoins: (delta) => { if (isGM()) return; S.coins = Math.max(0, (S.coins | 0) + (delta | 0)); save(); refreshHud(); }, toast, getWorld: () => world, closePanel });
 const bakBtn = document.getElementById('btnBak'); bakBtn && (bakBtn.onclick = () => openPanel('backup'));
 const skip = async () => { await ready; if (world.skipIntro) world.skipIntro(); else if (world.enterOutdoor) world.enterOutdoor(); else world.enterDirect(); showLobbyUI(); };
 
