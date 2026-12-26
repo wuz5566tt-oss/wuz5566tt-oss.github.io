@@ -1,0 +1,1496 @@
+/* 《牛馬交易上班日》五項休閒娛樂系統（純免費資源：Three.js 程序化物件／Canvas 2D／Web Audio 合成／localStorage）
+   符合規則：不寫真實姓名、不用 SMC、不承諾獲利、不碰 A 股、不寫進場改寫布局、GM 版嚴格只看不寫入 Supabase。 */
+import * as THREE from 'three';
+
+const STORE_KEY = 'niuma-leisure-v1';
+const LINE_MODEL_URL = 'https://line.me/ti/p/CBQvM2N2qf';
+
+function tpeDayKey(now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    const t = new Date(now.getTime() + 8 * 3600e3);
+    return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0');
+  }
+}
+
+/* ---------- 1. Web Audio API 輕量療癒音效合成（純瀏覽器內建、免音檔） ---------- */
+class LeisureAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+  ensure() {
+    if (this.muted) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!this.ctx) this.ctx = new AC();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+  tone(freq, dur, type = 'sine', vol = 0.08, delay = 0, freqEnd = null) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+  playWaterDrop() {
+    this.tone(520, 0.14, 'sine', 0.09, 0, 880);
+    this.tone(740, 0.18, 'sine', 0.05, 0.09, 1080);
+  }
+  playCatch(rare) {
+    if (rare) {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.09, i * 0.07));
+    } else {
+      [440, 554.37, 659.25].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.07, i * 0.06));
+    }
+  }
+  playCoffeePour() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    try {
+      const len = Math.floor(ctx.sampleRate * 0.45);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(950, ctx.currentTime);
+      filt.frequency.linearRampToValueAtTime(1650, ctx.currentTime + 0.45);
+      const g = ctx.createGain();
+      g.gain.value = 0.055;
+      src.connect(filt); filt.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch {}
+    // 杯盤輕響
+    this.tone(1760, 0.12, 'sine', 0.05, 0.36, 1680);
+    this.tone(2340, 0.15, 'sine', 0.04, 0.42, 2200);
+  }
+  playShutter() {
+    this.tone(920, 0.04, 'square', 0.05, 0, 320);
+    this.tone(1280, 0.05, 'triangle', 0.04, 0.05, 620);
+  }
+  playArcadeHit(good) {
+    if (good) this.tone(660, 0.1, 'triangle', 0.07, 0, 990);
+    else this.tone(180, 0.18, 'sawtooth', 0.07, 0, 110);
+  }
+  playWindChime() {
+    [1046.5, 1174.66, 1318.5, 1567.98, 2093].forEach((f, i) => this.tone(f, 0.42, 'sine', 0.045, i * 0.09));
+  }
+  playCatPurr() {
+    this.tone(420, 0.12, 'sine', 0.06, 0, 620);
+    this.tone(580, 0.18, 'sine', 0.05, 0.11, 460);
+    this.tone(96, 0.36, 'triangle', 0.04, 0.18, 88);
+  }
+}
+
+const audio = new LeisureAudio();
+
+/* ---------- 2. 靜態資料（籤詩、漁獲、咖啡、小工位擺飾、稱號） ---------- */
+const FORTUNE_SLIPS = [
+  { grade: '大吉・穩健布局', text: '經歷過三次牛熊轉換才懂：慢一點，反而走得最遠。', tip: '董事長 LEO易凡提醒：先學會在市場活下來，比追短線更重要。' },
+  { grade: '大吉・順勢而為', text: '不猜高低點，只看結構與紀律，今天心態滿分。', tip: '13年全職交易觀察家心法：不帶單、不喊單，把規則練成習慣。' },
+  { grade: '中吉・先活下來', text: '看不懂的行情先空手喝茶，守住本金就是贏了一半。', tip: '史塔學院核心觀念：活在市場裡，機會自然會排隊。' },
+  { grade: '中吉・喝杯黑咖啡再說', text: '情緒上頭前先離開螢幕三分鐘，沖一杯無糖黑咖啡。', tip: '冷靜時做的布局，永遠比急躁時漂亮。' },
+  { grade: '大吉・現金流思維', text: '股息、房租與黃金般穩健的節奏，讓時間替你打工。', tip: '不在乎漲得多快，只在乎穩不穩、能不能安心睡覺。' },
+  { grade: '小吉・守住紀律', text: '今天適合複盤與觀察，不隨群眾情緒起舞。', tip: '市場永遠都在，少做一次衝動決定就少走一段彎路。' },
+  { grade: '吉・準時下班', text: '把該做的功課做完，剩下的交給市場，今晚好好休息。', tip: '交易是馬拉松，睡飽的牛馬最有判斷力。' },
+  { grade: '中吉・小資金大紀律', text: '小資金靠好方法也能慢慢長大，重點是每一次都照規則走。', tip: '先練好技術與風控，規模只是時間問題。' },
+  { grade: '大吉・清心寡慾', text: '別人狂熱時保持清醒，別人恐慌時看清有價資產。', tip: 'S.T.A.R 史塔財商培訓：建立自己的觀察系統，不盲從消息。' },
+  { grade: '小吉・適度摸魚', text: '盯盤太久容易手癢，去花園水池釣條魚換個心情吧。', tip: '好的節奏包含留白，過度交易是新手最常見的陷阱。' },
+  { grade: '中吉・風險優先', text: '任何布局之前，先想好最壞情況怎麼收尾。', tip: '13年全職交易心得：先算風險，再看空間。' },
+  { grade: '大吉・厚積薄發', text: '今天累積的每一次複盤筆記，都是未來的底氣。', tip: '真正拉開差距的，是盤後安靜學習的那三十分鐘。' },
+  { grade: '吉・心如止水', text: '漲跌只是市場呼吸，你的節奏不必跟著起伏。', tip: '不承諾獲利，只承諾把基本功打扎實。' },
+  { grade: '中吉・遠離雜訊', text: '少看十則聳動標題，多看一次自己的觀察模型。', tip: '噪音越多，紀律越值錢。' },
+  { grade: '大吉・貴人同行', text: '找對同行者與正派導師，少走三年冤枉路。', tip: '歡迎到 S.T.A.R 史塔財商培訓交流正確觀念。' },
+  { grade: '小吉・量力而為', text: '倉位輕一點，心情穩十倍，睡眠品質自然好。', tip: '睡得著的部位，才是適合你的部位。' },
+  { grade: '中吉・耐心等待', text: '好機會像廣場的櫻花，急不來，但等得到。', tip: '耐心是全職觀察家最強的武器。' },
+  { grade: '吉・黑咖啡加持', text: '無糖無奶黑咖啡一口下肚，專注度直接拉滿。', tip: '董事長 LEO易凡日常同款，簡單純粹最耐喝。' },
+  { grade: '大吉・長線格局', text: '把眼光拉長到三年五年，眼前的震盪只是小水花。', tip: '長期正現金流思維，讓生活越來越從容。' },
+  { grade: '中吉・穩中求進', text: '不羨慕別人暴衝，守住自己的節奏就是最強護城河。', tip: '本內容純屬職場與心態趣味籤詩，非投資建議。' },
+];
+
+const FISH_CATCHES = {
+  perfect: [
+    { id: 'koi', name: '金幣鯉魚', ico: '🎏', coins: 60 },
+    { id: 'lucky_coin', name: '幸運金幣', ico: '🪙', coins: 50 },
+    { id: 'slacker_badge', name: '摸魚徽章', ico: '🏅', coins: 45 },
+    { id: 'black_bean', name: '手沖黑咖啡豆', ico: '🫘', coins: 35 },
+  ],
+  good: [
+    { id: 'silver_fish', name: '小銀魚', ico: '🐟', coins: 20 },
+    { id: 'nap_ticket', name: '午休加時券', ico: '🎫', coins: 15 },
+  ],
+};
+
+const COFFEE_MENU = [
+  {
+    id: 'black',
+    name: '手沖黑咖啡',
+    ico: '☕',
+    price: 0,
+    sub: '無糖無奶純粹風味・董事長 LEO易凡同款日常，免費提神 3 分鐘。',
+    quote: '手沖黑咖啡上桌！無糖無奶最清醒，先穩住心態再看盤。',
+  },
+  {
+    id: 'latte',
+    name: '職人冰拿鐵',
+    ico: '🥛',
+    price: 20,
+    sub: '綿密奶泡配濃縮，午後開會續命首選，附 3 分鐘提神光環。',
+    quote: '冰拿鐵微涼順口，茶水間的短暫喘息最療癒。',
+  },
+  {
+    id: 'scone',
+    name: '奶油司康下午茶',
+    ico: '🥐',
+    price: 30,
+    sub: '溫熱奶油香氣配黑咖啡，補滿下午好心情與 3 分鐘提神光環。',
+    quote: '下午茶配好心態，不急不躁，準時下班！',
+  },
+];
+
+const DESK_SLOTS = [
+  { id: 's0', label: '左後角' },
+  { id: 's1', label: '螢幕左' },
+  { id: 's2', label: '螢幕右' },
+  { id: 's3', label: '左前角' },
+  { id: 's4', label: '右前角' },
+  { id: 's5', label: '右後角' },
+];
+
+const DESK_ITEMS = [
+  { id: 'succulent', name: '多肉小盆栽', ico: '🌵', price: 0 },
+  { id: 'calendar', name: '迷你日曆', ico: '📅', price: 30 },
+  { id: 'pourover', name: '手沖咖啡組', ico: '☕', price: 40 },
+  { id: 'candle', name: '香氛蠟燭', ico: '🕯️', price: 50 },
+  { id: 'maneki', name: '招財貓公仔', ico: '🐱', price: 60 },
+  { id: 'lamp', name: '暖光小檯燈', ico: '💡', price: 70 },
+  { id: 'goldbull', name: '金色小牛擺飾', ico: '🐂', price: 100 },
+  { id: 'vinyl', name: '黑膠唱片機', ico: '🎵', price: 120 },
+];
+
+const CAT_QUOTES = [
+  '喵～摸一下心情變好，今天也記得穩健布局、不衝動喔！',
+  '呼嚕呼嚕…廣場小貓說：先在市場活下來，才有罐罐吃！',
+  '喵嗚～聽說茶水間的手沖黑咖啡剛煮好，去喝一杯吧。',
+  '呼嚕～S.T.A.R 史塔廣場的陽光真舒服，偶爾也要放空一下！',
+  '喵～別一直盯著報價啦，看看櫻花樹和彩虹路吧！',
+];
+
+const ARCADE_TITLES = [
+  { min: 40, name: '摸魚實習生' },
+  { min: 100, name: '茶水間戰神' },
+  { min: 180, name: '準時下班王' },
+  { min: 260, name: '摸魚大師' },
+];
+
+/* ---------- 3. 3D 場景擴充（由 scene3d.js 呼叫） ---------- */
+export function installLeisure3D(ctx) {
+  const { THREE: T = THREE, scene, streetClassic, avatar, body, head, arms, camera, renderer, getComposer, getBloomOn, isOutdoor } = ctx;
+  const root = new T.Group();
+  root.name = 'leisure3dRoot';
+  streetClassic.add(root);
+
+  const pickMeshes = [];
+  const registerHit = (id, x, y, z, w, h, d) => {
+    const m = new T.Mesh(
+      new T.BoxGeometry(w, h, d),
+      new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    m.position.set(x, y, z);
+    m.userData.leisureId = id;
+    root.add(m);
+    pickMeshes.push(m);
+    return m;
+  };
+
+  /* (A) 廣場原木暖金長椅 (6.2, 0, 14.5) */
+  const bench = new T.Group();
+  bench.position.set(6.2, 0, 14.5);
+  bench.rotation.y = -0.35;
+  const woodMat = new T.MeshStandardMaterial({ color: 0xc99662, roughness: 0.65, metalness: 0.08 });
+  const goldMat = new T.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.35, metalness: 0.85 });
+  const seat = new T.Mesh(new T.BoxGeometry(2.3, 0.12, 0.72), woodMat);
+  seat.position.set(0, 0.52, 0); bench.add(seat);
+  const back = new T.Mesh(new T.BoxGeometry(2.3, 0.45, 0.1), woodMat);
+  back.position.set(0, 0.84, -0.31); back.rotation.x = -0.15; bench.add(back);
+  [-0.95, 0.95].forEach(lx => {
+    const leg = new T.Mesh(new T.BoxGeometry(0.1, 0.52, 0.65), goldMat);
+    leg.position.set(lx, 0.26, 0); bench.add(leg);
+    const arm = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 0.68), goldMat);
+    arm.position.set(lx, 0.68, -0.02); bench.add(arm);
+  });
+  root.add(bench);
+  registerHit('bench', 6.2, 0.7, 14.5, 2.8, 1.6, 1.6);
+
+  /* (B) 廣場可愛程序化橘白小貓 (-4.8, 0, 14.2) */
+  const cat = new T.Group();
+  cat.position.set(-4.8, 0, 14.2);
+  cat.rotation.y = 0.55;
+  const catOrange = new T.MeshStandardMaterial({ color: 0xefa156, roughness: 0.75 });
+  const catCream = new T.MeshStandardMaterial({ color: 0xfff3df, roughness: 0.75 });
+  const catDark = new T.MeshStandardMaterial({ color: 0x221a14, roughness: 0.3 });
+  const catPink = new T.MeshStandardMaterial({ color: 0xff8fab, roughness: 0.5 });
+  const catBody = new T.Mesh(new T.SphereGeometry(0.28, 14, 10), catOrange);
+  catBody.scale.set(0.95, 0.85, 1.32); catBody.position.set(0, 0.28, 0); cat.add(catBody);
+  const catBelly = new T.Mesh(new T.SphereGeometry(0.2, 12, 8), catCream);
+  catBelly.position.set(0, 0.22, 0.14); cat.add(catBelly);
+  const catHead = new T.Mesh(new T.SphereGeometry(0.22, 14, 10), catOrange);
+  catHead.position.set(0, 0.54, 0.24); cat.add(catHead);
+  [-1, 1].forEach(s => {
+    const ear = new T.Mesh(new T.ConeGeometry(0.085, 0.16, 4), catOrange);
+    ear.position.set(s * 0.13, 0.74, 0.22); ear.rotation.z = -s * 0.22; cat.add(ear);
+    const eye = new T.Mesh(new T.SphereGeometry(0.032, 8, 6), catDark);
+    eye.position.set(s * 0.08, 0.57, 0.43); cat.add(eye);
+  });
+  const nose = new T.Mesh(new T.SphereGeometry(0.025, 8, 6), catPink);
+  nose.position.set(0, 0.52, 0.45); cat.add(nose);
+  const collar = new T.Mesh(new T.TorusGeometry(0.16, 0.025, 8, 18), new T.MeshStandardMaterial({ color: 0xf5cf7a, metalness: 0.7, roughness: 0.3 }));
+  collar.rotation.x = Math.PI / 2; collar.position.set(0, 0.41, 0.18); cat.add(collar);
+  const catTail = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 0.48, 8), catOrange);
+  catTail.position.set(0, 0.42, -0.34); catTail.rotation.x = -0.65; cat.add(catTail);
+  root.add(cat);
+  registerHit('cat', -4.8, 0.45, 14.2, 1.5, 1.3, 1.5);
+
+  /* (C) 櫻花樹點擊感應區（前左櫻花 [-14, 10] 與前右櫻花 [14, 22]） */
+  registerHit('sakura', -14, 3.2, 10, 5.2, 6.4, 5.2);
+  registerHit('sakura', 14, 3.0, 22, 4.6, 6.0, 4.6);
+
+  /* (D) 水池許願／釣魚波紋環 (-9.2, 0.36, 13.0) */
+  const ripples = [];
+  function triggerPondRipple() {
+    for (let i = 0; i < 3; i++) {
+      const m = new T.Mesh(
+        new T.RingGeometry(0.18, 0.28, 28),
+        new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.85, side: T.DoubleSide })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(-9.2, 0.37, 13.0);
+      m.userData = { age: -i * 0.25, max: 1.5 };
+      root.add(m);
+      ripples.push(m);
+    }
+  }
+
+  /* (E) 櫻花瓣雨粒子陣列 */
+  const petals = [];
+  const petalGeo = new T.PlaneGeometry(0.18, 0.12);
+  const petalMats = [
+    new T.MeshBasicMaterial({ color: 0xffb7cc, transparent: true, opacity: 0.9, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({ color: 0xffe4ec, transparent: true, opacity: 0.9, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({ color: 0xff8fb1, transparent: true, opacity: 0.88, side: T.DoubleSide }),
+  ];
+  function triggerSakuraRain() {
+    const cx = avatar.position.x, cz = avatar.position.z;
+    for (let i = 0; i < 72; i++) {
+      const m = new T.Mesh(petalGeo, petalMats[i % petalMats.length]);
+      m.position.set(
+        cx + (Math.random() - 0.5) * 18,
+        4.5 + Math.random() * 6.5,
+        cz + (Math.random() - 0.5) * 16
+      );
+      m.userData = {
+        vy: 0.9 + Math.random() * 0.9,
+        vx: (Math.random() - 0.5) * 0.8,
+        vz: (Math.random() - 0.5) * 0.8,
+        spin: 2 + Math.random() * 3,
+        life: 4.5 + Math.random() * 2.5,
+      };
+      root.add(m);
+      petals.push(m);
+    }
+  }
+
+  /* (F) 小貓愛心粒子 + 跳動狀態 */
+  const hearts = [];
+  let catHopT = 0;
+  function petPlazaCat() {
+    catHopT = 0.85;
+    for (let i = 0; i < 10; i++) {
+      const m = new T.Mesh(
+        new T.SphereGeometry(0.075, 8, 6),
+        new T.MeshBasicMaterial({ color: i % 2 ? 0xff7aa2 : 0xffd166, transparent: true, opacity: 0.95 })
+      );
+      m.position.set(-4.8 + (Math.random() - 0.5) * 0.6, 0.85 + Math.random() * 0.2, 14.2 + (Math.random() - 0.5) * 0.6);
+      m.userData = { vy: 0.9 + Math.random() * 0.6, life: 1.4 + Math.random() * 0.4 };
+      root.add(m);
+      hearts.push(m);
+    }
+  }
+
+  /* (G) 角色手沖咖啡杯道具 + 3 分鐘提神光環 */
+  const cupGroup = new T.Group();
+  cupGroup.visible = false;
+  const cupBody = new T.Mesh(
+    new T.CylinderGeometry(0.09, 0.07, 0.2, 12),
+    new T.MeshStandardMaterial({ color: 0xf6efe4, roughness: 0.4 })
+  );
+  const cupCoffee = new T.Mesh(
+    new T.CircleGeometry(0.082, 12),
+    new T.MeshBasicMaterial({ color: 0x3b2210 })
+  );
+  cupCoffee.rotation.x = -Math.PI / 2; cupCoffee.position.y = 0.095;
+  cupGroup.add(cupBody, cupCoffee);
+  cupGroup.position.set(0, -0.7, 0.12);
+  if (arms && arms[1]) arms[1].add(cupGroup);
+
+  const auraGroup = new T.Group();
+  auraGroup.visible = false;
+  const auraRing = new T.Mesh(
+    new T.RingGeometry(0.65, 0.92, 32),
+    new T.MeshBasicMaterial({ color: 0xffd97d, transparent: true, opacity: 0.52, side: T.DoubleSide })
+  );
+  auraRing.rotation.x = -Math.PI / 2;
+  auraRing.position.y = 0.06;
+  auraGroup.add(auraRing);
+  const auraDots = [];
+  for (let i = 0; i < 14; i++) {
+    const dot = new T.Mesh(
+      new T.SphereGeometry(0.045, 6, 6),
+      new T.MeshBasicMaterial({ color: i % 2 ? 0xffe9a8 : 0xffffff, transparent: true, opacity: 0.85 })
+    );
+    dot.userData.ph = (i / 14) * Math.PI * 2;
+    auraGroup.add(dot);
+    auraDots.push(dot);
+  }
+  avatar.add(auraGroup);
+
+  let auraUntil = 0;
+  let coffeeDrinkT = 0;
+  let photoPose = null; // null | 'wave' | 'coffee' | 'thumbs'
+  let camOverride = null; // null | { pos: [x,y,z], look: [x,y,z] }
+  let benchOrbitOn = false;
+  let benchOrbitAng = 0;
+  let savedAvatarPos = null;
+  let onPickCb = null;
+
+  function setAuraDuration(sec = 180) {
+    auraUntil = Date.now() + sec * 1000;
+    coffeeDrinkT = 4.2;
+    auraGroup.visible = true;
+  }
+
+  function setPhotoPose(pose) {
+    photoPose = pose || null;
+  }
+
+  function setCamOverride(spec) {
+    camOverride = spec || null;
+  }
+
+  function enterBenchOrbit() {
+    if (!savedAvatarPos) savedAvatarPos = { x: avatar.position.x, z: avatar.position.z, ry: avatar.rotation.y };
+    avatar.position.set(6.2, 0, 14.55);
+    avatar.rotation.y = -0.35;
+    benchOrbitOn = true;
+    benchOrbitAng = 0.4;
+  }
+
+  function exitBenchOrbit() {
+    benchOrbitOn = false;
+    if (savedAvatarPos) {
+      avatar.position.set(savedAvatarPos.x, 0, savedAvatarPos.z);
+      avatar.rotation.y = savedAvatarPos.ry;
+      savedAvatarPos = null;
+    }
+  }
+
+  function captureFrame() {
+    try {
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/jpeg', 0.92);
+    } catch (e) {
+      console.warn('captureFrame failed:', e);
+      return null;
+    }
+  }
+
+  function tick(dt, tAll) {
+    // 小貓尾巴與跳動
+    catTail.rotation.z = Math.sin(tAll * 3.2) * 0.25;
+    if (catHopT > 0) {
+      catHopT = Math.max(0, catHopT - dt);
+      cat.position.y = Math.sin((1 - catHopT / 0.85) * Math.PI * 2) * 0.22;
+      if (cat.position.y < 0) cat.position.y = 0;
+    } else {
+      cat.position.y = 0;
+    }
+
+    // 愛心粒子
+    for (let i = hearts.length - 1; i >= 0; i--) {
+      const h = hearts[i];
+      h.userData.life -= dt;
+      h.position.y += h.userData.vy * dt;
+      h.material.opacity = Math.max(0, h.userData.life / 1.5);
+      if (h.userData.life <= 0) { root.remove(h); hearts.splice(i, 1); }
+    }
+
+    // 水池波紋
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i];
+      r.userData.age += dt;
+      if (r.userData.age < 0) { r.visible = false; continue; }
+      r.visible = true;
+      const p = r.userData.age / r.userData.max;
+      r.scale.setScalar(1 + p * 6.2);
+      r.material.opacity = Math.max(0, (1 - p) * 0.85);
+      if (p >= 1) { root.remove(r); ripples.splice(i, 1); }
+    }
+
+    // 櫻花瓣雨
+    for (let i = petals.length - 1; i >= 0; i--) {
+      const p = petals[i];
+      p.userData.life -= dt;
+      p.position.y -= p.userData.vy * dt;
+      p.position.x += (p.userData.vx + Math.sin(tAll * 2 + i) * 0.4) * dt;
+      p.position.z += (p.userData.vz + Math.cos(tAll * 1.7 + i) * 0.3) * dt;
+      p.rotation.x += p.userData.spin * dt;
+      p.rotation.y += p.userData.spin * 0.7 * dt;
+      if (p.position.y < 0.08 || p.userData.life <= 0) {
+        root.remove(p);
+        petals.splice(i, 1);
+      }
+    }
+
+    // 提神光環
+    const auraLeft = auraUntil - Date.now();
+    if (auraLeft > 0) {
+      auraGroup.visible = true;
+      auraRing.rotation.z = tAll * 0.8;
+      auraRing.material.opacity = 0.38 + Math.sin(tAll * 3) * 0.14;
+      auraDots.forEach((d, i) => {
+        const a = tAll * 1.6 + d.userData.ph;
+        const r = 0.72 + Math.sin(tAll * 2 + i) * 0.12;
+        d.position.set(Math.cos(a) * r, 0.35 + ((tAll * 0.65 + i * 0.23) % 1.85), Math.sin(a) * r);
+      });
+    } else if (auraGroup.visible) {
+      auraGroup.visible = false;
+    }
+
+    // 角色動作（咖啡喝杯 or 拍貼動作）
+    const wantCup = coffeeDrinkT > 0 || photoPose === 'coffee';
+    cupGroup.visible = wantCup;
+    if (coffeeDrinkT > 0) {
+      coffeeDrinkT = Math.max(0, coffeeDrinkT - dt);
+      if (arms && arms[1]) {
+        arms[1].rotation.x = -1.15 - Math.sin(tAll * 3.5) * 0.18;
+        arms[1].rotation.z = 0.25;
+      }
+    } else if (photoPose === 'wave' && arms && arms[0]) {
+      arms[0].rotation.z = -2.55 + Math.sin(tAll * 11) * 0.35;
+      arms[0].rotation.x = -0.25;
+    } else if (photoPose === 'coffee' && arms && arms[1]) {
+      arms[1].rotation.x = -1.15;
+      arms[1].rotation.z = 0.22;
+    } else if (photoPose === 'thumbs' && arms && arms[1]) {
+      arms[1].rotation.x = -1.55;
+      arms[1].rotation.z = 0.35;
+      if (arms[0]) arms[0].rotation.z = -0.2;
+    }
+  }
+
+  function applyCamera(camPosT, camLookT) {
+    if (camOverride) {
+      camPosT.set(camOverride.pos[0], camOverride.pos[1], camOverride.pos[2]);
+      camLookT.set(camOverride.look[0], camOverride.look[1], camOverride.look[2]);
+      return true;
+    }
+    if (benchOrbitOn) {
+      benchOrbitAng += 0.0045;
+      const r = 13.5;
+      camPosT.set(6.2 + Math.sin(benchOrbitAng) * r, 5.4, 14.5 + Math.cos(benchOrbitAng) * r);
+      camLookT.set(2.0, 2.2, 8.0);
+      return true;
+    }
+    return false;
+  }
+
+  function pick(ray) {
+    if (isOutdoor && !isOutdoor()) return false;
+    const hit = ray.intersectObjects(pickMeshes, false)[0];
+    if (!hit) return false;
+    const id = hit.object.userData.leisureId;
+    if (onPickCb) onPickCb(id);
+    return true;
+  }
+
+  const handle = {
+    pick,
+    tick,
+    applyCamera,
+    triggerPondRipple,
+    triggerSakuraRain,
+    petPlazaCat,
+    setAuraDuration,
+    getAuraUntil: () => auraUntil,
+    setPhotoPose,
+    setCamOverride,
+    enterBenchOrbit,
+    exitBenchOrbit,
+    isBenchOrbit: () => benchOrbitOn,
+    captureFrame,
+    setOnPick: (fn) => { onPickCb = fn; },
+    placeAvatar: (x, z, ry) => {
+      avatar.position.set(x, 0, z);
+      avatar.rotation.y = ry;
+    },
+    getAvatarState: () => ({ x: avatar.position.x, z: avatar.position.z, ry: avatar.rotation.y }),
+  };
+
+  window.__niumaLeisure = handle;
+  return handle;
+}
+
+/* ---------- 4. UI 休閒中心與五項功能互動（由 app.js 呼叫） ---------- */
+export function installLeisure(ctx) {
+  const { isGM, getCoins, addCoins, toast, getWorld, closePanel } = ctx;
+
+  function freshData() {
+    return {
+      wishDay: null,
+      wishCount: 0,
+      lastWish: null,
+      fishBag: {},
+      coffeeCount: 0,
+      arcadeBest: 0,
+      titles: [],
+      deskOwned: ['succulent'],
+      deskSlots: { s0: 'succulent' },
+    };
+  }
+
+  let memGmData = freshData();
+  memGmData.deskOwned = DESK_ITEMS.map(i => i.id);
+
+  function loadData() {
+    if (isGM()) return memGmData;
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      return { ...freshData(), ...(raw || {}) };
+    } catch {
+      return freshData();
+    }
+  }
+
+  function saveData(d) {
+    if (isGM()) { memGmData = d; return; }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch {}
+  }
+
+  let data = loadData();
+  let activeTab = 'pond';
+  let selectedSlot = 's0';
+
+  /* 建立 DOM 容器（只建立一次） */
+  const auraPill = document.createElement('div');
+  auraPill.id = 'lsAuraPill';
+  auraPill.className = 'ls-aura-pill';
+  auraPill.hidden = true;
+  document.body.appendChild(auraPill);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'leisureHub';
+  overlay.className = 'ls-overlay';
+  overlay.hidden = true;
+  overlay.innerHTML = `
+    <div class="ls-modal" role="dialog" aria-modal="true" aria-labelledby="lsTitle">
+      <header class="ls-head">
+        <div class="ls-head-left">
+          <p class="ls-kicker">S.T.A.R 史塔廣場・放鬆一下</p>
+          <h2 class="ls-title" id="lsTitle">☕ 休閒娛樂中心 <span class="ls-gm-tag" id="lsGmTag" hidden>GM 預覽</span></h2>
+        </div>
+        <div class="ls-head-actions">
+          <span class="ls-coin-badge">🪙 <b id="lsCoins">0</b></span>
+          <button type="button" class="ls-icon-btn" id="lsMuteBtn" aria-label="切換音效">🔊</button>
+          <button type="button" class="ls-icon-btn" id="lsCloseBtn" aria-label="關閉">✕</button>
+        </div>
+      </header>
+      <nav class="ls-tabs" role="tablist">
+        <button type="button" class="ls-tab" data-tab="pond">🎣 許願釣魚</button>
+        <button type="button" class="ls-tab" data-tab="coffee">☕ 咖啡吧台</button>
+        <button type="button" class="ls-tab" data-tab="photo">📸 拍貼機</button>
+        <button type="button" class="ls-tab" data-tab="arcade">🕹️ 舒壓機台</button>
+        <button type="button" class="ls-tab" data-tab="egg">🐱 彩蛋工位</button>
+      </nav>
+      <div class="ls-body" id="lsBody"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  /* 拍貼機浮動條 */
+  const photoBar = document.createElement('div');
+  photoBar.id = 'lsPhotoBar';
+  photoBar.className = 'ls-photo-bar';
+  photoBar.hidden = true;
+  photoBar.innerHTML = `
+    <div class="ls-photo-row">
+      <span class="ls-photo-label">機位</span>
+      <button type="button" class="ls-chip-btn on" data-cam="sakura">🌸 櫻花樹下</button>
+      <button type="button" class="ls-chip-btn" data-cam="rainbow">🌈 彩虹路</button>
+      <button type="button" class="ls-chip-btn" data-cam="gate">🏛️ 大樓正門</button>
+    </div>
+    <div class="ls-photo-row">
+      <span class="ls-photo-label">動作</span>
+      <button type="button" class="ls-chip-btn on" data-pose="wave">👋 揮手</button>
+      <button type="button" class="ls-chip-btn" data-pose="coffee">☕ 喝咖啡</button>
+      <button type="button" class="ls-chip-btn" data-pose="thumbs">👍 比讚</button>
+    </div>
+    <div class="ls-photo-row" style="justify-content:space-between;margin-top:2px">
+      <button type="button" class="ls-btn" id="lsSnapBtn">📸 拍下存圖</button>
+      <button type="button" class="ls-btn ghost" id="lsPhotoExitBtn">✕ 離開拍貼</button>
+    </div>
+  `;
+  document.body.appendChild(photoBar);
+
+  /* 長椅看風景起身條 */
+  const benchBar = document.createElement('div');
+  benchBar.id = 'lsBenchBar';
+  benchBar.className = 'ls-bench-bar';
+  benchBar.hidden = true;
+  benchBar.innerHTML = `<span>🪑 坐在廣場長椅欣賞風景中…</span><button type="button" class="ls-btn" id="lsBenchStandBtn">起身</button>`;
+  document.body.appendChild(benchBar);
+
+  /* 提神光環倒數計時器 */
+  function syncAuraPill() {
+    const l3 = window.__niumaLeisure;
+    const until = l3 ? l3.getAuraUntil() : 0;
+    const rem = Math.ceil((until - Date.now()) / 1000);
+    if (rem > 0) {
+      const m = Math.floor(rem / 60);
+      const sec = String(rem % 60).padStart(2, '0');
+      auraPill.textContent = `✨ 提神光環 ${m}:${sec}`;
+      auraPill.hidden = false;
+    } else if (!auraPill.hidden) {
+      auraPill.hidden = true;
+    }
+  }
+  setInterval(syncAuraPill, 1000);
+
+  function refreshHeader() {
+    const coinsEl = overlay.querySelector('#lsCoins');
+    const gmTag = overlay.querySelector('#lsGmTag');
+    if (coinsEl) coinsEl.textContent = isGM() ? '∞' : Number(getCoins() || 0).toLocaleString('zh-TW');
+    if (gmTag) gmTag.hidden = !isGM();
+    overlay.querySelectorAll('.ls-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === activeTab));
+  }
+
+  /* 清理進行中的小遊戲計時器 */
+  let fishRaf = 0;
+  let arcadeRaf = 0;
+  let arcadeKeyHandler = null;
+  let fishKeyHandler = null;
+
+  function stopMiniGames() {
+    if (fishRaf) { cancelAnimationFrame(fishRaf); fishRaf = 0; }
+    if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
+    if (arcadeKeyHandler) { window.removeEventListener('keydown', arcadeKeyHandler); window.removeEventListener('keyup', arcadeKeyHandler); arcadeKeyHandler = null; }
+    if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
+  }
+
+  function openHub(tab = activeTab) {
+    data = loadData();
+    activeTab = tab;
+    if (closePanel) closePanel();
+    overlay.hidden = false;
+    refreshHeader();
+    renderTab();
+  }
+
+  function closeHub() {
+    stopMiniGames();
+    overlay.hidden = true;
+  }
+
+  overlay.querySelector('#lsCloseBtn').onclick = closeHub;
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHub(); });
+  overlay.querySelector('#lsMuteBtn').onclick = (e) => {
+    audio.muted = !audio.muted;
+    e.currentTarget.textContent = audio.muted ? '🔇' : '🔊';
+    toast(audio.muted ? '休閒音效已靜音' : '休閒音效已開啟');
+  };
+  overlay.querySelectorAll('.ls-tab').forEach(btn => {
+    btn.onclick = () => {
+      stopMiniGames();
+      activeTab = btn.dataset.tab;
+      refreshHeader();
+      renderTab();
+    };
+  });
+
+  /* ---------- 分頁 1：花園水池「摸魚釣魚／許願池」 ---------- */
+  function renderPond(body) {
+    const today = tpeDayKey();
+    const freeToday = data.wishDay !== today;
+    const wishCost = isGM() || freeToday ? 0 : 50;
+    const bagEntries = Object.entries(data.fishBag || {});
+    const allMeta = [...FISH_CATCHES.perfect, ...FISH_CATCHES.good];
+    const shelfHtml = bagEntries.length
+      ? bagEntries.map(([id, cnt]) => {
+          const m = allMeta.find(x => x.id === id) || { ico: '🎁', name: id };
+          return `<span class="ls-trinket">${m.ico} ${m.name} ×${cnt}</span>`;
+        }).join('')
+      : '<span class="ls-trinket">尚未釣到飾品，快試試 10 秒節奏釣魚！</span>';
+
+    const slip = data.lastWish;
+    const slipHtml = slip ? `
+      <div class="ls-fortune-box">
+        <span class="ls-fortune-grade">${slip.grade}</span>
+        <p class="ls-fortune-text">「${slip.text}」</p>
+        <p class="ls-fortune-tip">${slip.tip}</p>
+        <div style="margin-top:10px">
+          <a class="ls-btn ghost" style="display:inline-block;text-decoration:none;font-size:0.78rem;padding:6px 11px" href="${LINE_MODEL_URL}" target="_blank" rel="noopener">🎁 免費領取交易觀察模型（私訊成長）</a>
+        </div>
+      </div>
+    ` : '';
+
+    body.innerHTML = `
+      <div class="ls-grid-2">
+        <section class="ls-card">
+          <h3>🪙 花園許願池 <span style="font-size:0.75rem;color:var(--ls-cyan)">${freeToday ? '今日首次免費' : (isGM() ? 'GM 免費' : '50 薪水')}</span></h3>
+          <p class="ls-desc">對著廣場水池許個願，抽出每日職場與交易心態趣味籤詩（不帶單、不承諾獲利，純放鬆參考）。</p>
+          <button type="button" class="ls-btn full" id="lsWishBtn">${wishCost === 0 ? '✨ 免費投幣抽籤' : '🪙 投 50 薪水抽籤'}</button>
+          <div id="lsWishOut">${slipHtml}</div>
+        </section>
+
+        <section class="ls-card">
+          <h3>🎣 10 秒摸魚釣魚 <span style="font-size:0.75rem;color:var(--ls-gold)" id="lsFishTimer">準備就緒</span></h3>
+          <p class="ls-desc">游標滑過「黃金魚影區」時立刻出手！手機單指點按鈕或水面，電腦可按空白鍵。</p>
+          <div class="ls-fish-meta">
+            <span>本次漁獲：<b id="lsFishScore">0</b> 薪水</span>
+            <span id="lsFishMsg">點下方開始 10 秒釣魚</span>
+          </div>
+          <div class="ls-fish-stage" id="lsFishStage">
+            <div class="ls-fish-zone" id="lsFishZone" style="left:36%;width:24%"></div>
+            <div class="ls-fish-cursor" id="lsFishCursor" style="left:10%"></div>
+          </div>
+          <button type="button" class="ls-btn cyan full" id="lsFishBtn">🎣 開始 10 秒釣魚</button>
+          <div class="ls-shelf" id="lsFishShelf">${shelfHtml}</div>
+        </section>
+      </div>
+    `;
+
+    body.querySelector('#lsWishBtn').onclick = () => {
+      const t = tpeDayKey();
+      const isFree = isGM() || data.wishDay !== t;
+      const cost = isFree ? 0 : 50;
+      if (!isGM() && cost > 0 && (getCoins() | 0) < cost) {
+        toast('薪水不足 50，先去釣魚或玩舒壓機台賺點薪水！');
+        return;
+      }
+      if (!isGM() && cost > 0) addCoins(-cost, '許願池投幣');
+      const pick = FORTUNE_SLIPS[Math.floor(Math.random() * FORTUNE_SLIPS.length)];
+      data.wishDay = t;
+      data.wishCount = (data.wishCount | 0) + 1;
+      data.lastWish = pick;
+      saveData(data);
+      audio.playWaterDrop();
+      if (window.__niumaLeisure) window.__niumaLeisure.triggerPondRipple();
+      refreshHeader();
+      renderPond(body);
+      toast(`抽中【${pick.grade}】！`);
+    };
+
+    /* 10 秒節奏釣魚邏輯 */
+    let playing = false;
+    let timeLeft = 10;
+    let pos = 0.08;
+    let dir = 1;
+    let zoneL = 0.36;
+    let zoneW = 0.24;
+    let roundCoins = 0;
+    let lastTs = 0;
+
+    const cursorEl = body.querySelector('#lsFishCursor');
+    const zoneEl = body.querySelector('#lsFishZone');
+    const timerEl = body.querySelector('#lsFishTimer');
+    const scoreEl = body.querySelector('#lsFishScore');
+    const msgEl = body.querySelector('#lsFishMsg');
+    const btnEl = body.querySelector('#lsFishBtn');
+    const stageEl = body.querySelector('#lsFishStage');
+
+    function randomizeZone() {
+      zoneW = 0.2 + Math.random() * 0.1;
+      zoneL = 0.14 + Math.random() * (0.72 - zoneW);
+      zoneEl.style.left = (zoneL * 100).toFixed(1) + '%';
+      zoneEl.style.width = (zoneW * 100).toFixed(1) + '%';
+    }
+
+    function strike() {
+      if (!playing) return;
+      const inGold = pos >= zoneL && pos <= zoneL + zoneW;
+      const near = pos >= zoneL - 0.1 && pos <= zoneL + zoneW + 0.1;
+      if (inGold) {
+        const c = FISH_CATCHES.perfect[Math.floor(Math.random() * FISH_CATCHES.perfect.length)];
+        roundCoins += c.coins;
+        data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
+        msgEl.textContent = `✨ 完美！釣到 ${c.ico} ${c.name} +${c.coins}`;
+        audio.playCatch(true);
+      } else if (near) {
+        const c = FISH_CATCHES.good[Math.floor(Math.random() * FISH_CATCHES.good.length)];
+        roundCoins += c.coins;
+        data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
+        msgEl.textContent = `👍 不錯！釣到 ${c.ico} ${c.name} +${c.coins}`;
+        audio.playCatch(false);
+      } else {
+        msgEl.textContent = '💦 差一點點，魚溜走了！再拉一次';
+        audio.playWaterDrop();
+      }
+      if (window.__niumaLeisure) window.__niumaLeisure.triggerPondRipple();
+      scoreEl.textContent = String(roundCoins);
+      randomizeZone();
+    }
+
+    function finishFish() {
+      playing = false;
+      if (fishRaf) { cancelAnimationFrame(fishRaf); fishRaf = 0; }
+      if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
+      timerEl.textContent = '回合結束';
+      btnEl.textContent = '🎣 再釣 10 秒';
+      if (roundCoins > 0) {
+        if (!isGM()) addCoins(roundCoins, '摸魚釣魚獎勵');
+        saveData(data);
+        refreshHeader();
+        toast(isGM() ? `GM 體驗釣魚結束：本局累計 ${roundCoins} 薪水（不入帳）` : `釣魚收穫滿滿！獲得 +${roundCoins} 薪水`);
+      } else {
+        toast('這局魚兒太滑溜，再挑戰一次！');
+      }
+      // 更新飾品收藏
+      const shelf = body.querySelector('#lsFishShelf');
+      if (shelf) {
+        const entries = Object.entries(data.fishBag || {});
+        shelf.innerHTML = entries.map(([id, cnt]) => {
+          const m = allMeta.find(x => x.id === id) || { ico: '🎁', name: id };
+          return `<span class="ls-trinket">${m.ico} ${m.name} ×${cnt}</span>`;
+        }).join('') || '<span class="ls-trinket">尚未釣到飾品</span>';
+      }
+    }
+
+    function loop(ts) {
+      if (!playing) return;
+      const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+      lastTs = ts;
+      timeLeft = Math.max(0, timeLeft - dt);
+      timerEl.textContent = `剩餘 ${timeLeft.toFixed(1)}s`;
+      pos += dir * dt * 1.15;
+      if (pos >= 0.96) { pos = 0.96; dir = -1; }
+      if (pos <= 0.04) { pos = 0.04; dir = 1; }
+      cursorEl.style.left = (pos * 100).toFixed(1) + '%';
+      if (timeLeft <= 0) { finishFish(); return; }
+      fishRaf = requestAnimationFrame(loop);
+    }
+
+    function startFish() {
+      playing = true;
+      timeLeft = 10;
+      roundCoins = 0;
+      lastTs = 0;
+      scoreEl.textContent = '0';
+      msgEl.textContent = '看準黃金區，點擊收竿！';
+      btnEl.textContent = '⚡ 立刻收竿！（空白鍵）';
+      randomizeZone();
+      audio.playWaterDrop();
+      fishKeyHandler = (e) => {
+        if (e.code === 'Space') { e.preventDefault(); strike(); }
+      };
+      window.addEventListener('keydown', fishKeyHandler);
+      fishRaf = requestAnimationFrame(loop);
+    }
+
+    btnEl.onclick = () => { if (!playing) startFish(); else strike(); };
+    stageEl.onclick = () => { if (playing) strike(); };
+  }
+
+  /* ---------- 分頁 2：大樓茶水間「手沖咖啡吧台」 ---------- */
+  function renderCoffee(body) {
+    const l3 = window.__niumaLeisure;
+    const rem = l3 ? Math.max(0, Math.ceil((l3.getAuraUntil() - Date.now()) / 1000)) : 0;
+    const statusText = rem > 0
+      ? `✨ 提神光環發光中（剩餘 ${Math.floor(rem / 60)} 分 ${String(rem % 60).padStart(2, '0')} 秒）`
+      : '尚未開啟提神光環，點選任一飲品即可獲得 3 分鐘暖金光環與角色喝咖啡動作！';
+
+    body.innerHTML = `
+      <section class="ls-card">
+        <h3>☕ 大樓茶水間・手沖咖啡吧台 <span style="font-size:0.76rem;color:var(--ls-cyan)">累計已喝 ${data.coffeeCount | 0} 杯</span></h3>
+        <p class="ls-desc">${statusText}</p>
+        <div class="ls-coffee-list">
+          ${COFFEE_MENU.map(c => `
+            <div class="ls-coffee-item">
+              <div class="ls-coffee-ico">${c.ico}</div>
+              <div class="ls-coffee-name">${c.name}</div>
+              <div class="ls-coffee-sub">${c.sub}</div>
+              <button type="button" class="ls-btn full" data-coffee="${c.id}">${c.price === 0 || isGM() ? '免費享用' : `🪙 ${c.price} 薪水`}</button>
+            </div>
+          `).join('')}
+        </div>
+        <p class="ls-desc" style="margin:0;font-size:0.76rem">提示：點選後可關閉視窗，看廣場上的牛馬小人舉杯喝咖啡與腳下 3 分鐘「提神光環」粒子特效。</p>
+      </section>
+    `;
+
+    body.querySelectorAll('[data-coffee]').forEach(btn => {
+      btn.onclick = () => {
+        const item = COFFEE_MENU.find(x => x.id === btn.dataset.coffee);
+        if (!item) return;
+        if (!isGM() && item.price > 0 && (getCoins() | 0) < item.price) {
+          toast(`薪水不足 ${item.price}，推薦先喝免費手沖黑咖啡！`);
+          return;
+        }
+        if (!isGM() && item.price > 0) addCoins(-item.price, item.name);
+        data.coffeeCount = (data.coffeeCount | 0) + 1;
+        saveData(data);
+        audio.playCoffeePour();
+        if (window.__niumaLeisure) window.__niumaLeisure.setAuraDuration(180);
+        syncAuraPill();
+        refreshHeader();
+        toast(item.quote);
+        closeHub();
+      };
+    });
+  }
+
+  /* ---------- 分頁 3：「廣場打卡拍貼機」 ---------- */
+  let photoCam = 'sakura';
+  let photoPose = 'wave';
+  let photoSavedAvatar = null;
+  let lastPhotoDataUrl = null;
+
+  const PHOTO_PRESETS = {
+    sakura: {
+      name: '櫻花樹下',
+      av: [-11.2, 12.2, 0.55],
+      cam: [-8.6, 2.35, 16.0],
+      look: [-11.5, 1.85, 11.8],
+    },
+    rainbow: {
+      name: '彩虹路',
+      av: [0, 14.2, 0],
+      cam: [0.4, 2.1, 18.4],
+      look: [0, 1.5, 13.8],
+    },
+    gate: {
+      name: '大樓正門',
+      av: [0, 5.4, 0],
+      cam: [1.6, 2.5, 10.6],
+      look: [0, 2.8, 2.0],
+    },
+  };
+
+  function applyPhotoPreset() {
+    const l3 = window.__niumaLeisure;
+    if (!l3) return;
+    const p = PHOTO_PRESETS[photoCam] || PHOTO_PRESETS.sakura;
+    l3.placeAvatar(p.av[0], p.av[1], p.av[2]);
+    l3.setCamOverride({ pos: p.cam, look: p.look });
+    l3.setPhotoPose(photoPose);
+    photoBar.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('on', b.dataset.cam === photoCam));
+    photoBar.querySelectorAll('[data-pose]').forEach(b => b.classList.toggle('on', b.dataset.pose === photoPose));
+  }
+
+  function enterPhotoBooth() {
+    const w = getWorld && getWorld();
+    if (!w || w.kind !== '3d' || !window.__niumaLeisure) {
+      toast('拍貼機需要 3D 立體版，請先切換回立體版！');
+      return;
+    }
+    if (w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) {
+      w.exitToPlaza();
+    }
+    closeHub();
+    photoSavedAvatar = window.__niumaLeisure.getAvatarState();
+    document.body.classList.add('photo-booth-mode');
+    photoBar.hidden = false;
+    applyPhotoPreset();
+    toast('已進入拍貼機模式：選好機位與動作，一鍵存下紀念圖！');
+  }
+
+  function exitPhotoBooth() {
+    document.body.classList.remove('photo-booth-mode');
+    photoBar.hidden = true;
+    const l3 = window.__niumaLeisure;
+    if (l3) {
+      l3.setCamOverride(null);
+      l3.setPhotoPose(null);
+      if (photoSavedAvatar) {
+        l3.placeAvatar(photoSavedAvatar.x, photoSavedAvatar.z, photoSavedAvatar.ry);
+        photoSavedAvatar = null;
+      }
+    }
+  }
+
+  function snapPhoto() {
+    const l3 = window.__niumaLeisure;
+    if (!l3) return;
+    audio.playShutter();
+    const rawUrl = l3.captureFrame();
+    if (!rawUrl) { toast('擷取畫面失敗，請再試一次'); return; }
+    const img = new Image();
+    img.onload = () => {
+      const cw = Math.min(1280, img.width || 1280);
+      const ch = Math.round(cw * ((img.height || 720) / (img.width || 1280)));
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, cw, ch);
+
+      // 外框與底部柔暗漸層
+      const grad = g.createLinearGradient(0, ch * 0.72, 0, ch);
+      grad.addColorStop(0, 'rgba(6, 11, 24, 0)');
+      grad.addColorStop(1, 'rgba(6, 11, 24, 0.82)');
+      g.fillStyle = grad;
+      g.fillRect(0, ch * 0.72, cw, ch * 0.28);
+
+      g.strokeStyle = 'rgba(245, 207, 122, 0.75)';
+      g.lineWidth = Math.max(3, Math.round(cw * 0.004));
+      g.strokeRect(14, 14, cw - 28, ch - 28);
+
+      // 史塔印章與品牌浮水印
+      const pad = Math.round(cw * 0.032);
+      const fBig = Math.max(18, Math.round(cw * 0.024));
+      const fSm = Math.max(13, Math.round(cw * 0.015));
+
+      g.fillStyle = '#ffe29c';
+      g.font = `800 ${fBig}px "Noto Sans TC", sans-serif`;
+      g.textAlign = 'left';
+      g.fillText('S.T.A.R 史塔財商培訓｜董事長 LEO易凡', pad, ch - pad - fSm * 1.45);
+
+      g.fillStyle = '#e4eeff';
+      g.font = `600 ${fSm}px "Noto Sans TC", sans-serif`;
+      const presetName = (PHOTO_PRESETS[photoCam] || PHOTO_PRESETS.sakura).name;
+      g.fillText(`牛馬交易上班日・${presetName}打卡紀念｜${tpeDayKey()}`, pad, ch - pad);
+
+      // 右下角圓形紅金印章
+      const r = Math.max(26, Math.round(cw * 0.036));
+      const sx = cw - pad - r;
+      const sy = ch - pad - r;
+      g.save();
+      g.translate(sx, sy);
+      g.rotate(-0.12);
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(20, 28, 48, 0.78)';
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = '#f5cf7a';
+      g.stroke();
+      g.fillStyle = '#ffdf94';
+      g.font = `900 ${Math.round(r * 0.42)}px sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('S.T.A.R', 0, -r * 0.16);
+      g.font = `700 ${Math.round(r * 0.34)}px "Noto Sans TC", sans-serif`;
+      g.fillText('史塔印章', 0, r * 0.3);
+      g.restore();
+
+      lastPhotoDataUrl = c.toDataURL('image/png');
+      exitPhotoBooth();
+      openHub('photo');
+      toast('紀念照已拍好！可預覽或直接下載 PNG');
+    };
+    img.src = rawUrl;
+  }
+
+  photoBar.querySelectorAll('[data-cam]').forEach(b => {
+    b.onclick = () => { photoCam = b.dataset.cam; applyPhotoPreset(); };
+  });
+  photoBar.querySelectorAll('[data-pose]').forEach(b => {
+    b.onclick = () => { photoPose = b.dataset.pose; applyPhotoPreset(); };
+  });
+  photoBar.querySelector('#lsSnapBtn').onclick = snapPhoto;
+  photoBar.querySelector('#lsPhotoExitBtn').onclick = exitPhotoBooth;
+
+  function renderPhoto(body) {
+    body.innerHTML = `
+      <section class="ls-card">
+        <h3>📸 廣場打卡拍貼機</h3>
+        <p class="ls-desc">穿好服裝店的帥氣穿搭，一鍵隱藏介面按鈕，切換「櫻花樹下／彩虹路／大樓正門」三組精選機位與「揮手／喝咖啡／比讚」動作，拍下帶史塔印章浮水印的高質感紀念圖！</p>
+        ${lastPhotoDataUrl ? `
+          <img class="ls-photo-preview-img" id="lsPhotoPreview" src="${lastPhotoDataUrl}" alt="廣場拍貼紀念圖">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <a class="ls-btn" id="lsPhotoDownload" href="${lastPhotoDataUrl}" download="niuma-tower-${tpeDayKey()}.png" style="text-decoration:none">⬇️ 下載紀念圖 (PNG)</a>
+            <button type="button" class="ls-btn ghost" id="lsPhotoAgain">📸 重新拍攝</button>
+          </div>
+        ` : `
+          <button type="button" class="ls-btn full" id="lsEnterPhotoBtn">📸 開啟拍貼機模式</button>
+        `}
+      </section>
+    `;
+    const enterBtn = body.querySelector('#lsEnterPhotoBtn') || body.querySelector('#lsPhotoAgain');
+    if (enterBtn) enterBtn.onclick = enterPhotoBooth;
+  }
+
+  /* ---------- 分頁 4：休息室「30 秒舒壓小機台」 ---------- */
+  function renderArcade(body) {
+    const unlocked = data.titles || [];
+    const titlesHtml = unlocked.length
+      ? unlocked.map(t => `<span class="ls-title-pill">🏆 ${t}</span>`).join('')
+      : '<span class="ls-trinket">達 40 / 100 / 180 / 260 分可解鎖趣味職場稱號</span>';
+
+    body.innerHTML = `
+      <section class="ls-card">
+        <h3>🕹️ 30 秒舒壓小機台 <span style="font-size:0.76rem;color:var(--ls-gold)">最高紀錄：${data.arcadeBest | 0} 分</span></h3>
+        <p class="ls-desc">接住 ☕ 黑咖啡 (+10) 與 🪙 金幣 (+20)，閃開紅色 📋 加班通知 (-15) 與 📢 臨時會議 (-20)！純放鬆不碰行情。</p>
+        <div class="ls-arcade-wrap">
+          <div class="ls-arcade-hud">
+            <span>⏱️ <b id="arcTime">30.0</b>s</span>
+            <span>⭐ 分數 <b id="arcScore">0</b></span>
+            <span>🔥 連擊 <b id="arcCombo">0</b></span>
+          </div>
+          <canvas id="arcCanvas" class="ls-arcade-canvas" width="460" height="270"></canvas>
+          <div class="ls-arcade-pad">
+            <button type="button" id="arcLeft">◀ 往左</button>
+            <button type="button" class="ls-btn" id="arcStart" style="flex:1.2">▶ 開始 30 秒</button>
+            <button type="button" id="arcRight">往右 ▶</button>
+          </div>
+          <div class="ls-titles-bar" id="arcTitles">${titlesHtml}</div>
+        </div>
+      </section>
+    `;
+
+    const cv = body.querySelector('#arcCanvas');
+    const g = cv.getContext('2d');
+    const timeEl = body.querySelector('#arcTime');
+    const scoreEl = body.querySelector('#arcScore');
+    const comboEl = body.querySelector('#arcCombo');
+    const startBtn = body.querySelector('#arcStart');
+
+    let running = false;
+    let timeLeft = 30;
+    let score = 0;
+    let combo = 0;
+    let px = 230;
+    let moveDir = 0;
+    let shakeT = 0;
+    let spawnT = 0;
+    let lastTs = 0;
+    let items = [];
+
+    function drawStatic(msg) {
+      g.clearRect(0, 0, cv.width, cv.height);
+      const bg = g.createLinearGradient(0, 0, 0, cv.height);
+      bg.addColorStop(0, '#0c1833');
+      bg.addColorStop(1, '#1a294d');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, cv.width, cv.height);
+      g.fillStyle = '#ffe29c';
+      g.font = '800 18px "Noto Sans TC", sans-serif';
+      g.textAlign = 'center';
+      g.fillText(msg, cv.width / 2, cv.height / 2);
+    }
+    drawStatic('點「開始 30 秒」舒壓開玩！');
+
+    function finishArcade() {
+      running = false;
+      if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
+      const reward = Math.max(10, Math.floor(score / 4));
+      if (score > (data.arcadeBest | 0)) data.arcadeBest = score;
+      const newTitles = [];
+      ARCADE_TITLES.forEach(t => {
+        if (score >= t.min && !data.titles.includes(t.name)) {
+          data.titles.push(t.name);
+          newTitles.push(t.name);
+        }
+      });
+      if (!isGM()) addCoins(reward, '舒壓小機台獎勵');
+      saveData(data);
+      refreshHeader();
+      startBtn.textContent = '▶ 再玩一局';
+      drawStatic(`時間到！得分 ${score}・獎勵 +${reward} 薪水`);
+      toast(newTitles.length ? `解鎖新稱號【${newTitles.join('、')}】！獲得 +${reward} 薪水` : (isGM() ? `GM 試玩得分 ${score}（不入帳）` : `舒壓完成！得分 ${score}，獲得 +${reward} 薪水`));
+      const tEl = body.querySelector('#arcTitles');
+      if (tEl && data.titles.length) {
+        tEl.innerHTML = data.titles.map(t => `<span class="ls-title-pill">🏆 ${t}</span>`).join('');
+      }
+    }
+
+    function step(ts) {
+      if (!running) return;
+      const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+      lastTs = ts;
+      timeLeft = Math.max(0, timeLeft - dt);
+      timeEl.textContent = timeLeft.toFixed(1);
+      px = Math.max(30, Math.min(cv.width - 30, px + moveDir * 310 * dt));
+      if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+
+      spawnT -= dt;
+      if (spawnT <= 0) {
+        spawnT = 0.42 + Math.random() * 0.25;
+        const r = Math.random();
+        let kind;
+        if (r < 0.42) kind = { ico: '☕', pts: 10, good: true, speed: 125 + Math.random() * 55 };
+        else if (r < 0.72) kind = { ico: '🪙', pts: 20, good: true, speed: 150 + Math.random() * 65 };
+        else if (r < 0.88) kind = { ico: '📋', pts: -15, good: false, speed: 160 + Math.random() * 60 };
+        else kind = { ico: '📢', pts: -20, good: false, speed: 175 + Math.random() * 60 };
+        items.push({ x: 24 + Math.random() * (cv.width - 48), y: -18, ...kind });
+      }
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += it.speed * dt;
+        if (Math.abs(it.x - px) < 34 && it.y >= cv.height - 46 && it.y <= cv.height - 8) {
+          if (it.good) {
+            combo += 1;
+            const mult = combo >= 8 ? 3 : combo >= 4 ? 2 : 1;
+            score += it.pts * mult;
+            audio.playArcadeHit(true);
+          } else {
+            combo = 0;
+            score = Math.max(0, score + it.pts);
+            shakeT = 0.22;
+            audio.playArcadeHit(false);
+          }
+          scoreEl.textContent = String(score);
+          comboEl.textContent = String(combo);
+          items.splice(i, 1);
+          continue;
+        }
+        if (it.y > cv.height + 24) items.splice(i, 1);
+      }
+
+      g.save();
+      if (shakeT > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
+      const bg = g.createLinearGradient(0, 0, 0, cv.height);
+      bg.addColorStop(0, '#0c1833');
+      bg.addColorStop(1, '#1a294d');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, cv.width, cv.height);
+
+      // 玩家接盤（牛馬小托盤）
+      g.fillStyle = '#f5cf7a';
+      g.beginPath();
+      g.roundRect ? g.roundRect(px - 32, cv.height - 32, 64, 16, 8) : g.fillRect(px - 32, cv.height - 32, 64, 16);
+      g.fill();
+      g.font = '20px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('🐂', px, cv.height - 36);
+
+      // 掉落物
+      g.font = '24px sans-serif';
+      items.forEach(it => {
+        if (!it.good) {
+          g.fillStyle = 'rgba(255, 86, 102, 0.28)';
+          g.beginPath();
+          g.arc(it.x, it.y - 6, 17, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.fillText(it.ico, it.x, it.y);
+      });
+      g.restore();
+
+      if (timeLeft <= 0) { finishArcade(); return; }
+      arcadeRaf = requestAnimationFrame(step);
+    }
+
+    startBtn.onclick = () => {
+      if (running) return;
+      running = true;
+      timeLeft = 30; score = 0; combo = 0; items = []; spawnT = 0.2; lastTs = 0;
+      scoreEl.textContent = '0'; comboEl.textContent = '0';
+      startBtn.textContent = '🎮 進行中…';
+      arcadeRaf = requestAnimationFrame(step);
+    };
+
+    const setXFromClient = (clientX) => {
+      const r = cv.getBoundingClientRect();
+      const nx = ((clientX - r.left) / r.width) * cv.width;
+      px = Math.max(30, Math.min(cv.width - 30, nx));
+    };
+    cv.addEventListener('pointermove', (e) => { if (running) setXFromClient(e.clientX); });
+    cv.addEventListener('pointerdown', (e) => { if (running) setXFromClient(e.clientX); });
+
+    const leftBtn = body.querySelector('#arcLeft');
+    const rightBtn = body.querySelector('#arcRight');
+    const bindHold = (el, d) => {
+      el.addEventListener('pointerdown', () => { moveDir = d; });
+      const stop = () => { if (moveDir === d) moveDir = 0; };
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('pointercancel', stop);
+    };
+    bindHold(leftBtn, -1);
+    bindHold(rightBtn, 1);
+
+    arcadeKeyHandler = (e) => {
+      if (!running) return;
+      if (e.type === 'keydown') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveDir = -1;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') moveDir = 1;
+      } else {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') moveDir = 0;
+      }
+    };
+    window.addEventListener('keydown', arcadeKeyHandler);
+    window.addEventListener('keyup', arcadeKeyHandler);
+  }
+
+  /* ---------- 分頁 5：「廣場彩蛋＋個人小工位佈置」 ---------- */
+  function triggerEgg(id) {
+    const l3 = window.__niumaLeisure;
+    if (id === 'sakura') {
+      audio.playWindChime();
+      if (l3) l3.triggerSakuraRain();
+      toast('🌸 櫻花樹輕搖，廣場飄起浪漫花瓣雨！');
+      closeHub();
+    } else if (id === 'bench') {
+      const w = getWorld && getWorld();
+      if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+      if (l3) l3.enterBenchOrbit();
+      benchBar.hidden = false;
+      toast('🪑 坐上廣場長椅，切換慢速環繞看風景');
+      closeHub();
+    } else if (id === 'cat') {
+      audio.playCatPurr();
+      if (l3) l3.petPlazaCat();
+      const q = CAT_QUOTES[Math.floor(Math.random() * CAT_QUOTES.length)];
+      toast(q);
+      closeHub();
+    }
+  }
+
+  benchBar.querySelector('#lsBenchStandBtn').onclick = () => {
+    benchBar.hidden = true;
+    if (window.__niumaLeisure) window.__niumaLeisure.exitBenchOrbit();
+    toast('已從長椅起身，繼續逛廣場！');
+  };
+
+  function renderEggAndDesk(body) {
+    const slotsHtml = DESK_SLOTS.map(sl => {
+      const itemId = data.deskSlots && data.deskSlots[sl.id];
+      const it = DESK_ITEMS.find(x => x.id === itemId);
+      return `
+        <button type="button" class="ls-slot${selectedSlot === sl.id ? ' on' : ''}" data-slot="${sl.id}">
+          <span class="ls-slot-ico">${it ? it.ico : '＋'}</span>
+          <span class="ls-slot-name">${it ? it.name : sl.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    const ownedSet = new Set(isGM() ? DESK_ITEMS.map(x => x.id) : (data.deskOwned || ['succulent']));
+    const decorHtml = DESK_ITEMS.map(it => {
+      const owned = ownedSet.has(it.id);
+      const placedHere = data.deskSlots && data.deskSlots[selectedSlot] === it.id;
+      return `
+        <div class="ls-decor-card${owned ? ' owned' : ''}">
+          <span class="ls-decor-ico">${it.ico}</span>
+          <span class="ls-decor-name">${it.name}</span>
+          <button type="button" class="ls-btn ls-decor-btn${owned ? ' ghost' : ''}" data-decor="${it.id}">
+            ${placedHere ? '移除' : (owned ? '擺上去' : `🪙 ${it.price}`)}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    body.innerHTML = `
+      <section class="ls-card" style="margin-bottom:12px">
+        <h3>✨ 廣場環境彩蛋（也可在 3D 廣場直接點擊互動）</h3>
+        <div class="ls-egg-row">
+          <button type="button" class="ls-egg-btn" data-egg="sakura">
+            <span style="font-size:1.5rem">🌸</span>
+            <div><b>搖櫻花樹</b><small>落花瓣雨＋風鈴聲</small></div>
+          </button>
+          <button type="button" class="ls-egg-btn" data-egg="bench">
+            <span style="font-size:1.5rem">🪑</span>
+            <div><b>坐廣場長椅</b><small>慢速環繞看風景</small></div>
+          </button>
+          <button type="button" class="ls-egg-btn" data-egg="cat">
+            <span style="font-size:1.5rem">🐱</span>
+            <div><b>摸廣場小貓</b><small>撒嬌跳動＋愛心呼嚕</small></div>
+          </button>
+        </div>
+      </section>
+
+      <section class="ls-card">
+        <h3>🪴 個人小工位佈置 <span style="font-size:0.75rem;color:var(--ls-gold)">原木奶油風・已選：${(DESK_SLOTS.find(s => s.id === selectedSlot) || DESK_SLOTS[0]).label}</span></h3>
+        <p class="ls-desc">先點選桌面任一格位，再用打卡薪水購買或替換喜歡的小擺飾，打造專屬舒壓工位！</p>
+        <div class="ls-desk-stage">
+          <div class="ls-desk-wall-sign">
+            <span>🪵 原木奶油小工位</span>
+            <span>S.T.A.R 史塔</span>
+          </div>
+          <div class="ls-desk-monitor">
+            <span>穩健布局・先活下來</span>
+            <small style="opacity:.75;font-size:.62rem">非投資建議</small>
+          </div>
+          <div class="ls-desk-slots">${slotsHtml}</div>
+        </div>
+        <div class="ls-decor-grid">${decorHtml}</div>
+      </section>
+    `;
+
+    body.querySelectorAll('[data-egg]').forEach(b => {
+      b.onclick = () => triggerEgg(b.dataset.egg);
+    });
+    body.querySelectorAll('[data-slot]').forEach(b => {
+      b.onclick = () => { selectedSlot = b.dataset.slot; renderEggAndDesk(body); };
+    });
+    body.querySelectorAll('[data-decor]').forEach(b => {
+      b.onclick = () => {
+        const it = DESK_ITEMS.find(x => x.id === b.dataset.decor);
+        if (!it) return;
+        const owned = isGM() || (data.deskOwned || []).includes(it.id);
+        if (!owned) {
+          if ((getCoins() | 0) < it.price) {
+            toast(`薪水不足 ${it.price}，先去打卡、釣魚或玩舒壓機台吧！`);
+            return;
+          }
+          addCoins(-it.price, `購買工位擺飾：${it.name}`);
+          data.deskOwned.push(it.id);
+          toast(`已入手【${it.name}】並擺上桌面！`);
+        }
+        data.deskSlots = data.deskSlots || {};
+        if (data.deskSlots[selectedSlot] === it.id) {
+          delete data.deskSlots[selectedSlot];
+          toast(`已將【${it.name}】收起`);
+        } else {
+          data.deskSlots[selectedSlot] = it.id;
+          if (owned) toast(`已在桌面擺上【${it.name}】`);
+        }
+        saveData(data);
+        refreshHeader();
+        renderEggAndDesk(body);
+      };
+    });
+  }
+
+  function renderTab() {
+    const body = overlay.querySelector('#lsBody');
+    if (activeTab === 'pond') renderPond(body);
+    else if (activeTab === 'coffee') renderCoffee(body);
+    else if (activeTab === 'photo') renderPhoto(body);
+    else if (activeTab === 'arcade') renderArcade(body);
+    else renderEggAndDesk(body);
+  }
+
+  /* 綁定 3D 場景點擊回呼 */
+  const bind3DPick = () => {
+    if (window.__niumaLeisure) {
+      window.__niumaLeisure.setOnPick((id) => triggerEgg(id));
+    }
+  };
+  bind3DPick();
+
+  /* 綁定 HUD 按鈕 */
+  const btn = document.getElementById('btnLeisure');
+  if (btn) btn.onclick = () => openHub(activeTab);
+
+  const api = { openHub, closeHub, bind3DPick, triggerEgg };
+  window.__niumaLeisureUI = api;
+  return api;
+}

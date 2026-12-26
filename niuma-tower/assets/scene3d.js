@@ -7,6 +7,7 @@ import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模�
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js?v=20261213c';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
+import { installLeisure3D } from './leisure.js?v=20261227a';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -2789,6 +2790,10 @@ export async function create3D(canvas, hooks) {
         const xr = window.__niumaXmas.pick(ray);
         if (xr) return;
       }
+      if (window.__niumaLeisure && typeof window.__niumaLeisure.pick === 'function') {
+        const lr = window.__niumaLeisure.pick(ray);
+        if (lr) return;
+      }
     } catch (err) { /* ignore */ }
     const cand = hitBoxes.filter(h => h.userData.active).concat(npcHits.filter(h => h.userData.fg === floors[floorNow]));
     const hit = ray.intersectObjects(cand, false)[0];
@@ -3055,6 +3060,7 @@ export async function create3D(canvas, hooks) {
       } else pokeCam();
       playCam();
     }
+    if (typeof leisure3d !== 'undefined' && leisure3d && leisure3d.applyCamera(camPosT, camLookT)) { camK = 10; }
     const k = 1 - Math.exp(-dt * camK);
     camPos.lerp(camPosT, k); camLook.lerp(camLookT, k);
     camera.position.copy(camPos); camera.lookAt(camLook);
@@ -3108,12 +3114,14 @@ export async function create3D(canvas, hooks) {
       outdoor.setPathStep(hooks.pathGo(avatar.position, floorNow));
     }
     if (beauty && beauty.tick) beauty.tick(dt, { tAll, mode, floorNow, introT, outdoor: floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
+    if (typeof leisure3d !== 'undefined' && leisure3d) leisure3d.tick(dt, tAll);
     if (bloomOn && composer) composer.render(); else renderer.render(scene, camera);
   }
   function frame() {
     raf = requestAnimationFrame(frame);
     stepFrame();
   }
+  const leisure3d = installLeisure3D({ THREE, scene, streetClassic, avatar, body, head, arms, camera, renderer, getComposer: () => composer, getBloomOn: () => bloomOn, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
   if (hooks.outfit) applyOutfit(hooks.outfit());
   frame();
   return api;

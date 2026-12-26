@@ -1,0 +1,643 @@
+/* 《牛馬交易上班日》休閒娛樂系統樣式（高質感暖金／深藍玻璃＋原木奶油工位） */
+:root {
+  --ls-bg: rgba(11, 18, 36, 0.92);
+  --ls-card: rgba(22, 33, 58, 0.78);
+  --ls-border: rgba(235, 198, 120, 0.28);
+  --ls-gold: #f5cf7a;
+  --ls-gold-strong: #ffdf94;
+  --ls-cyan: #5ce8ff;
+  --ls-text: #f3f6ff;
+  --ls-muted: #a6b7d6;
+  --ls-wood: #d8b892;
+  --ls-cream: #f7efe2;
+}
+
+/* HUD 入口按鈕 */
+.iconbtn.leisure-btn {
+  border: 1px solid rgba(245, 207, 122, 0.55);
+  background: linear-gradient(135deg, rgba(42, 32, 18, 0.88), rgba(18, 28, 52, 0.88));
+  color: var(--ls-gold-strong);
+  box-shadow: 0 0 12px rgba(245, 207, 122, 0.18);
+}
+.iconbtn.leisure-btn:hover {
+  box-shadow: 0 0 18px rgba(245, 207, 122, 0.42);
+}
+
+/* 提神光環 HUD 小徽章 */
+.ls-aura-pill {
+  position: fixed;
+  left: 50%;
+  top: calc(10px + var(--safe-t, 0px));
+  transform: translateX(-50%);
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(56, 38, 14, 0.88), rgba(32, 24, 12, 0.88));
+  border: 1px solid rgba(255, 215, 128, 0.6);
+  color: #ffe8ad;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 14px rgba(255, 210, 110, 0.25);
+  pointer-events: none;
+}
+.ls-aura-pill[hidden] { display: none !important; }
+@media (max-width: 899px) {
+  .ls-aura-pill {
+    top: auto;
+    bottom: calc(92px + var(--safe-b, 0px));
+    left: auto;
+    right: 12px;
+    transform: none;
+    font-size: 0.72rem;
+    padding: 4px 10px;
+  }
+}
+
+/* 休閒主中心 Modal / Drawer */
+.ls-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 9, 20, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.ls-overlay[hidden] { display: none !important; }
+
+.ls-modal {
+  width: min(760px, 100%);
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: linear-gradient(165deg, rgba(16, 25, 48, 0.96), rgba(9, 14, 29, 0.97));
+  border: 1px solid var(--ls-border);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 232, 178, 0.14);
+  color: var(--ls-text);
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .ls-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .ls-modal {
+    width: 100%;
+    max-height: 88vh;
+    border-radius: 22px 22px 0 0;
+    border-bottom: none;
+  }
+}
+
+.ls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ls-head-left { display: flex; flex-direction: column; gap: 2px; }
+.ls-kicker {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--ls-gold);
+  text-transform: uppercase;
+}
+.ls-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ls-gm-tag {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(92, 232, 255, 0.15);
+  border: 1px solid rgba(92, 232, 255, 0.45);
+  color: var(--ls-cyan);
+  font-weight: 700;
+}
+.ls-head-actions { display: flex; align-items: center; gap: 8px; }
+.ls-coin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(245, 207, 122, 0.12);
+  border: 1px solid rgba(245, 207, 122, 0.35);
+  color: var(--ls-gold-strong);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+.ls-icon-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ls-text);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.ls-icon-btn:hover { background: rgba(255, 255, 255, 0.14); }
+
+/* 分頁導覽 */
+.ls-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(6, 11, 24, 0.55);
+}
+.ls-tabs::-webkit-scrollbar { display: none; }
+.ls-tab {
+  flex: 0 0 auto;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ls-muted);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.ls-tab.on {
+  background: linear-gradient(135deg, rgba(245, 207, 122, 0.24), rgba(212, 158, 62, 0.18));
+  border-color: rgba(245, 207, 122, 0.65);
+  color: var(--ls-gold-strong);
+  box-shadow: 0 0 14px rgba(245, 207, 122, 0.2);
+}
+
+.ls-body {
+  padding: 16px 18px 22px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+}
+
+.ls-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .ls-grid-2 { grid-template-columns: 1fr; }
+}
+
+.ls-card {
+  background: var(--ls-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 14px;
+}
+.ls-card h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+  color: var(--ls-gold-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ls-card p.ls-desc {
+  margin: 0 0 12px;
+  font-size: 0.84rem;
+  color: var(--ls-muted);
+  line-height: 1.55;
+}
+
+.ls-btn {
+  appearance: none;
+  border: 1px solid rgba(245, 207, 122, 0.55);
+  background: linear-gradient(135deg, #e5b75a, #c78f2e);
+  color: #161005;
+  font-weight: 800;
+  font-size: 0.88rem;
+  border-radius: 12px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+.ls-btn:hover { box-shadow: 0 6px 18px rgba(229, 183, 90, 0.35); }
+.ls-btn:active { transform: scale(0.97); }
+.ls-btn.ghost {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--ls-text);
+  font-weight: 600;
+}
+.ls-btn.cyan {
+  background: linear-gradient(135deg, #4ce4ff, #269ec7);
+  border-color: rgba(92, 232, 255, 0.65);
+  color: #041522;
+}
+.ls-btn.full { width: 100%; }
+.ls-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+/* 1. 許願籤詩卡 */
+.ls-fortune-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(64, 44, 16, 0.52), rgba(20, 28, 48, 0.7));
+  border: 1px solid rgba(245, 207, 122, 0.45);
+  animation: lsPop 0.28s ease-out;
+}
+.ls-fortune-grade {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(245, 207, 122, 0.2);
+  color: var(--ls-gold-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.ls-fortune-text {
+  margin: 0 0 6px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #fff8e6;
+}
+.ls-fortune-tip {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ls-muted);
+}
+
+/* 1b. 節奏釣魚條 */
+.ls-fish-stage {
+  position: relative;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #0b2340, #134466, #0b2340);
+  border: 1px solid rgba(92, 232, 255, 0.35);
+  overflow: hidden;
+  margin: 10px 0 12px;
+  touch-action: manipulation;
+}
+.ls-fish-zone {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(245, 207, 122, 0.25), rgba(255, 224, 130, 0.65), rgba(245, 207, 122, 0.25));
+  border: 1px solid rgba(255, 226, 148, 0.85);
+}
+.ls-fish-cursor {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 0 12px #5ce8ff, 0 0 6px #ffffff;
+}
+.ls-fish-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--ls-muted);
+  margin-bottom: 6px;
+}
+.ls-shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ls-trinket {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--ls-text);
+}
+
+/* 2. 手沖咖啡吧台 */
+.ls-coffee-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) {
+  .ls-coffee-list { grid-template-columns: 1fr; }
+}
+.ls-coffee-item {
+  background: linear-gradient(160deg, rgba(44, 30, 18, 0.7), rgba(18, 26, 44, 0.85));
+  border: 1px solid rgba(245, 207, 122, 0.28);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ls-coffee-ico { font-size: 1.7rem; }
+.ls-coffee-name { font-weight: 800; font-size: 0.94rem; color: #fff3d6; }
+.ls-coffee-sub { font-size: 0.78rem; color: var(--ls-muted); line-height: 1.45; flex: 1; }
+
+/* 3. 拍貼機浮動控制列（隱藏原本 HUD） */
+body.photo-booth-mode #hud,
+body.photo-booth-mode #dock,
+body.photo-booth-mode #joy,
+body.photo-booth-mode #nextHint,
+body.photo-booth-mode #labels,
+body.photo-booth-mode #zonePrompt,
+body.photo-booth-mode #odGateHint {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.ls-photo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + var(--safe-b, 0px));
+  transform: translateX(-50%);
+  z-index: 65;
+  width: min(560px, calc(100vw - 24px));
+  background: rgba(9, 15, 30, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(245, 207, 122, 0.48);
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  color: var(--ls-text);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ls-photo-bar[hidden] { display: none !important; }
+.ls-photo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ls-photo-label {
+  font-size: 0.74rem;
+  color: var(--ls-gold);
+  font-weight: 700;
+  min-width: 36px;
+}
+.ls-chip-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ls-text);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ls-chip-btn.on {
+  background: rgba(245, 207, 122, 0.24);
+  border-color: var(--ls-gold);
+  color: var(--ls-gold-strong);
+}
+.ls-photo-preview-img {
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid rgba(245, 207, 122, 0.4);
+  display: block;
+  margin-bottom: 12px;
+  background: #060b18;
+}
+
+/* 4. 30 秒舒壓小機台 */
+.ls-arcade-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ls-arcade-hud {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(8, 14, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.ls-arcade-canvas {
+  width: 100%;
+  max-width: 460px;
+  height: 270px;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 207, 122, 0.35);
+  background: linear-gradient(180deg, #0b1630, #162447);
+  touch-action: none;
+  display: block;
+}
+.ls-arcade-pad {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  max-width: 460px;
+}
+.ls-arcade-pad button {
+  flex: 1;
+  padding: 11px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ls-arcade-pad button:active { background: rgba(245, 207, 122, 0.28); }
+.ls-titles-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+.ls-title-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  background: rgba(245, 207, 122, 0.14);
+  border: 1px solid rgba(245, 207, 122, 0.45);
+  color: var(--ls-gold-strong);
+}
+
+/* 5. 廣場彩蛋按鈕列 + 原木奶油個人小工位 */
+.ls-egg-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+@media (max-width: 560px) {
+  .ls-egg-row { grid-template-columns: 1fr; }
+}
+.ls-egg-btn {
+  appearance: none;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ls-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ls-egg-btn:hover {
+  border-color: rgba(245, 207, 122, 0.55);
+  background: rgba(245, 207, 122, 0.1);
+}
+.ls-egg-btn b { display: block; font-size: 0.88rem; color: var(--ls-gold-strong); }
+.ls-egg-btn small { display: block; font-size: 0.74rem; color: var(--ls-muted); }
+
+/* 原木＋奶油色個人小工位舞台 */
+.ls-desk-stage {
+  position: relative;
+  border-radius: 18px;
+  padding: 16px 14px 14px;
+  background: linear-gradient(180deg, #f6efe4 0%, #ede1cf 52%, #cfa67a 52%, #b98b5b 100%);
+  border: 2px solid rgba(220, 185, 134, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 10px 28px rgba(0, 0, 0, 0.35);
+  color: #463222;
+  margin-bottom: 12px;
+}
+.ls-desk-wall-sign {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #6b4f35;
+}
+.ls-desk-monitor {
+  width: 126px;
+  height: 62px;
+  margin: 0 auto 10px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1b2a4a, #0e1830);
+  border: 3px solid #3c342e;
+  box-shadow: 0 8px 14px rgba(70, 50, 34, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #ffe3a0;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.ls-desk-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ls-slot {
+  appearance: none;
+  border: 2px dashed rgba(94, 64, 38, 0.36);
+  background: rgba(255, 250, 240, 0.62);
+  border-radius: 12px;
+  padding: 8px 6px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  color: #4a3523;
+  transition: all 0.15s ease;
+}
+.ls-slot.on {
+  border-style: solid;
+  border-color: #c77b24;
+  background: rgba(255, 248, 228, 0.94);
+  box-shadow: 0 0 0 3px rgba(235, 175, 76, 0.32);
+}
+.ls-slot-ico { font-size: 1.55rem; line-height: 1; }
+.ls-slot-name { font-size: 0.72rem; font-weight: 700; }
+
+.ls-decor-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .ls-decor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ls-decor-card {
+  border-radius: 12px;
+  padding: 9px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.ls-decor-card.owned { border-color: rgba(245, 207, 122, 0.45); }
+.ls-decor-ico { font-size: 1.45rem; }
+.ls-decor-name { font-size: 0.78rem; font-weight: 700; }
+.ls-decor-btn {
+  width: 100%;
+  margin-top: 3px;
+  padding: 5px 6px;
+  font-size: 0.74rem;
+  border-radius: 8px;
+}
+
+/* 長椅環繞風景起身按鈕 */
+.ls-bench-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(36px + var(--safe-b, 0px));
+  transform: translateX(-50%);
+  z-index: 62;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(11, 18, 36, 0.88);
+  border: 1px solid rgba(245, 207, 122, 0.55);
+  color: #fff4d6;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.ls-bench-bar[hidden] { display: none !important; }
+
+@keyframes lsPop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
