@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-27T21:43:45+08:00",
+ "generated": "2026-12-27T21:55:30+08:00",
  "bots": [
   {
    "id": "app",
@@ -81,9 +81,9 @@
   {
    "id": "threads",
    "name": "台灣 threads 平台 小編",
-   "status": "working",
+   "status": "idle",
    "task": "Threads 週日結尾報告",
-   "updated": "2026-12-27T21:43:36.983+08:00"
+   "updated": "2026-12-27T21:55:29.414+08:00"
   },
   {
    "id": "tw",
