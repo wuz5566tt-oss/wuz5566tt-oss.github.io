@@ -49,6 +49,7 @@ function getCountdown2027() {
   };
 }
 
+const fwSoundState = { played: 0, lastAt: 0, lastBlocked: null, unlocked: false };
 function createNyeAudio() {
   let ctx = null;
   function ensure() {
@@ -60,39 +61,148 @@ function createNyeAudio() {
       return ctx;
     } catch { return null; }
   }
-  function playFirework(grand = false) {
-    const c = ensure(); if (!c) return;
-    const now = c.currentTime;
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.exponentialRampToValueAtTime(grand ? 980 : 760, now + 0.34);
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-    osc.connect(g).connect(c.destination);
-    osc.start(now); osc.stop(now + 0.38);
-
-    const dur = grand ? 0.85 : 0.55;
-    const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < ch.length; i++) {
-      const env = Math.pow(1 - i / ch.length, 2.2);
-      ch[i] = (Math.random() * 2 - 1) * env * 0.32;
+  let noiseBuf = null;
+  function noise(c) {
+    if (noiseBuf && noiseBuf.sampleRate === c.sampleRate) return noiseBuf;
+    const len = Math.floor(c.sampleRate * 1.6);
+    noiseBuf = c.createBuffer(1, len, c.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+  let master = null;
+  function out(c) {
+    if (!master || master.context !== c) {
+      master = c.createGain();
+      master.gain.value = 0.9;
+      const comp = c.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.ratio.value = 6;
+      master.connect(comp).connect(c.destination);
     }
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    const filt = c.createBiquadFilter();
-    filt.type = "bandpass";
-    filt.frequency.setValueAtTime(grand ? 1400 : 1800, now + 0.32);
-    filt.Q.value = 0.85;
+    return master;
+  }
+  /* 煙火砲聲：升空「咻」聲 + 爆炸低頻「砰」+ 爆裂聲 + 遠處回音 */
+  function musicOff() {
+    const lab = document.getElementById("musicLabel");
+    if (lab && lab.textContent && lab.textContent.indexOf("音樂開") < 0) return true;
+    return false;
+  }
+  function playFirework(grand = false, opts = {}) {
+    if (musicOff()) return false;
+    const c = ensure(); if (!c) return false;
+    if (c.state !== "running") {
+      fwSoundState.lastBlocked = c.state;
+      // 若剛在使用者操作中解鎖，等 resume 完成再補播（超過 0.6 秒就不補，避免不同步）
+      const asked = performance.now();
+      try { c.resume().then(() => { if (c.state === "running" && performance.now() - asked < 600) playFirework(grand, opts); }).catch(() => {}); } catch {}
+      return false;
+    }
+    const rise = opts.rise == null ? 0.55 : opts.rise;
+    const now = c.currentTime;
+    const dst = out(c);
+    const vol = (grand ? 1.0 : 0.8) * (opts.gain == null ? 1 : opts.gain);
+    if (opts.phase === "rise") {
+      const rr = Math.max(0.28, rise);
+      const w = c.createBufferSource(); w.buffer = noise(c);
+      const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.8;
+      bp.frequency.setValueAtTime(640, now);
+      bp.frequency.exponentialRampToValueAtTime(2800, now + rr);
+      const wg = c.createGain();
+      wg.gain.setValueAtTime(0.0001, now);
+      wg.gain.exponentialRampToValueAtTime(0.20 * vol, now + rr * 0.72);
+      wg.gain.exponentialRampToValueAtTime(0.0001, now + rr + 0.05);
+      w.connect(bp).connect(wg).connect(dst);
+      w.start(now); w.stop(now + rr + 0.07);
+      const wh = c.createOscillator(); wh.type = "sine";
+      wh.frequency.setValueAtTime(760, now);
+      wh.frequency.exponentialRampToValueAtTime(2480, now + rr);
+      const whg = c.createGain();
+      whg.gain.setValueAtTime(0.0001, now);
+      whg.gain.exponentialRampToValueAtTime(0.07 * vol, now + rr * 0.6);
+      whg.gain.exponentialRampToValueAtTime(0.0001, now + rr + 0.03);
+      wh.connect(whg).connect(dst);
+      wh.start(now); wh.stop(now + rr + 0.05);
+      fwSoundState.played++;
+      fwSoundState.lastAt = Date.now();
+      return true;
+    }
+
+    // 1) 升空咻聲 + 頻率上揚的輕哨音
+    if (rise > 0.05) {
+      const w = c.createBufferSource(); w.buffer = noise(c);
+      const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(700, now);
+      bp.frequency.exponentialRampToValueAtTime(2600, now + rise);
+      const wg = c.createGain();
+      wg.gain.setValueAtTime(0.0001, now);
+      wg.gain.exponentialRampToValueAtTime(0.16 * vol, now + rise * 0.7);
+      wg.gain.exponentialRampToValueAtTime(0.0001, now + rise + 0.04);
+      w.connect(bp).connect(wg).connect(dst);
+      w.start(now); w.stop(now + rise + 0.06);
+      const wh = c.createOscillator(); wh.type = "sine";
+      wh.frequency.setValueAtTime(820, now);
+      wh.frequency.exponentialRampToValueAtTime(2350, now + rise);
+      const whg = c.createGain();
+      whg.gain.setValueAtTime(0.0001, now);
+      whg.gain.exponentialRampToValueAtTime(0.055 * vol, now + rise * 0.55);
+      whg.gain.exponentialRampToValueAtTime(0.0001, now + rise + 0.02);
+      wh.connect(whg).connect(dst);
+      wh.start(now); wh.stop(now + rise + 0.04);
+    }
+
+    // 2) 爆炸：砲口低頻衝擊
+    const t0 = now + rise;
+    const o = c.createOscillator(); o.type = "sine";
+    o.frequency.setValueAtTime(grand ? 120 : 140, t0);
+    o.frequency.exponentialRampToValueAtTime(grand ? 32 : 40, t0 + 0.28);
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.exponentialRampToValueAtTime(0.95 * vol, t0 + 0.008);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + (grand ? 0.75 : 0.55));
+    o.connect(og).connect(dst);
+    o.start(t0); o.stop(t0 + 0.8);
+
+    // 3) 爆裂噪音（先脆後悶）
+    const dur = grand ? 1.1 : 0.8;
+    const n = c.createBufferSource(); n.buffer = noise(c);
+    const lp = c.createBiquadFilter(); lp.type = "lowpass";
+    lp.frequency.setValueAtTime(grand ? 3200 : 3800, t0);
+    lp.frequency.exponentialRampToValueAtTime(220, t0 + dur);
     const ng = c.createGain();
-    ng.gain.setValueAtTime(0.001, now + 0.32);
-    ng.gain.linearRampToValueAtTime(grand ? 0.14 : 0.09, now + 0.36);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.32 + dur);
-    src.connect(filt).connect(ng).connect(c.destination);
-    src.start(now + 0.32);
+    ng.gain.setValueAtTime(0.0001, t0);
+    ng.gain.exponentialRampToValueAtTime(0.85 * vol, t0 + 0.006);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    n.connect(lp).connect(ng).connect(dst);
+    n.start(t0); n.stop(t0 + dur + 0.02);
+
+    // 4) 遠處回音
+    const e0 = t0 + 0.32;
+    const e = c.createBufferSource(); e.buffer = noise(c);
+    const elp = c.createBiquadFilter(); elp.type = "lowpass"; elp.frequency.value = 420;
+    const eg = c.createGain();
+    eg.gain.setValueAtTime(0.0001, e0);
+    eg.gain.exponentialRampToValueAtTime(0.28 * vol, e0 + 0.05);
+    eg.gain.exponentialRampToValueAtTime(0.0001, e0 + 0.9);
+    e.connect(elp).connect(eg).connect(dst);
+    e.start(e0); e.stop(e0 + 0.95);
+
+    // 5) 餘韻：劈啪火花聲（一般煙火也有，大煙火更密）
+    {
+      const crackN = grand ? 16 : 9;
+      for (let k = 0; k < crackN; k++) {
+        const ct = t0 + 0.25 + Math.random() * 0.7;
+        const cs = c.createBufferSource(); cs.buffer = noise(c);
+        const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 2500;
+        const cg = c.createGain();
+        cg.gain.setValueAtTime(0.22 * vol, ct);
+        cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.05);
+        cs.connect(hp).connect(cg).connect(dst);
+        cs.start(ct); cs.stop(ct + 0.06);
+      }
+    }
+    fwSoundState.played++;
+    fwSoundState.lastAt = Date.now();
+    return true;
   }
   function playLantern() {
     const c = ensure(); if (!c) return;
@@ -125,6 +235,16 @@ function createNyeAudio() {
       o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.36);
     });
   }
+  // 瀏覽器禁止自動播放：第一次點擊／觸控／按鍵（含「音樂」開關）時解鎖音訊
+  const unlock = () => {
+    const c = ensure();
+    if (!c) return;
+    if (c.state === "suspended") c.resume().then(() => { fwSoundState.unlocked = c.state === "running"; }).catch(() => {});
+    else fwSoundState.unlocked = c.state === "running";
+  };
+  ["pointerdown", "touchend", "mousedown", "keydown", "click"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+  window.__nyeFwSound = fwSoundState;
+  fwSoundState.ctxState = () => (ctx ? ctx.state : "none");
   return { playFirework, playLantern, playPetChime };
 }
 
@@ -431,7 +551,7 @@ export function installNye2027_3D(ctx) {
   fwGeo.setAttribute("position", new T.BufferAttribute(fwPos, 3));
   fwGeo.setAttribute("color", new T.BufferAttribute(fwCol, 3));
   const fwMat = new T.PointsMaterial({
-    size: isNarrow ? 0.42 : 0.38,
+    size: isNarrow ? 0.8 : 0.95,
     map: glowTex,
     vertexColors: true,
     transparent: true,
@@ -442,6 +562,7 @@ export function installNye2027_3D(ctx) {
   });
   const fwPoints = new T.Points(fwGeo, fwMat);
   fwPoints.frustumCulled = false;
+  fwPoints.visible = false;
   outdoorRoot.add(fwPoints);
   const fwLinePos = new Float32Array(MAX_SPARKS * 6);
   const fwLineCol = new Float32Array(MAX_SPARKS * 6);
@@ -451,6 +572,7 @@ export function installNye2027_3D(ctx) {
   const fwLines = new T.LineSegments(fwLineGeo, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }));
   fwLines.frustumCulled = false;
   fwLines.name = 'nyeFireworkRays';
+  fwLines.visible = false;
   outdoorRoot.add(fwLines);
 
   const SHAPE_2027 = (() => {
@@ -484,8 +606,290 @@ export function installNye2027_3D(ctx) {
   let pondFlash = 0;
   let goldFoilMode = false;
 
+
+  /* 高清 2D 垂柳煙火疊層：避開 WebGL Bloom 把煙火糊成黃球 */
+  const fw2d = (() => {
+    const cv = document.createElement("canvas");
+    cv.id = "nyeFw2d";
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;display:none;";
+    document.body.appendChild(cv);
+    const g = cv.getContext("2d");
+    const rockets = [];
+    const sparks = [];
+    const glyphs = [];
+    let W = 0, H = 0, dpr = 1;
+    let shown = false;
+    let lastTickMs = 0;
+    let pendingWall = 0.016;
+    let glyphsDelay = -1;
+    let glyphAt = null;
+    const PALS = [
+      { c: "#ffd24a", hi: "#fff6d0" },
+      { c: "#ff3ec8", hi: "#ffd0f2" },
+      { c: "#9b5cff", hi: "#e4d4ff" },
+      { c: "#6ad8ff", hi: "#e6f8ff" },
+      { c: "#3dff9a", hi: "#d8ffe9" },
+      { c: "#ffb03a", hi: "#fff1cc" },
+    ];
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+      if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function radiusFor() {
+      if (W < 900) return W * (0.20 + Math.random() * 0.11);
+      return H * (0.17 + Math.random() * 0.10);
+    }
+
+    function spawnBurst(x, y, pal, radius, count) {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
+        const spd = radius * 2.05 * (0.76 + Math.random() * 0.34);
+        const p = {
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd * (0.86 + Math.random() * 0.22) - radius * 0.55,
+          hx: new Float32Array(18),
+          hy: new Float32Array(18),
+          hn: 1,
+          life: 0,
+          max: 3.6 + Math.random() * 0.6,
+          pal,
+          w: 1.25 + Math.random() * 0.35,
+          crack: Math.random() < 0.62,
+        };
+        p.hx[0] = x; p.hy[0] = y;
+        sparks.push(p);
+      }
+    }
+
+    function spawn2027(cx, cy) {
+      const pts = SHAPE_2027;
+      const scale = (W < 900 ? W : H) * 0.013;
+      for (let i = 0; i < pts.length; i++) {
+        const p = {
+          x: cx + pts[i][0] * scale,
+          y: cy - pts[i][1] * scale,
+          vx: (Math.random() - 0.5) * 6,
+          vy: 4 + Math.random() * 8,
+          hx: new Float32Array(5),
+          hy: new Float32Array(5),
+          hn: 1,
+          life: 0,
+          max: 1.65 + Math.random() * 0.35,
+          pal: PALS[0],
+          w: 1.2,
+          crack: true,
+        };
+        p.hx[0] = p.x; p.hy[0] = p.y;
+        glyphs.push(p);
+      }
+    }
+
+    function launch(kind) {
+      const narrow = W < 900;
+      const low = document.body.classList.contains("uk-lowmotion");
+      const grand = kind === "grand";
+      const n = grand ? (low ? 3 : 4) : 1;
+      const slots = narrow
+        ? [[0.20, 0.18], [0.50, 0.14], [0.78, 0.20], [0.34, 0.26], [0.66, 0.24]]
+        : [[0.20, 0.22], [0.46, 0.15], [0.74, 0.20], [0.33, 0.30], [0.62, 0.27]];
+      const base = Math.floor(Math.random() * slots.length);
+      for (let i = 0; i < n; i++) {
+        const slot = slots[(base + i) % slots.length];
+        const tx = W * (slot[0] + (Math.random() - 0.5) * 0.05);
+        const ty = H * (slot[1] + (Math.random() - 0.5) * 0.035);
+        rockets.push({
+          x: tx, y: H * (narrow ? 0.50 : 0.56),
+          sx: tx + (Math.random() - 0.5) * W * 0.03,
+          sy: H * (narrow ? 0.50 : 0.56),
+          tx, ty,
+          t: -i * 0.06,
+          dur: 0.58 + Math.random() * 0.12,
+          pal: PALS[(base + i) % PALS.length],
+          radius: radiusFor() * (grand ? 1.06 : 1),
+          grand,
+          hx: [], hy: [],
+        });
+      }
+      if (grand) {
+        glyphsDelay = 0.95;
+        glyphAt = { x: W * 0.50, y: H * (narrow ? 0.32 : 0.30) };
+      }
+    }
+
+    function pushHist(p, cap) {
+      const n = Math.min(cap, p.hn + 1);
+      for (let i = n - 1; i > 0; i--) { p.hx[i] = p.hx[i - 1]; p.hy[i] = p.hy[i - 1]; }
+      p.hx[0] = p.x; p.hy[0] = p.y;
+      p.hn = n;
+    }
+
+    function stepSparks(list, dt, grav) {
+      const drag = Math.pow(0.972, dt * 60);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        p.life += dt;
+        if (p.life >= p.max) { list.splice(i, 1); continue; }
+        p.vx *= drag;
+        p.vy = p.vy * drag + grav * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        pushHist(p, 16);
+      }
+    }
+
+    function drawTrail(p, alphaMul) {
+      const n = p.hn;
+      if (n < 2) return;
+      const fade = Math.max(0, 1 - p.life / p.max);
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      for (let i = n - 1; i > 0; i--) {
+        const k = 1 - i / n;
+        g.beginPath();
+        g.moveTo(p.hx[i], p.hy[i]);
+        g.lineTo(p.hx[i - 1], p.hy[i - 1]);
+        g.strokeStyle = p.pal.c;
+        g.globalAlpha = alphaMul * fade * (0.16 + 0.78 * k);
+        g.lineWidth = p.w * (0.28 + 0.85 * k);
+        g.stroke();
+      }
+      g.beginPath();
+      g.moveTo(p.hx[Math.min(2, n - 1)], p.hy[Math.min(2, n - 1)]);
+      g.lineTo(p.hx[0], p.hy[0]);
+      g.strokeStyle = p.pal.hi;
+      g.globalAlpha = alphaMul * fade;
+      g.lineWidth = Math.max(0.65, p.w * 0.48);
+      g.stroke();
+      if (p.crack && p.life > 0.4 && Math.sin(p.life * 40 + p.x) > 0.15) {
+        g.globalAlpha = alphaMul * fade * 0.9;
+        g.fillStyle = "#fff8e0";
+        g.fillRect(p.x - 0.6, p.y - 0.6, 1.4, 1.4);
+      }
+    }
+
+    function drawReflection() {
+      if (!sparks.length) return;
+      const horizon = H * 0.64;
+      g.save();
+      g.beginPath();
+      g.rect(0, horizon, W, H * 0.22);
+      g.clip();
+      for (let i = 0; i < sparks.length; i += 3) {
+        const p = sparks[i];
+        if (p.hn < 2) continue;
+        const fade = Math.max(0, 1 - p.life / p.max);
+        g.beginPath();
+        for (let k = p.hn - 1; k >= 0; k--) {
+          const yy = horizon + (horizon - p.hy[k]) * 0.38;
+          const xx = p.hx[k] + Math.sin(yy * 0.07 + p.life * 5) * 2.6;
+          if (k === p.hn - 1) g.moveTo(xx, yy); else g.lineTo(xx, yy);
+        }
+        g.strokeStyle = p.pal.c;
+        g.globalAlpha = 0.055 * fade;
+        g.lineWidth = 1;
+        g.stroke();
+      }
+      g.restore();
+    }
+
+    function tick(dt, outdoor) {
+      if (!outdoor) {
+        if (shown) {
+          rockets.length = 0; sparks.length = 0; glyphs.length = 0;
+          glyphsDelay = -1;
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, cv.width, cv.height);
+          cv.style.display = "none";
+          shown = false;
+        }
+        return;
+      }
+      if (!shown) { cv.style.display = "block"; shown = true; resize(); }
+      const nowMs = performance.now();
+      let wall = lastTickMs ? (nowMs - lastTickMs) / 1000 : dt;
+      lastTickMs = nowMs;
+      if (!(wall > 0)) wall = dt || 0.016;
+      wall = Math.min(1.35, wall);
+      let remain = wall;
+      while (remain > 0.0001) {
+      dt = Math.min(0.033, remain);
+      remain -= dt;
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.t += dt;
+        if (r.t < 0) continue;
+        const u = Math.min(1, r.t / r.dur);
+        const e = 1 - Math.pow(1 - u, 1.55);
+        r.x = r.sx + (r.tx - r.sx) * e;
+        r.y = r.sy + (r.ty - r.sy) * e;
+        r.hx.push(r.x); r.hy.push(r.y);
+        if (r.hx.length > 11) { r.hx.shift(); r.hy.shift(); }
+        if (u >= 1) {
+          const low = document.body.classList.contains("uk-lowmotion");
+          spawnBurst(r.tx, r.ty, r.pal, r.radius, low ? 42 : (r.grand ? 92 : 78));
+          if (window.__nyeBoom) window.__nyeBoom(r.grand);
+          rockets.splice(i, 1);
+        }
+      }
+      if (glyphsDelay >= 0) {
+        glyphsDelay -= dt;
+        if (glyphsDelay < 0 && glyphAt) { spawn2027(glyphAt.x, glyphAt.y); glyphAt = null; glyphsDelay = -1; }
+      }
+      stepSparks(sparks, dt, 340);
+      stepSparks(glyphs, dt, 16);
+      }
+
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = "lighter";
+      for (let i = 0; i < rockets.length; i++) {
+        const r = rockets[i];
+        if (r.t < 0 || r.hx.length < 2) continue;
+        g.beginPath();
+        for (let k = 0; k < r.hx.length; k++) {
+          if (k === 0) g.moveTo(r.hx[k], r.hy[k]); else g.lineTo(r.hx[k], r.hy[k]);
+        }
+        g.strokeStyle = "#ffb24a";
+        g.globalAlpha = 0.9;
+        g.lineWidth = 1.7;
+        g.stroke();
+        g.beginPath();
+        g.arc(r.x, r.y, 2.1, 0, Math.PI * 2);
+        g.fillStyle = "#fff6d2";
+        g.globalAlpha = 1;
+        g.fill();
+      }
+      for (let i = 0; i < sparks.length; i++) drawTrail(sparks[i], 1);
+      for (let i = 0; i < glyphs.length; i++) drawTrail(glyphs[i], 1);
+      drawReflection();
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "source-over";
+    }
+
+    window.__nyeFw2d = { sparks: () => sparks.length, rockets: () => rockets.length, glyphs: () => glyphs.length };
+    return { launch, tick };
+  })();
+
+
+  let lastFwSoundAt = -10;
   function launchFireworkBurst(kind = "normal") {
     if (isLowMotion && isLowMotion()) return;
+    if (isOutdoor && !isOutdoor()) return;
+    fw2d.launch(kind);
+    const tNow = performance.now() / 1000;
+    if (tNow - lastFwSoundAt > 0.28 && (!isOutdoor || isOutdoor())) {
+      lastFwSoundAt = tNow;
+      audio3d.playFirework(kind === "grand", { rise: 0.62, phase: "rise" });
+    }
+    return;
     const origins = [
       [-8.2, 16.2 + Math.random() * 1.2, 6.2],
       [7.6, 16.6 + Math.random() * 1.1, 6.0],
@@ -511,7 +915,7 @@ export function installNye2027_3D(ctx) {
         const idx = fwCursor; fwCursor = (fwCursor + 1) % MAX_SPARKS;
         const a = (r / ringN) * Math.PI * 2;
         const elev = ((r % 5) - 2) * 0.28;
-        const spd = 8.6 + (r % 3) * 1.3;
+        const spd = (8.6 + (r % 3) * 1.3) * 1.7;
         fwPos[idx * 3] = org[0];
         fwPos[idx * 3 + 1] = org[1];
         fwPos[idx * 3 + 2] = org[2];
@@ -520,7 +924,7 @@ export function installNye2027_3D(ctx) {
         fwVel[idx * 3 + 2] = Math.sin(a * 2.0) * 1.1;
         const palg = FW_PALETTES[r % FW_PALETTES.length];
         fwCol[idx * 3] = palg[0]; fwCol[idx * 3 + 1] = palg[1]; fwCol[idx * 3 + 2] = palg[2];
-        fwLife[idx] = 0; fwOrg[idx * 3] = org[0]; fwOrg[idx * 3 + 1] = org[1]; fwOrg[idx * 3 + 2] = org[2]; fwMax[idx] = 2.0 + (r % 4) * 0.12;
+        fwLife[idx] = 0; fwOrg[idx * 3] = org[0]; fwOrg[idx * 3 + 1] = org[1]; fwOrg[idx * 3 + 2] = org[2]; fwMax[idx] = 2.3 + (r % 4) * 0.12;
         fwOrg[idx * 3] = org[0]; fwOrg[idx * 3 + 1] = org[1]; fwOrg[idx * 3 + 2] = org[2];
       }
       return;
@@ -531,7 +935,7 @@ export function installNye2027_3D(ctx) {
       const idx = fwCursor; fwCursor = (fwCursor + 1) % MAX_SPARKS;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
-      const spd = (goldFoilMode ? 7.4 : 6.4) + Math.random() * 5.2;
+      const spd = ((goldFoilMode ? 7.4 : 6.4) + Math.random() * 5.2) * 1.75;
       fwPos[idx * 3] = org[0];
       fwPos[idx * 3 + 1] = org[1];
       fwPos[idx * 3 + 2] = org[2];
@@ -543,11 +947,16 @@ export function installNye2027_3D(ctx) {
       fwCol[idx * 3 + 1] = Math.min(1, pal[1] + mix * 0.6);
       fwCol[idx * 3 + 2] = Math.min(1, pal[2] + mix * 0.4);
       fwLife[idx] = 0; fwOrg[idx * 3] = org[0]; fwOrg[idx * 3 + 1] = org[1]; fwOrg[idx * 3 + 2] = org[2];
-      fwMax[idx] = 1.45 + Math.random() * 0.75;
+      fwMax[idx] = 1.7 + Math.random() * 0.8;
     }
   }
 
   /* 8) 3D 2027 限定養成寵物「星光小牛馬」 */
+  const audio3d = createNyeAudio();
+  window.__nyeBoom = (grand) => {
+    if (isOutdoor && !isOutdoor()) return;
+    audio3d.playFirework(!!grand, { rise: 0 });
+  };
   const pet3d = installPet2027_3D({ THREE: T, scene, avatar, camera, renderer, pickMeshes, glowTex });
   const syncPetVisual = pet3d.syncPetVisual;
   const celebratePet = () => pet3d.triggerAction("tap");
@@ -602,7 +1011,7 @@ export function installNye2027_3D(ctx) {
       if (scene.environment) scene.environment = null;
       nightSaved.lights.forEach((s) => {
         if (s.pet) { s.L.intensity = Math.max(s.i, 2.4); return; }
-        s.L.intensity = s.i * 0.12;
+        s.L.intensity = s.i * 0.46;
         if (s.L.color) s.L.color.setHex(0x7f98cc);
       });
       nightSaved.waters.forEach((w) => {
@@ -623,7 +1032,7 @@ export function installNye2027_3D(ctx) {
           w.material.emissive.setHex(0x02060e);
         }
       });
-      renderer.toneMappingExposure = 0.52;
+      renderer.toneMappingExposure = 0.86;
       const b = window.__niumaBeauty;
       if (b) {
         if (b.bloom) { b.bloom.strength = 0.22; b.bloom.threshold = 0.72; }
@@ -826,7 +1235,7 @@ export function installNye2027_3D(ctx) {
   tGeo.setAttribute("position", new T.BufferAttribute(tPos, 3));
   tGeo.setAttribute("color", new T.BufferAttribute(tCol, 3));
   const tPts = new T.Points(tGeo, new T.PointsMaterial({
-    size: 0.38, map: glowTex, vertexColors: true, transparent: true, opacity: 0.9, depthTest: false,
+    size: isNarrow ? 0.28 : 0.24, map: glowTex, vertexColors: true, transparent: true, opacity: 0.75, depthTest: false,
     blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
   }));
   tPts.frustumCulled = false;
@@ -888,7 +1297,7 @@ export function installNye2027_3D(ctx) {
 
   const waterVeil = new T.Mesh(
     new T.PlaneGeometry(120, 90),
-    new T.MeshBasicMaterial({ color: 0x030814, transparent: true, opacity: 0.84, depthWrite: false })
+    new T.MeshBasicMaterial({ color: 0x030814, transparent: true, opacity: 0.5, depthWrite: false })
   );
   waterVeil.name = "nyeNightWaterVeil";
   waterVeil.rotation.x = -Math.PI / 2;
@@ -902,7 +1311,8 @@ export function installNye2027_3D(ctx) {
     const low = !!(isLowMotion && isLowMotion());
     const inLobby = !getFloor || getFloor() === "lobby";
 
-    const night = inLobby;
+    // 跨年夜景只套用在戶外廣場；室內（一樓交易大廳等）維持原本燈光與曝光
+    const night = out;
     skyDome.visible = night;
     stringRoot.visible = night;
     waterVeil.visible = out;
@@ -1080,6 +1490,14 @@ export function installNye2027_3D(ctx) {
     }
 
     pet3d.tick(dt, tAll, inLobby);
+    fw2d.tick(dt, out);
+    if (!out) {
+      const bIn = window.__niumaBeauty;
+      if (bIn && bIn.bloom) {
+        bIn.bloom.strength = Math.min(bIn.bloom.strength, 0.14);
+        bIn.bloom.threshold = Math.max(bIn.bloom.threshold, 1.9);
+      }
+    }
   }
 
   const raycaster = new T.Raycaster();
@@ -1285,7 +1703,7 @@ export function installNye2027(ctx) {
       cur.fireworkCount = (cur.fireworkCount | 0) + 1;
       saveNye(cur);
       markDailyAct("fw");
-      audio.playFirework(grand);
+      // 砲聲改由 launchFireworkBurst 與綻放同步播放
       const n3 = window.__niumaNye3D;
       if (n3) {
         n3.launchFireworkBurst(grand ? "grand" : "normal");

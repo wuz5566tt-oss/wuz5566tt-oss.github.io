@@ -8,7 +8,7 @@ import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js?v=20261213c';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
 import { installLeisure3D } from './leisure.js?v=20261228b';
-import { installNye2027_3D } from './nye2027.js?v=20261228b';
+import { installNye2027_3D } from './nye2027.js?v=20261228d';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
