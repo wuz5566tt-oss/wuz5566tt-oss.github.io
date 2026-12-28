@@ -3,7 +3,8 @@ import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
 import { GM_HASH } from './gm.js';
-import { installLeisure } from './leisure.js?v=20261227a';
+import { installLeisure } from './leisure.js?v=20261228b';
+import { installNye2027, renderXmasVoucherBag } from './nye2027.js?v=20261228b';
 import { backend as socialBackend, tpeWeekKey } from './social.js?v=20261227a';
 import { SHOP, TABS, itemById, itemsInTab, cssHex } from './shop-catalog.js';
 import { FIN_PANELS, FIN_ICON, RENDER_FIN, normFin, finTodos, initFin, finSync, marketResult, resultsInfo, pricesInfo, ensureResults, tpe as tpeFin, lastSession, isPanicSession, isClosedDay, nextOpenDate } from './fin.js?v=20261227a';
@@ -15,7 +16,7 @@ import { CAREER_PANELS, CAREER_ICON, RENDER_CAREER, normCareer, initCareer, care
 import { mountSnippet, deskWallHTML, LINE_ID, LINE_ADD, LEO_HEAD, lineCtaHTML, lineAddBtn } from './uikit.js';
 import { NPCS, npcsOn, questNpcsOn, questById, normQuests, pruneQuests, evalQuest, markClaimed, rewardText } from './quests.js';
 import { boardPanelHTML, fountainPanelHTML, bindFountainQuiz, detectFxTier, skyMood, limitUpState, pathStepForGo } from './outdoor.js';
-import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js?v=20261212c';
+import { xmasActive, XMAS_GIFT_DAILY_CAP, tpeDayKey } from './xmas.js?v=20261228b';
 export { SHOP };
 
 /* ---------- 基本資料 ---------- */
@@ -851,12 +852,12 @@ const MENU_GROUPS = [
   { t: '戶外廣場', items: [['ogate', '走到戶外廣場', '可環繞大樓再走進去'], ['obboard', '每日戰報公告欄', '台股・美股入口'], ['obscreen', '廣場猜盤總榜', '與 2、4 樓同一張榜'], ['ofountain', '噴泉心法', '生存課三張'], ['omail', '戶外郵筒', '每日打卡']] },
   { t: '行情・戰報', items: [['thermo', '市場溫度計', '今日台股偏多還偏空'], ['flash', '突發行情', '真實收盤・單日漲跌 ≥ 3%'], ['warboard', '戰報看板', '台股・美股每日戰報'], ['reports', '4 樓戰報牆', '走過去看']] },
   { t: '職涯', items: [['honor', '升職之路', '你現在在哪一階'], ['hr', '人資室', '錄取與升職']] },
-  { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原'], ['xbag', '包包', '耶誕小禮物・敬請期待']] },
+  { t: '導覽・設定', items: [['directory', '樓層導覽', '各樓層開放狀態'], ['backup', '備份進度', '換機還原'], ['xbag', '包包', '耶誕禮物・永久折抵憑證']] },
 ];
 function menuItemHTML(id, b, s) { return `<button type="button" class="ac-menuitem" data-mz="${id}">${ICON[id] || ICON.directory}<span><b>${b}</b><small>${s}</small></span></button>`; }
 function renderMainMenu(el) {
   const xOn = xmasActive();
-  const menuGroups = MENU_GROUPS.map(g => ({ t: g.t, items: g.items.filter(i => i[0] !== 'xbag' || xOn) })).filter(g => g.items.length);
+  const menuGroups = MENU_GROUPS.map(g => ({ t: g.t, items: g.items.slice() })).filter(g => g.items.length);
   const used = new Set(menuGroups.flatMap(g => g.items.map(i => i[0])));
   const here = zonesOn(floor).filter(z => z.type !== 'lift' && !used.has(z.id) && !DOCK_SKIP.has(z.id) && z.id !== 'shop')
     .map(z => [z.id, z.name, z.kicker || ''])
@@ -1403,6 +1404,7 @@ const RENDER = {
       if (guessPick(g[b.dataset.m])) return;
       const placedOn = today();
       g[b.dataset.m] = placedOn === session ? b.dataset.v : { pick: b.dataset.v, placedOn };
+      if (nyeUI && nyeUI.onGuessPlace) nyeUI.onGuessPlace();
       if (isGM()) { blip(880); RENDER.guess(el); refreshNpcQuestCard(); return; }
       save(); addXP(3, 0); blip(880); RENDER.guess(el); refreshNpcQuestCard();
     });
@@ -1427,6 +1429,7 @@ const RENDER = {
       if (wins) S.week[weekKey()] = (S.week[weekKey()] || 0) + wins * WEEK_PT;
       addXP(0, coins, cb);
       toast(wins ? `開獎完成！猜中 ${wins} 筆，薪水 +${coins}${night ? `（含夜班加班費 +${night * GUESS_WIN}）` : ''}${bonus ? `（含連對加成 +${bonus}）` : ''}` : '開獎完成，這次沒猜中。平盤也不算猜中。');
+      if (nyeUI && nyeUI.onGuessSettle) nyeUI.onGuessSettle({ wins, streak: gs.streak });
       refreshHud();
       RENDER.guess(el);
     });
@@ -1580,20 +1583,7 @@ const RENDER = {
   desk(el) { renderDesk(el); },
   ...ACAD_RENDER,
   xbag(el) {
-    if (!xmasActive()) {
-      el.innerHTML = `<div class="card"><b>包包</b><p class="note" style="margin:8px 0 0">耶誕活動期間才會出現小禮物喔。</p></div>`;
-      return;
-    }
-    const bag = S.xmasBag || { gifts: 0, day: null, dayCount: 0 };
-    const day = tpeDayKey();
-    const dayCount = bag.day === day ? (bag.dayCount | 0) : 0;
-    const left = Math.max(0, XMAS_GIFT_DAILY_CAP - dayCount);
-    el.innerHTML = `
-      <div class="card"><div class="row between"><span>耶誕小禮物</span><b style="color:var(--gold);font-size:1.4rem">${bag.gifts | 0}</b></div>
-        <p class="note" style="margin:10px 0 0">點天上的耶誕老人騎麋鹿，會掉下小禮物收進包包。</p>
-        <p class="note">今天還可領 ${left} 個（每日上限 ${XMAS_GIFT_DAILY_CAP}）。</p></div>
-      <div class="card"><b>兌換內容</b><p class="note" style="margin:8px 0 0">敬請期待。之後可以換什麼，由老闆決定。</p>
-        <p class="note">非投資建議。</p></div>`;
+    renderXmasVoucherBag(el, { S, isGM, openAcademyLightbox: () => { closePanel(); if (nyeUI) nyeUI.openTab('academy'); } });
   },
   acmenu(el) { renderMainMenu(el); },
   academy(el) {
@@ -2198,7 +2188,7 @@ const hooks = {
 
 async function make(kind) {
   if (kind === 'flat') return createFlat();
-  const m = await import('./scene3d.js?v=20261227a');
+  const m = await import('./scene3d.js?v=20261228b');
   return m.create3D($('#gl'), { ...hooks, ZONES, ICON, autoFallback: !qs.has('force3d'), rank: () => [rankIndex(), rankNameOf()], boardInfo: () => ({ floors: floorInfo(), board: boardRows(), meBoard: meBoard(), rank: rankIndex(), rankNames: RANKS.map(r => r.name), office: S.office }) });
 }
 let ready;
@@ -2222,6 +2212,8 @@ function showLobbyUI() {
   setTimeout(enterLobbyFlow, 700);
   const lBtn = document.getElementById('btnLeisure'); if (lBtn) lBtn.hidden = false;
   if (leisureUI && leisureUI.bind3DPick) leisureUI.bind3DPick();
+  const nBtn = document.getElementById('btnNye2027'); if (nBtn) nBtn.hidden = false;
+  if (nyeUI && nyeUI.bind3DPick) nyeUI.bind3DPick();
   syncNextHint();
   syncOutdoorChrome();
 }
@@ -2303,6 +2295,13 @@ const lowBtn = document.getElementById('btnLow');
 lowBtn && (lowBtn.onclick = () => setLowMotion(!isLowMotionOn()));
 const shopBtn = document.getElementById('btnShop'); shopBtn && (shopBtn.onclick = () => openPanel('shop'));
 const leisureUI = installLeisure({ isGM, getCoins: () => S.coins, addCoins: (delta) => { if (isGM()) return; S.coins = Math.max(0, (S.coins | 0) + (delta | 0)); save(); refreshHud(); }, toast, getWorld: () => world, closePanel });
+const nyeUI = installNye2027({
+  isGM, getS: () => S, getCoins: () => S.coins,
+  addCoins: (delta) => { if (isGM()) return; S.coins = Math.max(0, (S.coins | 0) + (delta | 0)); save(); refreshHud(); },
+  toast, getWorld: () => world, closePanel, openPanel, today,
+  LINE_ADD, LINE_ID,
+  unlockDeskItem: (id) => leisureUI && leisureUI.unlockDeskItem && leisureUI.unlockDeskItem(id),
+});
 const bakBtn = document.getElementById('btnBak'); bakBtn && (bakBtn.onclick = () => openPanel('backup'));
 const skip = async () => { await ready; if (world.skipIntro) world.skipIntro(); else if (world.enterOutdoor) world.enterOutdoor(); else world.enterDirect(); showLobbyUI(); };
 
@@ -2504,7 +2503,7 @@ function setTestProgress(opt = {}) {
   return cur;
 }
 
-window.__niuma = { get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, addXmasGift, toast, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
+window.__niuma = { get nye() { return nyeUI; }, get world() { return world; }, get floor() { return floor; }, get S() { return S; }, save, addXmasGift, toast, refreshHud, setTestProgress, setTestDate, currentPath: () => currentPath(S, today()), openPanel, closePanel, ride, jumpFloor, arriveZone, goToQuestNpc, goDo, maybeClaimFocused, questLog, get ready() { return ready; }, SHOP, encodeBackup, decodeBackup, applySnapshot, maybeRemind, get isGM() { return isGM(); }, get office() { return S.office; }, get academy() { return S.academy; }, acad, startTour, get coins() { return S.coins; }, get days() { return [...(S.days || [])]; }, get last() { return S.last; }, get streak() { return streakNow(); }, today, realDays, buyDecor, equipDecorChair, sitAtDesk: () => world && world.sitAtDesk && world.sitAtDesk(), standUp: () => world && world.standUp && world.standUp(), isSitting: () => !!(world && world.isSitting && world.isSitting()), rankIndex, rankName: () => rankNameOf(), ranks: () => RANKS.map(r => ({ name: r.name, xp: r.xp, days: r.days || 0 })), takeDrillXp, nextRankHint };
 attachStartButton();
 document.body.classList.toggle('uk-lowmotion', isLowMotionOn());
 ready = (async () => { await restoreInsider(); await ensureResults(); await switchTo(startFlat ? 'flat' : '3d', false); maybeGmGate(); })();

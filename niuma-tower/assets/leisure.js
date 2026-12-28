@@ -185,6 +185,7 @@ const DESK_ITEMS = [
   { id: 'lamp', name: '暖光小檯燈', ico: '💡', price: 70 },
   { id: 'goldbull', name: '金色小牛擺飾', ico: '🐂', price: 100 },
   { id: 'vinyl', name: '黑膠唱片機', ico: '🎵', price: 120 },
+  { id: 'goldpony2027', name: '2027 鎏金小馬擺飾', ico: '🐴', price: 0, eventOnly: true },
 ];
 
 const CAT_QUOTES = [
@@ -653,6 +654,10 @@ export function installLeisure(ctx) {
       <button type="button" class="ls-chip-btn" data-pose="coffee">☕ 喝咖啡</button>
       <button type="button" class="ls-chip-btn" data-pose="thumbs">👍 比讚</button>
     </div>
+    <div class="ls-photo-row">
+      <span class="ls-photo-label">浮水印</span>
+      <button type="button" class="ls-chip-btn on" id="lsNyeStampBtn">🎆 2027 新年宣言</button>
+    </div>
     <div class="ls-photo-row" style="justify-content:space-between;margin-top:2px">
       <button type="button" class="ls-btn" id="lsSnapBtn">📸 拍下存圖</button>
       <button type="button" class="ls-btn ghost" id="lsPhotoExitBtn">✕ 離開拍貼</button>
@@ -968,6 +973,7 @@ export function installLeisure(ctx) {
   /* ---------- 分頁 3：「廣場打卡拍貼機」 ---------- */
   let photoCam = 'sakura';
   let photoPose = 'wave';
+  let photoNyeMode = true;
   let photoSavedAvatar = null;
   let lastPhotoDataUrl = null;
 
@@ -1066,10 +1072,24 @@ export function installLeisure(ctx) {
       const fBig = Math.max(18, Math.round(cw * 0.024));
       const fSm = Math.max(13, Math.round(cw * 0.015));
 
-      g.fillStyle = '#ffe29c';
-      g.font = `800 ${fBig}px "Noto Sans TC", sans-serif`;
-      g.textAlign = 'left';
-      g.fillText('S.T.A.R 史塔財商培訓｜董事長 LEO易凡', pad, ch - pad - fSm * 1.45);
+      if (photoNyeMode) {
+        const nyeWish = (window.__niumaNye && window.__niumaNye.getWish && window.__niumaNye.getWish()) || '2027 先學會在市場活下來';
+        g.strokeStyle = 'rgba(255, 224, 146, 0.45)';
+        g.lineWidth = 1.5;
+        g.strokeRect(24, 24, cw - 48, ch - 48);
+        g.fillStyle = '#fff5d4';
+        g.font = `800 ${Math.round(fBig * 0.95)}px "Noto Sans TC", sans-serif`;
+        g.textAlign = 'left';
+        g.fillText('🎆 2027 新年宣言：「' + nyeWish + '」', pad, ch - pad - fSm * 3.1);
+        g.fillStyle = '#ffe29c';
+        g.font = `800 ${fBig}px "Noto Sans TC", sans-serif`;
+        g.fillText('2027 跨年盛典｜S.T.A.R 史塔財商培訓｜董事長 LEO易凡', pad, ch - pad - fSm * 1.45);
+      } else {
+        g.fillStyle = '#ffe29c';
+        g.font = `800 ${fBig}px "Noto Sans TC", sans-serif`;
+        g.textAlign = 'left';
+        g.fillText('S.T.A.R 史塔財商培訓｜董事長 LEO易凡', pad, ch - pad - fSm * 1.45);
+      }
 
       g.fillStyle = '#e4eeff';
       g.font = `600 ${fSm}px "Noto Sans TC", sans-serif`;
@@ -1113,7 +1133,9 @@ export function installLeisure(ctx) {
   photoBar.querySelectorAll('[data-pose]').forEach(b => {
     b.onclick = () => { photoPose = b.dataset.pose; applyPhotoPreset(); };
   });
-  photoBar.querySelector('#lsSnapBtn').onclick = snapPhoto;
+  const nyeStampBtn = photoBar.querySelector('#lsNyeStampBtn');
+  if (nyeStampBtn) nyeStampBtn.onclick = () => { photoNyeMode = !photoNyeMode; nyeStampBtn.classList.toggle('on', photoNyeMode); };
+    photoBar.querySelector('#lsSnapBtn').onclick = snapPhoto;
   photoBar.querySelector('#lsPhotoExitBtn').onclick = exitPhotoBooth;
 
   function renderPhoto(body) {

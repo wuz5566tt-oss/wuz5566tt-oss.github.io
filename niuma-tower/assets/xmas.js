@@ -27,13 +27,8 @@ export function tpeDayKey(now = new Date()) {
 }
 /** 活動是否開啟：?xmas=1／0 覆寫；否則看台北日期。 */
 export function xmasActive(now = new Date()) {
-  try {
-    const q = new URLSearchParams(location.search).get('xmas');
-    if (q === '1') return true;
-    if (q === '0') return false;
-  } catch (e) { /* ignore */ }
-  const md = tpeMonthDay(now);
-  return md >= XMAS_START && md <= XMAS_END;
+  // 2027 跨年檔期已上線：撤除聖誕場景裝飾／帽子／服裝覆寫，玩家背包耶誕禮物則永久保留。
+  return false;
 }
 
 function cv(w, h, draw) {

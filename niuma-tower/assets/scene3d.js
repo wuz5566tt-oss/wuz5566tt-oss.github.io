@@ -7,7 +7,8 @@ import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模�
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js?v=20261213c';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
-import { installLeisure3D } from './leisure.js?v=20261227a';
+import { installLeisure3D } from './leisure.js?v=20261228b';
+import { installNye2027_3D } from './nye2027.js?v=20261228b';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -2735,6 +2736,7 @@ export async function create3D(canvas, hooks) {
       avatar, body, head,
     });
     composer = beauty.composer;
+    window.__niumaBeauty = beauty;
     bloomOn = !!composer;
     if (outdoor && outdoor.group) outdoor.group.visible = true;
   } catch (e) {
@@ -3115,6 +3117,7 @@ export async function create3D(canvas, hooks) {
     }
     if (beauty && beauty.tick) beauty.tick(dt, { tAll, mode, floorNow, introT, outdoor: floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
     if (typeof leisure3d !== 'undefined' && leisure3d) leisure3d.tick(dt, tAll);
+    if (typeof nye3d !== 'undefined' && nye3d) nye3d.tick(dt, tAll);
     if (bloomOn && composer) composer.render(); else renderer.render(scene, camera);
   }
   function frame() {
@@ -3122,6 +3125,7 @@ export async function create3D(canvas, hooks) {
     stepFrame();
   }
   const leisure3d = installLeisure3D({ THREE, scene, streetClassic, avatar, body, head, arms, camera, renderer, getComposer: () => composer, getBloomOn: () => bloomOn, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
+  const nye3d = installNye2027_3D({ THREE, scene, streetClassic, tower, avatar, camera, renderer, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow), getFloor: () => floorNow, isLowMotion: () => document.body.classList.contains('uk-lowmotion') });
   if (hooks.outfit) applyOutfit(hooks.outfit());
   frame();
   return api;

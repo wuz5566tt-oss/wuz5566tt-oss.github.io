@@ -1,0 +1,336 @@
+/* 牛馬交易上班日｜2027 跨年・新年新希望＋限定養成寵物 UI（香檳金 × 深夜藍玻璃擬態） */
+.nye-btn{
+  background:linear-gradient(135deg,rgba(44,32,12,.92),rgba(18,26,56,.92)) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.78),0 0 16px rgba(255,198,92,.36) !important;
+  color:#ffe9b0 !important;
+  font-weight:700;
+}
+.nye-btn:hover{
+  box-shadow:inset 0 0 0 1px rgba(255,234,170,.95),0 0 22px rgba(255,204,102,.55) !important;
+}
+
+.nye-overlay{
+  position:fixed;inset:0;z-index:48;
+  display:flex;align-items:center;justify-content:center;
+  padding:calc(12px + var(--safe-t,0px)) 12px calc(12px + var(--safe-b,0px));
+  background:radial-gradient(circle at 50% 20%,rgba(26,34,74,.74),rgba(4,7,18,.82));
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.nye-overlay[hidden]{display:none !important}
+
+.nye-modal{
+  width:min(560px,100%);max-height:min(86vh,760px);
+  display:flex;flex-direction:column;
+  border-radius:22px;overflow:hidden;
+  background:linear-gradient(168deg,rgba(11,17,40,.97),rgba(6,10,24,.98));
+  box-shadow:inset 0 0 0 1px rgba(248,210,126,.46),0 24px 64px rgba(0,0,0,.72),0 0 36px rgba(245,196,92,.14);
+  color:#eef3ff;
+  font-family:"Noto Sans TC",system-ui,sans-serif;
+}
+
+.nye-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 16px 11px;
+  border-bottom:1px solid rgba(248,210,126,.18);
+  background:linear-gradient(90deg,rgba(248,205,112,.14),rgba(62,242,255,.04));
+}
+.nye-head-title{display:flex;flex-direction:column;gap:2px}
+.nye-head-kicker{font-size:.68rem;letter-spacing:.14em;color:#f5d07a;font-weight:700;text-transform:uppercase}
+.nye-head-title h2{margin:0;font-size:1.08rem;font-weight:800;color:#fff6dc;letter-spacing:.03em}
+.nye-head-right{display:flex;align-items:center;gap:8px}
+.nye-coin-pill{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:4px 10px;border-radius:999px;font-size:.76rem;font-weight:700;
+  background:rgba(255,206,102,.14);box-shadow:inset 0 0 0 1px rgba(255,210,115,.4);color:#ffe4a0;
+}
+.nye-close{
+  width:34px;height:34px;border-radius:10px;border:none;cursor:pointer;
+  background:rgba(255,255,255,.08);color:#e8eeff;font-size:1rem;
+  display:grid;place-items:center;
+}
+.nye-close:hover{background:rgba(255,255,255,.16)}
+
+.nye-tabs{
+  display:flex;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;
+  border-bottom:1px solid rgba(255,255,255,.08);
+  background:rgba(4,8,20,.65);
+}
+.nye-tabs::-webkit-scrollbar{display:none}
+.nye-tab{
+  flex:0 0 auto;border:none;cursor:pointer;
+  padding:7px 12px;border-radius:999px;font-size:.79rem;font-weight:700;
+  background:rgba(255,255,255,.06);color:#b7c5e6;
+  transition:all .16s ease;white-space:nowrap;
+}
+.nye-tab.on{
+  background:linear-gradient(135deg,#ffe296,#dfa23a);
+  color:#231300;box-shadow:0 0 16px rgba(255,204,96,.38);
+}
+
+.nye-body{
+  flex:1 1 auto;overflow-y:auto;padding:14px 16px 18px;
+  display:flex;flex-direction:column;gap:12px;
+}
+
+.nye-card{
+  border-radius:16px;padding:13px 14px;
+  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));
+  box-shadow:inset 0 0 0 1px rgba(248,210,126,.22);
+}
+.nye-card.gold{
+  background:linear-gradient(155deg,rgba(255,210,112,.14),rgba(24,18,8,.55));
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.56),0 8px 24px rgba(0,0,0,.3);
+}
+.nye-card h3{margin:0 0 6px;font-size:.96rem;color:#ffebc0;display:flex;align-items:center;gap:6px}
+.nye-card p{margin:0;font-size:.82rem;line-height:1.56;color:#d2dcf5}
+.nye-muted{font-size:.75rem;color:#97a7cc;line-height:1.5}
+
+.nye-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nye-btn-act{
+  border:none;cursor:pointer;border-radius:12px;padding:9px 14px;
+  font-size:.83rem;font-weight:800;letter-spacing:.02em;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .14s ease,box-shadow .16s ease,opacity .16s ease;
+  text-decoration:none;
+}
+.nye-btn-act:active{transform:scale(.97)}
+.nye-btn-act.primary{
+  background:linear-gradient(135deg,#ffe59e,#df9f32);color:#241300;
+  box-shadow:0 6px 18px rgba(240,180,68,.32);
+}
+.nye-btn-act.ghost{
+  background:rgba(255,255,255,.08);color:#e6eeff;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);
+}
+.nye-btn-act.cyan{
+  background:linear-gradient(135deg,rgba(62,242,255,.22),rgba(36,120,220,.26));color:#d8fbff;
+  box-shadow:inset 0 0 0 1px rgba(62,242,255,.45);
+}
+.nye-btn-act:disabled{opacity:.48;cursor:not-allowed}
+
+.nye-countdown{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;
+}
+.nye-cd-box{
+  border-radius:12px;padding:8px 4px;text-align:center;
+  background:rgba(6,12,30,.72);box-shadow:inset 0 0 0 1px rgba(255,212,120,.28);
+}
+.nye-cd-box b{display:block;font-size:1.25rem;color:#ffe6a3;font-variant-numeric:tabular-nums;line-height:1.1}
+.nye-cd-box small{font-size:.66rem;color:#9eb0d6}
+
+.nye-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.nye-chip{
+  border:none;cursor:pointer;padding:6px 10px;border-radius:999px;font-size:.76rem;
+  background:rgba(255,218,136,.1);color:#ffe8b8;
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.32);
+}
+.nye-chip:hover,.nye-chip.on{background:rgba(255,214,122,.26);box-shadow:inset 0 0 0 1px #ffd97d}
+
+.nye-input{
+  width:100%;box-sizing:border-box;border-radius:12px;padding:10px 12px;
+  border:1px solid rgba(255,214,122,.36);background:rgba(5,10,24,.78);
+  color:#fff6e0;font-size:.86rem;outline:none;font-family:inherit;
+}
+.nye-input:focus{border-color:#ffd97d;box-shadow:0 0 0 2px rgba(255,214,122,.18)}
+
+.nye-leo-card{
+  position:relative;border-radius:16px;padding:14px;overflow:hidden;
+  background:radial-gradient(circle at 90% 10%,rgba(255,210,112,.2),transparent 55%),linear-gradient(155deg,rgba(24,20,12,.92),rgba(10,15,34,.96));
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.62),0 10px 28px rgba(0,0,0,.45);
+}
+.nye-seal{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.06em;
+  background:linear-gradient(135deg,#ffe59e,#d8962a);color:#241300;
+}
+
+/* 7 日連簽 */
+.nye-days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:8px}
+.nye-day{
+  border-radius:11px;padding:7px 2px;text-align:center;font-size:.68rem;
+  background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);color:#9eb0d6;
+}
+.nye-day b{display:block;font-size:.76rem;color:#e7eeff;margin-bottom:2px}
+.nye-day.done{background:rgba(255,208,108,.18);box-shadow:inset 0 0 0 1px rgba(255,214,122,.65);color:#ffe8b0}
+.nye-day.done b{color:#ffe6a0}
+.nye-day.milestone{box-shadow:inset 0 0 0 1px rgba(255,204,96,.48)}
+.nye-quest-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);
+  margin-top:6px;font-size:.8rem;
+}
+.nye-quest-item.done{background:rgba(82,216,154,.12);box-shadow:inset 0 0 0 1px rgba(82,216,154,.36)}
+
+/* 寵物養成介面 */
+.nye-pet-hero{
+  display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px;
+  background:radial-gradient(circle at 25% 30%,rgba(255,222,138,.22),transparent 60%),rgba(10,16,38,.78);
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.45);
+}
+.nye-pet-badge{
+  width:76px;height:76px;flex:0 0 76px;border-radius:18px;
+  display:grid;place-items:center;font-size:2.4rem;position:relative;
+  background:radial-gradient(circle at 35% 30%,#fff6d6,#e9b956 62%,#7c4d0f);
+  box-shadow:0 0 24px rgba(255,206,102,.42),inset 0 0 0 2px rgba(255,245,208,.7);
+}
+.nye-pet-stage-tag{
+  position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+  padding:1px 7px;border-radius:999px;font-size:.62rem;font-weight:800;white-space:nowrap;
+  background:#1c1204;color:#ffe49c;box-shadow:inset 0 0 0 1px rgba(255,214,122,.7);
+}
+.nye-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.nye-stat{
+  padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.04);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.nye-stat-top{display:flex;justify-content:space-between;font-size:.74rem;color:#c7d4f0;margin-bottom:5px}
+.nye-stat-top b{color:#ffe6a3}
+.nye-bar{height:7px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.nye-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#ffd878,#ff9d3b);transition:width .25s ease}
+.nye-bar.cyan i{background:linear-gradient(90deg,#62f2ff,#4a9dff)}
+.nye-bar.pink i{background:linear-gradient(90deg,#ff9ac2,#ffd27d)}
+
+.nye-snacks{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.nye-snack{
+  border:none;cursor:pointer;border-radius:13px;padding:9px 6px;text-align:center;
+  background:rgba(255,255,255,.05);color:#eef4ff;
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.28);
+  transition:transform .14s ease,background .16s ease;
+}
+.nye-snack:hover{background:rgba(255,214,122,.14)}
+.nye-snack:active{transform:scale(.96)}
+.nye-snack span{display:block;font-size:1.3rem;margin-bottom:2px}
+.nye-snack b{display:block;font-size:.75rem;color:#fff2cc}
+.nye-snack small{display:block;font-size:.66rem;color:#f5ce74;margin-top:2px}
+
+.nye-evo-track{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.nye-evo-step{
+  border-radius:11px;padding:8px 6px;text-align:center;font-size:.7rem;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);color:#9eb0d6;
+}
+.nye-evo-step.on{
+  background:rgba(255,210,110,.15);box-shadow:inset 0 0 0 1px rgba(255,214,122,.65);color:#ffe9b0;
+}
+.nye-evo-step b{display:block;font-size:.76rem;color:#fff2cc;margin-bottom:2px}
+
+/* 耶誕紀念禮・永久憑證金框（在背包 panel 內） */
+.nye-voucher-card{
+  position:relative;border-radius:18px;padding:16px;overflow:hidden;
+  background:radial-gradient(circle at 88% 12%,rgba(255,220,128,.24),transparent 54%),linear-gradient(155deg,#251b0b,#11162a 62%,#0a0f22);
+  box-shadow:inset 0 0 0 1.5px rgba(255,214,122,.78),0 14px 36px rgba(0,0,0,.5);
+  color:#f5f0e2;
+}
+.nye-voucher-card::after{
+  content:"";position:absolute;inset:6px;border-radius:13px;pointer-events:none;
+  border:1px dashed rgba(255,218,136,.36);
+}
+.nye-voucher-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.nye-voucher-qty{font-size:1.65rem;font-weight:900;color:#ffe399;text-shadow:0 0 14px rgba(255,206,102,.5)}
+.nye-vip-banner{
+  border-radius:14px;padding:10px 12px;
+  background:linear-gradient(135deg,rgba(255,212,112,.22),rgba(255,170,66,.12));
+  box-shadow:inset 0 0 0 1px rgba(255,216,128,.7);
+  color:#fff1c4;font-size:.8rem;font-weight:700;line-height:1.45;
+}
+
+@media (max-width:440px){
+  .nye-modal{border-radius:18px;max-height:88vh}
+  .nye-days{gap:3px}
+  .nye-day{padding:6px 1px;font-size:.62rem}
+  .nye-snacks{gap:5px}
+}
+
+/* 兩款 2027 限定寵物二選一卡片與互動快捷列 */
+.nye-choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.nye-choice-card{
+  border-radius:16px;padding:12px 10px;text-align:center;display:flex;flex-direction:column;gap:6px;
+  transition:transform .16s ease,box-shadow .16s ease;
+}
+.nye-choice-card.starlight{
+  background:radial-gradient(circle at 50% 15%,rgba(255,216,124,.22),transparent 62%),linear-gradient(160deg,rgba(14,22,52,.94),rgba(8,12,28,.96));
+  box-shadow:inset 0 0 0 1.5px rgba(255,214,122,.62),0 10px 26px rgba(0,0,0,.38);
+}
+.nye-choice-card.crimson{
+  background:radial-gradient(circle at 50% 15%,rgba(255,112,86,.24),transparent 62%),linear-gradient(160deg,rgba(48,14,18,.94),rgba(18,10,16,.96));
+  box-shadow:inset 0 0 0 1.5px rgba(255,146,104,.68),0 10px 26px rgba(0,0,0,.38);
+}
+.nye-choice-ico{
+  width:58px;height:58px;margin:0 auto;border-radius:16px;display:grid;place-items:center;font-size:2rem;
+}
+.nye-choice-card.starlight .nye-choice-ico{
+  background:radial-gradient(circle at 35% 30%,#fff6d8,#e5b34f 64%,#58380a);
+  box-shadow:0 0 18px rgba(255,208,104,.45);
+}
+.nye-choice-card.crimson .nye-choice-ico{
+  background:radial-gradient(circle at 35% 30%,#fff0d8,#e8523e 62%,#6e1216);
+  box-shadow:0 0 18px rgba(255,110,82,.48);
+}
+.nye-choice-card h4{margin:2px 0 0;font-size:.9rem;color:#fff6dc}
+.nye-choice-card p{margin:0;font-size:.73rem;line-height:1.45;color:#d6def2;flex:1}
+
+.nye-pet-badge.crimson{
+  background:radial-gradient(circle at 35% 30%,#fff2db,#dc4a38 60%,#6e1214);
+  box-shadow:0 0 24px rgba(255,118,86,.48),inset 0 0 0 2px rgba(255,222,164,.75);
+}
+
+.nye-pet-actions{
+  display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;
+}
+.nye-act-tile{
+  border:none;cursor:pointer;border-radius:12px;padding:8px 3px;text-align:center;
+  background:rgba(255,255,255,.06);color:#eef4ff;
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.28);
+  transition:transform .14s ease,background .16s ease,box-shadow .16s ease;
+}
+.nye-act-tile:hover{background:rgba(255,214,122,.16);box-shadow:inset 0 0 0 1px rgba(255,214,122,.6)}
+.nye-act-tile:active{transform:scale(.94)}
+.nye-act-tile span{display:block;font-size:1.18rem;line-height:1.1;margin-bottom:3px}
+.nye-act-tile b{display:block;font-size:.69rem;color:#ffefc6;white-space:nowrap}
+
+.nye-surprise-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 12px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(255,214,116,.18),rgba(86,214,255,.12));
+  box-shadow:inset 0 0 0 1px rgba(255,218,128,.55);
+  font-size:.78rem;color:#fff4d2;
+}
+
+/* 3D 寵物頭頂即時情緒氣泡 */
+.nye-pet-bubble{
+  position:fixed;left:0;top:0;z-index:26;pointer-events:none;
+  transform:translate(-50%,-100%);
+  padding:5px 11px;border-radius:999px;max-width:240px;
+  background:rgba(9,16,36,.88);color:#fff4d4;
+  box-shadow:inset 0 0 0 1px rgba(255,214,122,.72),0 8px 22px rgba(0,0,0,.45);
+  font-size:.76rem;font-weight:700;white-space:nowrap;
+  transition:opacity .22s ease;
+}
+.nye-pet-bubble.crimson{
+  background:rgba(46,12,16,.9);
+  box-shadow:inset 0 0 0 1px rgba(255,152,112,.8),0 8px 22px rgba(0,0,0,.45);
+}
+.nye-pet-bubble[hidden]{display:none !important}
+
+/* 進化變身「董事長 LEO易凡的進階信」彈窗 */
+.nye-letter-box{
+  border-radius:16px;padding:14px;
+  background:radial-gradient(circle at 85% 12%,rgba(255,214,122,.24),transparent 58%),linear-gradient(160deg,#231a0c,#0d142b 65%);
+  box-shadow:inset 0 0 0 1.5px rgba(255,216,128,.75),0 14px 36px rgba(0,0,0,.55);
+}
+
+/* 確保手機版 #panel.open 滑出不被覆寫 */
+#panel.panel.open{transform:translate3d(0,0,0) !important}
+
+@media (max-width:440px){
+  .nye-choice-grid{grid-template-columns:1fr}
+  .nye-pet-actions{grid-template-columns:repeat(5,1fr);gap:4px}
+  .nye-act-tile{padding:7px 2px}
+  .nye-act-tile b{font-size:.63rem}
+}
+
+/* 視覺微調：數值列間距、按鈕不折行、分頁列置中 */
+.nye-stat-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.76rem;color:#cfe0ff;margin-bottom:5px}
+.nye-surprise-bar button{white-space:nowrap;flex-shrink:0}
+.nye-tabs{align-items:center;padding-top:4px;padding-bottom:6px}
+.nye-tab{flex-shrink:0;line-height:1.25}
+.nye-tab.on{color:#1a1204 !important}
