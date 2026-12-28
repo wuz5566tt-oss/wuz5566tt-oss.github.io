@@ -5,10 +5,10 @@ export const OUT_VER = 2;
 
 export const OUT_POS = {
   // 看板／週榜往兩側收，中間留給彩虹路與大門（對齊 18s 進場片空路）
-  board: { x: -13.2, y: 1.6, z: 14.5 },
-  screen: { x: 13.4, y: 3.6, z: 14.2 },
-  fountain: { x: -9.2, y: 0, z: 13.0 },
-  mail: { x: 9.4, y: 0, z: 11.2 },
+  board: { x: -21.5, y: 1.6, z: 13.0 },
+  screen: { x: 21.5, y: 3.6, z: 13.0 },
+  fountain: { x: -24.0, y: 0, z: 20.0 },
+  mail: { x: 15.5, y: 0, z: 6.5 },
   firework: { x: 0, y: 16, z: 18 },
   spawn: { x: 0, y: 0, z: 13.5 },
   exitStand: { x: 0, y: 0, z: 4.5 },
@@ -20,10 +20,10 @@ export const OUT_POS = {
 
 // 站位：面向物件（站在預設鏡頭能看到的位置）
 export const OUT_SPOTS = {
-  obboard: { spot: [-11.0, 14.5], f: [-1, 0], name: '每日戰報公告欄' },
-  obscreen: { spot: [11.2, 14.2], f: [1, 0], name: '本週猜盤總榜' },
-  ofountain: { spot: [-7.2, 13.2], f: [-1, 0], name: '噴泉心法' },
-  omail: { spot: [9.4, 12.6], f: [0, -1], name: '戶外郵筒' },
+  obboard: { spot: [-19.3, 13.0], f: [-1, 0], name: '每日戰報公告欄' },
+  obscreen: { spot: [19.3, 13.0], f: [1, 0], name: '本週猜盤總榜' },
+  ofountain: { spot: [-21.6, 20.4], f: [-1, 0], name: '跨年釣魚區' },
+  omail: { spot: [15.5, 8.0], f: [0, -1], name: '戶外郵筒' },
   ogate: { spot: [0, 13.5], f: [0, -1], name: '戶外廣場' },
   ogate_in: { spot: [0, 4.5], f: [0, -1], name: '走進大樓' },
   ogate_out: { spot: [0, 4.5], f: [0, 1], name: '走回戶外' },
@@ -168,8 +168,9 @@ export function isNearDoor(p) {
 
 export function clampOutdoorAvatar(p) {
   // 外圍
-  p.x = Math.max(-36, Math.min(36, p.x));
-  p.z = Math.max(-36, Math.min(33, p.z));
+  // 開放廣場：前方外擴到 z=48、左右到 ±40（對齊擴大後的廣場地面）
+  p.x = Math.max(-40, Math.min(40, p.x));
+  p.z = Math.max(-36, Math.min(48, p.z));
   const door = Math.abs(p.x) <= 1.7 && p.z > -3.2 && p.z < 3.8;
   // 大樓第一層腳印（門廊除外）
   const inFoot = Math.abs(p.x) < 9.55 && p.z < 0.35 && p.z > -16.75;
@@ -472,9 +473,8 @@ export function installOutdoor(ctx) {
   cyl(1.85, 1.85, .16, 24, mats.gold, 0, .28, 0, ftn);
   const pond = new THREE.Mesh(keep(new THREE.CircleGeometry(1.7, 24)), mats.water);
   pond.rotation.x = -Math.PI / 2; pond.position.y = .32; ftn.add(pond);
-  cyl(.22, .28, .9, 12, mats.stone, 0, .7, 0, ftn);
-  cyl(.55, .55, .08, 16, goldG, 0, 1.12, 0, ftn);
-  const ftnSign = textTex(['噴泉心法', '生存課三張・已開啟'], { w: 1024, h: 320, size: 96, color: '#ffe3a0', border: '#3ef2ff' });
+  // 噴泉中央立柱拿掉，改成可釣魚的水池
+  const ftnSign = textTex(['跨年釣魚區', '走近水池・拋竿釣魚'], { w: 1024, h: 320, size: 96, color: '#ffe3a0', border: '#3ef2ff' });
   plane(2.6, .8, ftnSign, 0, 2.25, 0.55, ftn);
   hit('ofountain', OUT_POS.fountain.x, 1.2, OUT_POS.fountain.z, 4.2, 3.2, 4.2);
 
@@ -538,7 +538,7 @@ export function installOutdoor(ctx) {
     low = !!lowMotion || t === 'low';
     const c = fxCounts(low ? 'low' : t);
     fw.mesh.visible = !low && fwOn && c.firework > 0;
-    spray.mesh.visible = !low && c.spray > 0;
+    spray.mesh.visible = false; // 噴泉已改成釣魚水池，不再噴水
     snow.mesh.visible = !low && mood === 'close' && c.snow > 0;
     const starN = c.stars;
     if (ctx.starPoints && ctx.starPoints.geometry) {

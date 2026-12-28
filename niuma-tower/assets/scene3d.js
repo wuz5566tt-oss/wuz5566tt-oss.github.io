@@ -5,10 +5,10 @@ import { STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber, logoStyle } from './bran
 import { itemById } from './shop-catalog.js';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
-import { installBeautyFx } from './beauty-fx.js?v=20261213c';
+import { installBeautyFx } from './beauty-fx.js?v=20261229a';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
-import { installLeisure3D } from './leisure.js?v=20261228b';
-import { installNye2027_3D } from './nye2027.js?v=20261228e';
+import { installLeisure3D } from './leisure.js?v=20261229a';
+import { installNye2027_3D } from './nye2027.js?v=20261229a';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -2177,7 +2177,6 @@ export async function create3D(canvas, hooks) {
       const outs = [
         ['obboard', OUT_POS.board.x, 2.8, OUT_POS.board.z, '每日戰報'],
         ['obscreen', OUT_POS.screen.x, 5.2, OUT_POS.screen.z, '猜盤總榜'],
-        ['ofountain', OUT_POS.fountain.x, 2.4, OUT_POS.fountain.z, '噴泉心法'],
         ['omail', OUT_POS.mail.x, 2.1, OUT_POS.mail.z, '郵筒打卡'],
       ];
       outs.forEach(([id, x, y, z, name]) => {
@@ -2245,21 +2244,36 @@ export async function create3D(canvas, hooks) {
   const pointers = new Map(), held = new Set();
   const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   const pokeCam = () => { orbitIdle = 0; };
+  // 戶外自由縮放：可拉近看寵物／咖啡／角色，也可拉遠看整個開放廣場
+  const OUT_DIST_MIN = 4.6, OUT_DIST_MAX = 36;
   function clampOrbit() {
-    orbitDist = Math.max(ORBIT_DIST_MIN, Math.min(ORBIT_DIST_MAX, orbitDist));
-    orbitPitch = Math.max(ORBIT_PITCH_MIN, Math.min(ORBIT_PITCH_MAX, orbitPitch));
+    const outNow = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
+    if (outNow) {
+      orbitDist = Math.max(OUT_DIST_MIN, Math.min(OUT_DIST_MAX, orbitDist));
+      orbitPitch = Math.max(-0.12, Math.min(1.25, orbitPitch));
+    } else {
+      orbitDist = Math.max(ORBIT_DIST_MIN, Math.min(ORBIT_DIST_MAX, orbitDist));
+      orbitPitch = Math.max(ORBIT_PITCH_MIN, Math.min(ORBIT_PITCH_MAX, orbitPitch));
+    }
   }
+  // 戶外旋轉慣性（放開手指後順勢滑行再停下）
+  let yawVel = 0, pitchVel = 0, lastMoveMs = 0, lastDragMs = 0;
+  const isOutNow = () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
   function clampCamInside(v) {
     const out = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
     if (out) {
-      v.x = Math.max(-48, Math.min(48, v.x));
-      v.z = Math.max(-48, Math.min(48, v.z));
-      v.y = Math.max(1.8, Math.min(28, v.y));
-      // 鏡頭不要進大樓殼
+      v.x = Math.max(-96, Math.min(96, v.x));
+      v.z = Math.max(-96, Math.min(96, v.z));
+      v.y = Math.max(1.8, Math.min(44, v.y));
+      // 鏡頭不要進大樓殼：推進最近的外牆面，環繞時沿著牆滑過去，不會突然跳到另一側
       const door = Math.abs(v.x) <= 2.4 && v.z > -3 && v.z < 4;
       if (!door && Math.abs(v.x) < 9.2 && v.z < 0.2 && v.z > -16.5 && v.y < 6.6) {
-        if (v.z > -8.2) v.z = 1.2;
-        else v.z = -17.2;
+        const dFront = 0.2 - v.z, dBack = v.z + 16.5, dLeft = v.x + 9.2, dRight = 9.2 - v.x;
+        const m = Math.min(dFront, dBack, dLeft, dRight);
+        if (m === dFront) v.z = 1.3;
+        else if (m === dBack) v.z = -17.3;
+        else if (m === dLeft) v.x = -9.9;
+        else v.x = 9.9;
       }
       return v;
     }
@@ -2268,16 +2282,118 @@ export async function create3D(canvas, hooks) {
     v.y = Math.max(1.55, Math.min(CAM_Y_MAX, v.y));
     return v;
   }
+  // 戶外鏡頭防穿模：鏡頭與角色之間若有看板／樹／柱子／大樓，就把鏡頭沿視線拉近到障礙物前方；
+  // 大樓正面（含門廊柱）前方保留一段距離，環繞到角色背後時鏡頭不會被推進牆或柱子裡。
+  const camRay = new THREE.Raycaster();
+  const camDir = new THREE.Vector3(), camFrom = new THREE.Vector3();
+  const camFrom2 = new THREE.Vector3(), camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), camUp0 = new THREE.Vector3(0, 1, 0);
+  const CAM_OFFS = [[0, 0], [0.9, 0], [-0.9, 0], [0, 0.7], [0, -0.7], [0.65, 0.5], [-0.65, 0.5], [0.65, -0.5], [-0.65, -0.5]];
+  const camHitOk = (o) => {
+    if (o.isPoints || o.isSprite || o.isLine || o.isLineSegments) return false;
+    let q = o;
+    while (q) { if (!q.visible) return false; if (q === avatar) return false; q = q.parent; }
+    if (o.name === 'nye2027SkyDome') return false;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m) return false;
+    if (m.transparent && m.opacity < 0.6) return false;
+    if (m.depthWrite === false) return false;
+    return true;
+  };
+  // 會在鏡頭旁邊造成黑片的高物件（世界座標 AABB）：週榜看板、公告欄、兩側金色柱燈座
+  let tallOccluders = null;
+  function nearTallOccluder(v) {
+    if (!tallOccluders) {
+      tallOccluders = [];
+      scene.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh) return;
+        let q = o, inScreen = false, inBoard = false; while (q) { if (q.name === 'obscreen') inScreen = true; if (q.name === 'obboard') inBoard = true; q = q.parent; }
+        if (!inScreen && !inBoard) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+        tallOccluders.push(bb);
+      });
+      // 合併成每個物件一個框
+      const merged = [];
+      for (const bb of tallOccluders) {
+        const cx = (bb.min.x + bb.max.x) / 2;
+        const m = merged.find(b => Math.abs((b.min.x + b.max.x) / 2 - cx) < 3);
+        if (m) m.union(bb); else merged.push(bb.clone());
+      }
+      tallOccluders = merged;
+    }
+    for (const bb of tallOccluders) {
+      if (v.y > bb.max.y + 1.2) continue;
+      const cx = Math.max(bb.min.x, Math.min(bb.max.x, v.x));
+      const cz = Math.max(bb.min.z, Math.min(bb.max.z, v.z));
+      const dist = Math.hypot(v.x - cx, v.z - cz);
+      if (dist < 4.2) return true;
+    }
+    return false;
+  }
+  function resolveOutdoorCam(v) {
+    clampCamInside(v);
+    // 大樓與門廊：鏡頭不得進入 z < 5.0 且 |x| < 13.6 的範圍（門廊柱在 z≈3.2–3.7）
+    if (v.z < 5.0 && Math.abs(v.x) < 13.6 && v.y < 22) v.z = 5.0;
+    camFrom.set(avatar.position.x, 1.7, avatar.position.z);
+    camDir.copy(v).sub(camFrom);
+    const len = camDir.length();
+    if (len < 0.5) return v;
+    camDir.multiplyScalar(1 / len);
+    // 中央一條＋鏡頭四周的平行射線（鏡頭有體積，旁邊的箱子／看板邊緣也要避開）
+    camRight.crossVectors(camDir, camUp0).normalize();
+    if (camRight.lengthSq() < 0.5) camRight.set(1, 0, 0);
+    camUp.crossVectors(camRight, camDir).normalize();
+    // 戶外自由視角：裝飾物／看板／樹／燈串／特效都不推鏡頭，只保留離地高度與大樓外牆限制，360° 環繞與縮放不被拉近或穿進黑牆
+    if (false) {
+    camRay.near = 0.6; camRay.far = len + 0.35;
+    camRay.camera = camera;
+    let best = Infinity;
+    for (const [ox, oy] of CAM_OFFS) {
+      camFrom2.copy(camFrom).addScaledVector(camRight, ox).addScaledVector(camUp, oy);
+      camRay.set(camFrom2, camDir);
+      const hits = camRay.intersectObjects(scene.children, true);
+      for (const h of hits) {
+        if (!camHitOk(h.object)) continue;
+        if (h.distance < best) best = h.distance;
+        break;
+      }
+    }
+    if (best < Infinity) {
+      const d = Math.max(2.6, best - 0.9);
+      if (d < len) v.copy(camFrom).addScaledVector(camDir, d);
+    }
+    }
+    // 側邊擦過：鏡頭沒被擋住，但旁邊的高看板／柱子離鏡頭太近，會在畫面邊緣糊成一整片黑。
+    // 沿視線往角色方向拉近，直到鏡頭離這些物件夠遠。
+    {
+      const ax = avatar.position.x, az = avatar.position.z;
+      let guard = 0;
+      while (false && guard++ < 24 && nearTallOccluder(v)) {
+        const dx = v.x - ax, dz = v.z - az;
+        const hz2 = Math.hypot(dx, dz);
+        if (hz2 < 3.0) break;
+        const f = (hz2 - 0.5) / hz2;
+        v.x = ax + dx * f; v.z = az + dz * f;
+        v.y = 1.7 + (v.y - 1.7) * f;
+      }
+    }
+    if (v.z < 5.0 && Math.abs(v.x) < 13.6 && v.y < 22) v.z = 5.0;
+    v.y = Math.max(1.8, v.y);
+    return v;
+  }
   function playCam() {
     clampOrbit();
     const out = floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow);
     const narrow = innerWidth < 900;
-    const dist = out ? Math.max(orbitDist, Math.min(18, orbitDist + (narrow ? 4 : 3))) : orbitDist;
+    const dist = orbitDist; // 戶外直接使用使用者縮放距離，不再壓縮範圍
     const hz = Math.cos(orbitPitch) * dist;
     const y = Math.max(out ? 2.2 : 1.55, 1.15 + Math.sin(orbitPitch) * dist);
     camPosT.set(avatar.position.x + Math.sin(orbitYaw) * hz, y, avatar.position.z + Math.cos(orbitYaw) * hz);
-    clampCamInside(camPosT);
-    camLookT.set(avatar.position.x, out ? 1.6 : 1.25, avatar.position.z);
+    if (out) resolveOutdoorCam(camPosT); else clampCamInside(camPosT);
+    let lookY = out ? 1.6 : 1.25;
+    // 戶外壓低鏡頭時把視線往上抬，方便抬頭看天空煙火與 101
+    if (out && orbitPitch < 0.34) lookY = 1.6 + (0.34 - orbitPitch) * 17;
+    camLookT.set(avatar.position.x, lookY, avatar.position.z);
     camera.fov = fovFor(); camera.updateProjectionMatrix();
     camK = orbitDragging ? 10 : 3.3;
   }
@@ -2377,7 +2493,8 @@ export async function create3D(canvas, hooks) {
       if (mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle') return null;
       if (playerSitting) standUp();
       const out = kind === 'out' || kind === 'min' || kind === 'far';
-      orbitDist = out ? ORBIT_DIST_MAX : ORBIT_DIST_MIN;
+      const outNowZ = isOutNow();
+      orbitDist = out ? (outNowZ ? OUT_DIST_MAX : ORBIT_DIST_MAX) : (outNowZ ? OUT_DIST_MIN : ORBIT_DIST_MIN);
       orbitPitch = out ? 0.85 : 0.48;
       clampOrbit();
       if (mode === 'zone' || mode === 'sit' || mode === 'hold') mode = 'follow';
@@ -2387,7 +2504,7 @@ export async function create3D(canvas, hooks) {
       return api.orbitRange();
     },
     orbitRange() {
-      return { min: ORBIT_DIST_MIN, max: ORBIT_DIST_MAX, dist: +orbitDist.toFixed(3), pitch: +orbitPitch.toFixed(3),
+      return { min: isOutNow() ? OUT_DIST_MIN : ORBIT_DIST_MIN, max: isOutNow() ? OUT_DIST_MAX : ORBIT_DIST_MAX, dist: +orbitDist.toFixed(3), pitch: +orbitPitch.toFixed(3),
         cam: { x: +camPos.x.toFixed(3), y: +camPos.y.toFixed(3), z: +camPos.z.toFixed(3) } };
     },
     sitAtDesk, standUp,
@@ -2433,7 +2550,7 @@ export async function create3D(canvas, hooks) {
       if (hooks.outfit) applyOutfit(hooks.outfit());
       orbitYaw = 0;
       const narrow = innerWidth < 900;
-      orbitPitch = narrow ? 0.48 : 0.45; orbitDist = narrow ? 16 : 10;
+      orbitPitch = narrow ? 0.50 : 0.46; orbitDist = narrow ? 17 : 14;
       mode = 'follow'; camK = 2.4;
       playCam(); camPos.copy(camPosT); camLook.copy(camLookT);
       camera.fov = fovFor(); camera.updateProjectionMatrix();
@@ -2760,6 +2877,8 @@ export async function create3D(canvas, hooks) {
     if (e.target.closest && e.target.closest('#joy,#zonePrompt,#panel,#dock,#hud,#bakTip')) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     downAt = [e.clientX, e.clientY]; didDrag = false;
+    yawVel = 0; pitchVel = 0; lastMoveMs = performance.now();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
     }
@@ -2770,17 +2889,38 @@ export async function create3D(canvas, hooks) {
     if (mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle') return;
     if (pointers.size === 2 && pinch0) {
       const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-      orbitDist = Math.max(ORBIT_DIST_MIN, Math.min(ORBIT_DIST_MAX, orbitDist * (pinch0 / Math.max(20, d)))); pinch0 = d; didDrag = true; pokeCam(); if (mode === 'zone') mode = 'follow'; if (mode === 'sit') standUp(); return;
+      { const o = isOutNow(); orbitDist = Math.max(o ? OUT_DIST_MIN : ORBIT_DIST_MIN, Math.min(o ? OUT_DIST_MAX : ORBIT_DIST_MAX, orbitDist * (pinch0 / Math.max(20, d)))); } pinch0 = d; didDrag = true; pokeCam(); if (mode === 'zone') mode = 'follow'; if (mode === 'sit') standUp(); return;
     }
     const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
     if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 8) {
       didDrag = true; orbitDragging = true; pokeCam();
-      orbitYaw -= dx * 0.0055; orbitPitch = Math.max(0.16, Math.min(1.15, orbitPitch + dy * 0.004));
+      const outDrag = isOutNow();
+      const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      const yawK = outDrag ? (touch ? 0.0135 : 0.0095) : 0.0055;
+      const pitchK = outDrag ? (touch ? 0.0085 : 0.006) : 0.004;
+      const dYaw = -dx * yawK;
+      orbitYaw += dYaw;
+      const pBefore = orbitPitch;
+      if (outDrag) orbitPitch = Math.max(-0.12, Math.min(1.25, orbitPitch + dy * pitchK));
+      else orbitPitch = Math.max(0.16, Math.min(1.15, orbitPitch + dy * 0.004));
+      if (outDrag) {
+        const nowMs = performance.now();
+        const dtm = Math.max(0.008, (nowMs - lastMoveMs) / 1000);
+        lastMoveMs = nowMs; lastDragMs = nowMs;
+        yawVel = yawVel * 0.55 + (dYaw / dtm) * 0.45;
+        pitchVel = pitchVel * 0.55 + ((orbitPitch - pBefore) / dtm) * 0.45;
+      }
       if (mode === 'zone') mode = 'follow';
     }
   };
   const onUp = e => {
     pointers.delete(e.pointerId); orbitDragging = pointers.size > 0; if (pointers.size < 2) pinch0 = 0;
+    if (!orbitDragging) {
+      // 停住超過 90ms 才放開＝不要慣性；快速甩動才滑行
+      if (performance.now() - lastDragMs > 90) { yawVel = 0; pitchVel = 0; }
+      yawVel = Math.max(-7, Math.min(7, yawVel));
+      pitchVel = Math.max(-2.5, Math.min(2.5, pitchVel));
+    }
     if (e.type !== 'pointerup' && e.type !== 'pointercancel') return;
     if (!downAt) return;
     const tap = !didDrag && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) <= 8;
@@ -2804,10 +2944,23 @@ export async function create3D(canvas, hooks) {
     if (hit) return hit.object.userData.npc ? api.goNpc(hit.object.userData.npc) : api.go(hit.object.userData.zone);
     const fh = ray.intersectObject(fl)[0];
     if (fh) { document.getElementById('panelClose').click(); mode = 'follow'; activeZone = null; walkTargetId = null; const p = clampAvatar(fh.point.clone().setY(0)); walkTo([p], () => overview()); }
+    else if (floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow)) {
+      // 戶外地面不是大廳地板 fl，點地要打在 y=0 平面才能走過去
+      const groundPt = new THREE.Vector3();
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), groundPt)) {
+        const pc = document.getElementById('panelClose'); if (pc) pc.click();
+        mode = 'follow'; activeZone = null; walkTargetId = null;
+        const dest = clampAvatar(groundPt.clone().setY(0));
+        const route = routeOutdoor(avatar.position, dest) || [];
+        const pts = route.map(o => new THREE.Vector3(o.x, 0, o.z));
+        if (!pts.length) pts.push(dest);
+        walkTo(pts);
+      }
+    }
   };
   const onWheel = e => {
     if (mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle') return;
-    e.preventDefault(); orbitDist = Math.max(ORBIT_DIST_MIN, Math.min(ORBIT_DIST_MAX, orbitDist + e.deltaY * 0.01)); pokeCam(); if (mode === 'zone') mode = 'follow'; if (mode === 'sit') standUp();
+    e.preventDefault(); { const o = isOutNow(); orbitDist = Math.max(o ? OUT_DIST_MIN : ORBIT_DIST_MIN, Math.min(o ? OUT_DIST_MAX : ORBIT_DIST_MAX, orbitDist + e.deltaY * (o ? 0.02 : 0.01))); } pokeCam(); if (mode === 'zone') mode = 'follow'; if (mode === 'sit') standUp();
   };
   const onKey = e => {
     if (e.isComposing || e.keyCode === 229) return;
@@ -2817,7 +2970,7 @@ export async function create3D(canvas, hooks) {
     if (e.type === 'keydown') { held.add(k); pokeCam(); e.preventDefault(); } else held.delete(k);
   };
   canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
+  addEventListener('pointermove', onMove);
   addEventListener('pointerup', onUp); addEventListener('pointercancel', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
@@ -3058,8 +3211,17 @@ export async function create3D(canvas, hooks) {
       sitCam();
     } else if (mode === 'follow' || mode === 'overview') {
       if (!panelOpen && !orbitDragging && Math.hypot(steerX, steerY) < .08 && !held.size && !path.length) {
-        orbitIdle += dt; if (orbitIdle > 4) orbitYaw += 0.18 * dt;
+        orbitIdle += dt; if (orbitIdle > 4 && !isOutNow()) orbitYaw += 0.18 * dt;
       } else pokeCam();
+      if (isOutNow() && !orbitDragging && (Math.abs(yawVel) > 0.01 || Math.abs(pitchVel) > 0.01)) {
+        orbitYaw += yawVel * dt;
+        orbitPitch = Math.max(-0.12, Math.min(1.25, orbitPitch + pitchVel * dt));
+        const damp = Math.exp(-dt * 3.2);
+        yawVel *= damp; pitchVel *= damp;
+        if (Math.abs(yawVel) <= 0.01) yawVel = 0;
+        if (Math.abs(pitchVel) <= 0.01) pitchVel = 0;
+        pokeCam();
+      }
       playCam();
     }
     if (typeof leisure3d !== 'undefined' && leisure3d && leisure3d.applyCamera(camPosT, camLookT)) { camK = 10; }

@@ -1299,7 +1299,10 @@ export async function installBeautyFx(ctx) {
   [[-9.2, 13, 3.4], [-13.2, 14.5, 1.6], [13.4, 14.2, 1.8], [9.4, 11.2, 1.4], [9.3, 7.4, 4.6], [-13.8, 10, 6], [-17.9, 2, 5], [16.2, 4, 5.4], [18.1, -8, 6.2], [22.1, 14, 4.4], [14.1, 22, 3.8],
     [-12, 22, 4], [-21.9, 16, 4.4], [-27.9, -4, 5], [26.1, -2, 5], [28, 18, 4.6], [-26, 24, 4.4], [-12.2, 31.5, 5.8], [29.5, 41, 4.2], [-25, 42, 4.6], [0, -6, 11.5]]
     .forEach((c) => v2Avoid.push(c));
+  // 擴大後的廣場地面範圍（湖面挖洞）：荷葉／錦鯉不要長在廣場上
+  const inPlazaGround = (x, z) => (z <= 13 && z >= -57 && Math.abs(x) <= 48) || (z > 13 && z <= 50 && x >= -42 && x <= 42);
   const v2Free = (x, z, pad = 0) => {
+    if (inPlazaGround(x, z)) return false;
     if (z < 3.8 && Math.abs(x) < 12) return false;     // 大樓門口／大廳前
     for (let i = 0; i < v2Avoid.length; i++) { const a = v2Avoid[i]; const dx = x - a[0], dz = z - a[1]; if (dx * dx + dz * dz < (a[2] + pad) * (a[2] + pad)) return false; }
     return true;
@@ -1314,7 +1317,7 @@ export async function installBeautyFx(ctx) {
     const S = 1500;
     const shape = new THREE.Shape([new THREE.Vector2(-S, -S), new THREE.Vector2(S, -S), new THREE.Vector2(S, S), new THREE.Vector2(-S, S)]);
     // ShapeGeometry 在 xy 平面；rotateX(-90°) 後 y → -z
-    const hole = new THREE.Path([[-48, 13], [-26, 13], [-26, 31], [17, 31], [17, 13], [48, 13], [48, -57], [-48, -57]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const hole = new THREE.Path([[-48, 13], [-42, 13], [-42, 50], [42, 50], [42, 13], [48, 13], [48, -57], [-48, -57]].map(([x, y]) => new THREE.Vector2(x, y)));
     shape.holes.push(hole);
     const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position, uvs = [];
@@ -1783,15 +1786,16 @@ export async function installBeautyFx(ctx) {
   }
 
   const heroFlowers = [
-    hibiscus(5.6, 14.8, 0.15, 47.8, 0.25, 'coral', 0.95),
-    hibiscus(5.0, 18.5, 0.2, 44.0, -0.25, 'rose', 0.8),
-    hibiscus(4.4, -12.5, 0.2, 46.0, 0.15, 'coral', 0.85),
-    hibiscus(3.6, 13.2, 0.25, 28.0, -0.3, 'coral', 0.5),
-    hibiscus(3.0, -11.2, 0.2, 26.0, -0.35, 'rose', 0.45),
-    hibiscus(3.2, 10.6, 0.2, 18.5, 0.25, 'coral', 0.4),
-    hibiscus(2.6, 8.2, 0.15, 22.0, 0.5, 'peach', 0.4),
-    hibiscus(3.8, -16.5, 0.15, 48.0, 0.35, 'rose', 0.9),
-    hibiscus(3.0, 20.5, 0.15, 49.0, -0.4, 'peach', 0.85),
+    // 廣場擴大後：巨型朱槿全部退到廣場外緣（|x|>42 或 z>50 的湖面／岸邊），不擋任何區域與走近視線
+    hibiscus(5.6, 30.0, 0.15, 56.5, 0.25, 'coral', 0.95),
+    hibiscus(5.0, 46.5, 0.2, 40.0, -0.25, 'rose', 0.8),
+    hibiscus(4.4, -30.0, 0.2, 56.5, 0.15, 'coral', 0.85),
+    hibiscus(3.6, 46.0, 0.25, 26.0, -0.3, 'coral', 0.5),
+    hibiscus(3.0, -46.0, 0.2, 30.5, -0.35, 'rose', 0.45),
+    hibiscus(3.2, 46.5, 0.2, 18.0, 0.25, 'coral', 0.4),
+    hibiscus(2.6, -46.5, 0.15, 20.0, 0.5, 'peach', 0.4),
+    hibiscus(3.8, -16.0, 0.15, 57.0, 0.35, 'rose', 0.9),
+    hibiscus(3.0, 14.0, 0.15, 58.0, -0.4, 'peach', 0.85),
   ];
 
   /* 花圃：instanced 杯狀小花＋綠叢底，一次繪製 */
@@ -1807,12 +1811,12 @@ export async function installBeautyFx(ctx) {
     }
   }
   const bedN = high ? 110 : mid ? 55 : 30;
-  flowerBed(12, 28, bedN, 4.0, 0.85);
-  flowerBed(-12, 28, bedN, 4.0, 0.85);
+  flowerBed(35, 30, bedN, 4.0, 0.85);
+  flowerBed(-35, 30, bedN, 4.0, 0.85);
   flowerBed(12, 8, Math.round(bedN * 0.7), 3.5, 0.95);
   flowerBed(-11, 8, Math.round(bedN * 0.7), 3.5, 0.95);
-  flowerBed(10, 36, Math.round(bedN * 0.68), 4.2, 0.9);
-  flowerBed(-10, 36, Math.round(bedN * 0.68), 4.2, 0.9);
+  flowerBed(35, 42, Math.round(bedN * 0.68), 4.2, 0.9);
+  flowerBed(-35, 42, Math.round(bedN * 0.68), 4.2, 0.9);
   flowerBed(16, -4, Math.round(bedN * 0.5), 4.0, 1.15);
   flowerBed(-16, -6, Math.round(bedN * 0.5), 4.0, 1.15);
   {
@@ -1904,11 +1908,11 @@ export async function installBeautyFx(ctx) {
   const treeList = [
     [-14, 10, 2.4, 'pink'], [-18, 2, 2.1, 'white'], [16, 4, 2.2, 'coral'],
     [18, -8, 2.6, 'pink'], [-16, -12, 2.3, 'white'], [-22, 16, 1.8, 'coral'],
-    [22, 14, 1.7, 'pink'], [14, 22, 1.5, 'white'], [-12, 22, 1.6, 'pink'],
+    [22, 14, 1.7, 'pink'], [14, 22, 1.5, 'white'], [-37.5, 33.0, 1.6, 'pink'], // 釣魚區走近視線：櫻花移到左外緣
     [-28, -4, 2.0, 'coral'], [26, -2, 2.1, 'pink'], [8, -22, 2.4, 'white'],
     [-8, -24, 2.2, 'pink'], [-36, -8, 2.6, 'pink'], [40, -6, 2.8, 'white'],
     [-30, -28, 2.4, 'coral'], [32, -26, 2.5, 'pink'], [20, -36, 2.2, 'white'],
-    [-18, -34, 2.3, 'coral'], [28, 18, 1.9, 'white'], [-26, 24, 1.7, 'pink'],
+    [-18, -34, 2.3, 'coral'], [28, 18, 1.9, 'white'], [-37.0, 22.0, 1.7, 'pink'], // 釣魚區左側櫻花外移
   ];
   treeList.forEach(([x, z, sc, pal]) => addTree(x, z, sc, pal, 0));
   addTree(-12.2, 31.5, 2.4, 'pink', 0.42);

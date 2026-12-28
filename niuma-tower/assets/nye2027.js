@@ -438,7 +438,7 @@ export function installNye2027_3D(ctx) {
   });
   const pondShimmer = new T.Mesh(new T.CircleGeometry(1.68, 24), pondShimmerMat);
   pondShimmer.rotation.x = -Math.PI / 2;
-  pondShimmer.position.set(-9.2, 0.34, 13.0);
+  pondShimmer.position.set(-24.0, 0.34, 20.0);
   outdoorRoot.add(pondShimmer);
 
   /* 4) 水池畔「2027 祈福天燈台」 */
@@ -505,9 +505,9 @@ export function installNye2027_3D(ctx) {
 
   /* 6) 廣場「董事長 LEO易凡 × S.T.A.R 史塔學院」實績燈箱（3 座） */
   const lbDefs = [
-    { x: -3.8, z: 17.5, ry: 0.36, kicker: "CHAIRMAN LEO 易凡", title: "13 年全職交易", lines: ["經歷三次牛熊轉換", "先學會在市場活下來", "重視結構・風控・紀律"] },
-    { x: 3.8, z: 17.5, ry: -0.36, kicker: "S.T.A.R 史塔學院", title: "實戰陪跑理念", lines: ["系統化布局邏輯訓練", "公開透明・不喊單", "耶誕禮物永久實體培訓受訓折抵"] },
-    { x: 5.2, z: 9.2, ry: -0.45, kicker: "2027 跨年限定福利", title: "免費領交易觀察模型", lines: ["加入官方 LINE 好友", "私訊關鍵字「成長」", "了解學院與拜師之路"] },
+    { x: -33.0, z: 12.0, ry: 0.55, kicker: "CHAIRMAN LEO 易凡", title: "13 年全職交易", lines: ["經歷三次牛熊轉換", "先學會在市場活下來", "重視結構・風控・紀律"] },
+    { x: 33.0, z: 12.0, ry: -0.55, kicker: "S.T.A.R 史塔學院", title: "實戰陪跑理念", lines: ["系統化布局邏輯訓練", "公開透明・不喊單", "耶誕禮物永久實體培訓受訓折抵"] },
+    { x: 8.6, z: 7.6, ry: -0.45, kicker: "2027 跨年限定福利", title: "免費領交易觀察模型", lines: ["加入官方 LINE 好友", "私訊關鍵字「成長」", "了解學院與拜師之路"] },
   ];
   lbDefs.forEach((d) => {
     const g = new T.Group();
@@ -1183,6 +1183,15 @@ export function installNye2027_3D(ctx) {
     audio3d.playFirework(!!grand, { rise: 0 });
   };
   const pet3d = installPet2027_3D({ THREE: T, scene, avatar, camera, renderer, pickMeshes, glowTex });
+  // 戶外深夜會壓暗全場燈光並拿掉環境光，角色會變成黑影。補一盞跟著角色的暖光，讓戶外仍看得到臉和衣服。
+  const playerFill = new T.PointLight(0xffe4c4, 5.2, 6.2, 1.15);
+  playerFill.name = "nyePlayerFill";
+  playerFill.position.set(0.35, 2.15, 1.35);
+  avatar.add(playerFill);
+  const playerRim = new T.PointLight(0xcfe0ff, 1.6, 4.2, 1.4);
+  playerRim.name = "nyePlayerFill";
+  playerRim.position.set(-0.7, 1.8, -0.9);
+  avatar.add(playerRim);
   const syncPetVisual = pet3d.syncPetVisual;
   const celebratePet = () => pet3d.triggerAction("tap");
 
@@ -1210,7 +1219,7 @@ export function installNye2027_3D(ctx) {
       if (o.isSprite && o.parent && o.parent.name === "beautyDressing" && o.scale.x > 20) nightSaved.clouds.push(o);
       if (o.isMesh && o.parent && o.parent.name === "beautyDressing" && o.geometry && o.geometry.type === "PlaneGeometry" && o.position.y > 8) nightSaved.clouds.push(o);
       if (o.isLight) {
-        let par = o.parent, petLight = o.name === "nyePetFill";
+        let par = o.parent, petLight = o.name === "nyePetFill" || o.name === "nyePlayerFill";
         while (par && !petLight) { if (par.name === "nye2027PetGroup") petLight = true; par = par.parent; }
         if (petLight) nightSaved.lights[nightSaved.lights.length - 1].pet = true;
       }
@@ -1235,7 +1244,7 @@ export function installNye2027_3D(ctx) {
     if (on) {
       if (scene.environment) scene.environment = null;
       nightSaved.lights.forEach((s) => {
-        if (s.pet) { s.L.intensity = Math.max(s.i, 2.4); return; }
+        if (s.pet) { s.L.intensity = s.L.name === "nyePlayerFill" ? Math.max(s.i, 4.2) : Math.max(s.i, 2.4); return; }
         s.L.intensity = s.i * 0.46;
         if (s.L.color) s.L.color.setHex(0x7f98cc);
       });
@@ -1551,7 +1560,7 @@ export function installNye2027_3D(ctx) {
     if (night) {
       skyDome.position.copy(camera.position);
       if (out) {
-        camera.lookAt(0, 6.4, -8);
+        // 不再強制看向大樓中心：保留玩家自由 360 度環繞視角（否則左右外圍區域會被擠出畫面、滑動像卡住）
         camera.fov = innerWidth < 900 ? 86 : 72;
         camera.updateProjectionMatrix();
         if (t101.visible) {

@@ -209,6 +209,7 @@ export function installLeisure3D(ctx) {
   const root = new T.Group();
   root.name = 'leisure3dRoot';
   streetClassic.add(root);
+  window.__dbgScene = { camera, scene, avatar, renderer };
 
   const pickMeshes = [];
   const registerHit = (id, x, y, z, w, h, d) => {
@@ -225,7 +226,7 @@ export function installLeisure3D(ctx) {
 
   /* (A) 廣場原木暖金長椅 (6.2, 0, 14.5) */
   const bench = new T.Group();
-  bench.position.set(6.2, 0, 14.5);
+  bench.position.set(-15.5, 0, 6.5);
   bench.rotation.y = -0.35;
   const woodMat = new T.MeshStandardMaterial({ color: 0xc99662, roughness: 0.65, metalness: 0.08 });
   const goldMat = new T.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.35, metalness: 0.85 });
@@ -240,11 +241,11 @@ export function installLeisure3D(ctx) {
     arm.position.set(lx, 0.68, -0.02); bench.add(arm);
   });
   root.add(bench);
-  registerHit('bench', 6.2, 0.7, 14.5, 2.8, 1.6, 1.6);
+  registerHit('bench', -15.5, 0.7, 6.5, 2.8, 1.6, 1.6);
 
   /* (B) 廣場可愛程序化橘白小貓 (-4.8, 0, 14.2) */
   const cat = new T.Group();
-  cat.position.set(-4.8, 0, 14.2);
+  cat.position.set(-6.2, 0, 8.6);
   cat.rotation.y = 0.55;
   const catOrange = new T.MeshStandardMaterial({ color: 0xefa156, roughness: 0.75 });
   const catCream = new T.MeshStandardMaterial({ color: 0xfff3df, roughness: 0.75 });
@@ -269,7 +270,7 @@ export function installLeisure3D(ctx) {
   const catTail = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 0.48, 8), catOrange);
   catTail.position.set(0, 0.42, -0.34); catTail.rotation.x = -0.65; cat.add(catTail);
   root.add(cat);
-  registerHit('cat', -4.8, 0.45, 14.2, 1.5, 1.3, 1.5);
+  registerHit('cat', -6.2, 0.45, 8.6, 1.5, 1.3, 1.5);
 
   /* (C) 櫻花樹點擊感應區（前左櫻花 [-14, 10] 與前右櫻花 [14, 22]） */
   registerHit('sakura', -14, 3.2, 10, 5.2, 6.4, 5.2);
@@ -284,7 +285,7 @@ export function installLeisure3D(ctx) {
         new T.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.85, side: T.DoubleSide })
       );
       m.rotation.x = -Math.PI / 2;
-      m.position.set(-9.2, 0.37, 13.0);
+      m.position.set(-24.0, 0.37, 20.0);
       m.userData = { age: -i * 0.25, max: 1.5 };
       root.add(m);
       ripples.push(m);
@@ -330,7 +331,7 @@ export function installLeisure3D(ctx) {
         new T.SphereGeometry(0.075, 8, 6),
         new T.MeshBasicMaterial({ color: i % 2 ? 0xff7aa2 : 0xffd166, transparent: true, opacity: 0.95 })
       );
-      m.position.set(-4.8 + (Math.random() - 0.5) * 0.6, 0.85 + Math.random() * 0.2, 14.2 + (Math.random() - 0.5) * 0.6);
+      m.position.set(-6.2 + (Math.random() - 0.5) * 0.6, 0.85 + Math.random() * 0.2, 8.6 + (Math.random() - 0.5) * 0.6);
       m.userData = { vy: 0.9 + Math.random() * 0.6, life: 1.4 + Math.random() * 0.4 };
       root.add(m);
       hearts.push(m);
@@ -399,7 +400,7 @@ export function installLeisure3D(ctx) {
 
   function enterBenchOrbit() {
     if (!savedAvatarPos) savedAvatarPos = { x: avatar.position.x, z: avatar.position.z, ry: avatar.rotation.y };
-    avatar.position.set(6.2, 0, 14.55);
+    avatar.position.set(-15.5, 0, 6.55);
     avatar.rotation.y = -0.35;
     benchOrbitOn = true;
     benchOrbitAng = 0.4;
@@ -424,7 +425,597 @@ export function installLeisure3D(ctx) {
     }
   }
 
+  /* ---------- 2027 跨年戶外休閒互動區：釣魚區／露天咖啡座（招牌、發光地標、特效動畫） ---------- */
+  const SPOTS = {
+    fish: { x: -24.0, z: 23.15, label: '🎣 跨年釣魚區', sub: '走近或點擊開始釣魚' },
+    cafe: { x: 24.0, z: 22.0, label: '☕ 露天咖啡座', sub: '走近或點擊喝杯咖啡' },
+    bench: { x: -15.5, z: 6.5, label: '🪑 觀景長椅', sub: '坐下看風景' },
+    cat: { x: -6.2, z: 8.6, label: '🐱 廣場小貓', sub: '摸摸牠' },
+  };
+  function labelSprite(title, sub, accent) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 176;
+    const g = c.getContext('2d');
+    g.fillStyle = 'rgba(8, 10, 22, 0.88)';
+    g.strokeStyle = accent;
+    g.lineWidth = 6;
+    const r = 34, x = 8, y = 8, w = 496, h = 160;
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+    g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(255, 232, 170, 0.35)'; g.lineWidth = 2;
+    g.strokeRect(20, 20, 472, 136);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 62px "Noto Serif CJK TC", "PingFang TC", sans-serif';
+    g.fillStyle = '#ffe6a3';
+    g.shadowColor = 'rgba(255, 200, 90, 0.8)'; g.shadowBlur = 14;
+    g.fillText(title, 256, 70);
+    g.shadowBlur = 0;
+    g.font = '500 34px "Noto Serif CJK TC", "PingFang TC", sans-serif';
+    g.fillStyle = '#d9e4ff';
+    g.fillText(sub, 256, 128);
+    const tex = new T.CanvasTexture(c);
+    tex.colorSpace = T.SRGBColorSpace;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.scale.set(3.4, 1.17, 1);
+    return sp;
+  }
+  const glowRings = [];
+  const spotLabels = [];
+  function glowRing(x, z, color, radius) {
+    const m = new T.Mesh(
+      new T.RingGeometry(radius * 0.82, radius, 48),
+      new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.05, z);
+    root.add(m);
+    const disc = new T.Mesh(
+      new T.CircleGeometry(radius * 0.8, 40),
+      new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.14, side: T.DoubleSide, depthWrite: false })
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, 0.045, z);
+    root.add(disc);
+    glowRings.push(m);
+    return m;
+  }
+  function addLabel(key, y) {
+    const sp = labelSprite(SPOTS[key].label, SPOTS[key].sub, key === 'cafe' ? '#ffcf7a' : '#ffd36b');
+    sp.position.set(SPOTS[key].x, y, SPOTS[key].z);
+    sp.userData.baseY = y;
+    root.add(sp);
+    spotLabels.push(sp);
+    return sp;
+  }
+  const darkWood = new T.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.6 });
+  const goldTrim = new T.MeshStandardMaterial({ color: 0xe0b252, roughness: 0.32, metalness: 0.85 });
+
+  /* 釣魚區：木棧台伸向噴泉水池、釣竿架、水桶、燈籠 */
+  const fishSpot = new T.Group();
+  fishSpot.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
+  const deck = new T.Mesh(new T.BoxGeometry(3.2, 0.16, 1.9), darkWood);
+  deck.position.set(0, 0.12, 0); fishSpot.add(deck);
+  for (let i = -1; i <= 1; i += 2) {
+    const edge = new T.Mesh(new T.BoxGeometry(3.2, 0.05, 0.06), goldTrim);
+    edge.position.set(0, 0.21, i * 0.92); fishSpot.add(edge);
+  }
+  const bucket = new T.Mesh(new T.CylinderGeometry(0.26, 0.2, 0.42, 14), new T.MeshStandardMaterial({ color: 0x2d5f8a, roughness: 0.4, metalness: 0.3 }));
+  bucket.position.set(1.15, 0.41, 0.35); fishSpot.add(bucket);
+  const rodStand = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 2.4, 8), new T.MeshStandardMaterial({ color: 0x3a2a1c }));
+  rodStand.position.set(-1.25, 1.3, 0.55); fishSpot.add(rodStand);
+  const signBoard = new T.Mesh(new T.BoxGeometry(1.3, 0.55, 0.08), new T.MeshStandardMaterial({ color: 0x14101a, roughness: 0.5 }));
+  signBoard.position.set(-1.25, 2.25, 0.55); fishSpot.add(signBoard);
+  const signTrim = new T.Mesh(new T.BoxGeometry(1.4, 0.64, 0.05), goldTrim);
+  signTrim.position.set(-1.25, 2.25, 0.53); fishSpot.add(signTrim);
+  root.add(fishSpot);
+  // 不再另做水池：直接用左側外圍原本的噴泉（-9.2, 13.0）當釣魚水面
+  const FISH_WATER = { x: -24.0, z: 20.0 };
+  glowRing(FISH_WATER.x, FISH_WATER.z, 0x6fd8ff, 2.7);
+  addLabel('fish', 3.9);
+  registerHit('fishspot', SPOTS.fish.x, 1.2, SPOTS.fish.z, 3.6, 2.6, 2.6);
+  registerHit('fishspot', FISH_WATER.x, 0.8, FISH_WATER.z, 4.4, 2.2, 4.4);
+
+  /* 露天咖啡座：圓桌、兩張椅、遮陽傘、暖燈 */
+  const cafe = new T.Group();
+  cafe.position.set(SPOTS.cafe.x, 0, SPOTS.cafe.z);
+  const tableTop = new T.Mesh(new T.CylinderGeometry(0.72, 0.72, 0.08, 24), new T.MeshStandardMaterial({ color: 0xfff4dc, roughness: 0.4, emissive: 0xc9a36a, emissiveIntensity: 0.55 }));
+  tableTop.position.y = 0.86; cafe.add(tableTop);
+  const tableRim = new T.Mesh(new T.TorusGeometry(0.72, 0.025, 8, 32), goldTrim);
+  tableRim.rotation.x = Math.PI / 2; tableRim.position.y = 0.87; cafe.add(tableRim);
+  const tableLeg = new T.Mesh(new T.CylinderGeometry(0.06, 0.09, 0.84, 10), goldTrim);
+  tableLeg.position.y = 0.42; cafe.add(tableLeg);
+  [-1, 1].forEach((sd) => {
+    const seat = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.08, 16), new T.MeshStandardMaterial({ color: 0xc48a52, roughness: 0.55, emissive: 0x6a3e18, emissiveIntensity: 0.35 }));
+    seat.position.set(sd * 1.15, 0.5, 0.25); cafe.add(seat);
+    const leg = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 0.5, 8), goldTrim);
+    leg.position.set(sd * 1.15, 0.25, 0.25); cafe.add(leg);
+    const cb = new T.Mesh(new T.BoxGeometry(0.08, 0.5, 0.5), new T.MeshStandardMaterial({ color: 0xc48a52, roughness: 0.55, emissive: 0x6a3e18, emissiveIntensity: 0.35 }));
+    cb.position.set(sd * 1.42, 0.78, 0.25); cafe.add(cb);
+  });
+  const pole = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 2.9, 8), goldTrim);
+  // 遮陽傘往大樓方向退，避免走近時傘面擋住咖啡桌
+  pole.position.set(0, 1.45, -2.0); cafe.add(pole);
+  const umbrella = new T.Mesh(new T.ConeGeometry(1.75, 0.62, 12, 1, true), new T.MeshStandardMaterial({ color: 0xe2b15a, roughness: 0.45, side: T.DoubleSide, emissive: 0x8a5a18, emissiveIntensity: 0.45 }));
+  umbrella.position.set(0, 2.85, -2.0); cafe.add(umbrella);
+  const umbRim = new T.Mesh(new T.TorusGeometry(1.74, 0.035, 6, 36), goldTrim);
+  umbRim.rotation.x = Math.PI / 2; umbRim.position.set(0, 2.55, -2.0); cafe.add(umbRim);
+  const lamp = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), new T.MeshBasicMaterial({ color: 0xffd98a }));
+  lamp.position.set(0, 2.42, -2.0); cafe.add(lamp);
+  const lampLight = new T.PointLight(0xffc978, 6, 7, 2);
+  lampLight.position.set(0, 2.3, -2.0); cafe.add(lampLight);
+  const tableCup = new T.Mesh(new T.CylinderGeometry(0.1, 0.08, 0.16, 12), new T.MeshStandardMaterial({ color: 0xf8f1e6 }));
+  tableCup.position.set(0.2, 0.98, 0.1); cafe.add(tableCup);
+  cafe.scale.setScalar(1.72);
+  root.add(cafe);
+  glowRing(SPOTS.cafe.x, SPOTS.cafe.z, 0xffc45c, 2.2);
+  addLabel('cafe', 4.25);
+  registerHit('cafe', SPOTS.cafe.x, 1.4, SPOTS.cafe.z, 3.8, 3.0, 3.4);
+
+  glowRing(SPOTS.bench.x, SPOTS.bench.z, 0xffd98a, 1.8);
+  addLabel('bench', 2.7);
+  glowRing(SPOTS.cat.x, SPOTS.cat.z, 0xffb0c8, 1.3);
+  addLabel('cat', 2.2);
+
+  /* 釣魚動畫物件：釣竿、釣線、浮標、水花、跳出的魚、金色閃光 */
+  const rodPivot = new T.Group();
+  rodPivot.visible = false;
+  const rod = new T.Mesh(new T.CylinderGeometry(0.018, 0.04, 2.6, 6), new T.MeshStandardMaterial({ color: 0x2a1d12, roughness: 0.5 }));
+  rod.position.y = 1.3; rodPivot.add(rod);
+  avatar.add(rodPivot);
+  const lineGeo = new T.BufferGeometry();
+  lineGeo.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3));
+  const line = new T.Line(lineGeo, new T.LineBasicMaterial({ color: 0xfff4d0, transparent: true, opacity: 0.85 }));
+  line.visible = false; line.frustumCulled = false;
+  root.add(line);
+  const bobber = new T.Group();
+  const bobTop = new T.Mesh(new T.SphereGeometry(0.11, 10, 8), new T.MeshBasicMaterial({ color: 0xff3b3b }));
+  bobTop.position.y = 0.06; bobber.add(bobTop);
+  const bobBot = new T.Mesh(new T.SphereGeometry(0.11, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff }));
+  bobBot.position.y = -0.05; bobber.add(bobBot);
+  bobber.visible = false;
+  root.add(bobber);
+  const bangCv = document.createElement('canvas');
+  bangCv.width = 128; bangCv.height = 128;
+  {
+    const g = bangCv.getContext('2d');
+    g.font = '900 110px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = 12; g.strokeStyle = '#5a1a00'; g.strokeText('!', 64, 70);
+    g.fillStyle = '#ffd23a'; g.fillText('!', 64, 70);
+  }
+  const bang = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(bangCv), transparent: true, depthWrite: false }));
+  bang.scale.set(0.9, 0.9, 1); bang.visible = false;
+  root.add(bang);
+  const fxBits = [];
+  function burst(x, y, z, n, colors, opt = {}) {
+    for (let i = 0; i < n; i++) {
+      const m = new T.Mesh(
+        new T.SphereGeometry(opt.size || 0.07, 6, 5),
+        new T.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1, depthWrite: false })
+      );
+      const a = Math.random() * Math.PI * 2, sp = (opt.spread || 1.6) * (0.4 + Math.random());
+      m.position.set(x, y, z);
+      m.userData = { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (opt.up || 2.6) * (0.6 + Math.random() * 0.7), life: opt.life || 1.1, max: opt.life || 1.1, grav: opt.grav == null ? 5.5 : opt.grav };
+      root.add(m); fxBits.push(m);
+    }
+  }
+  function rippleAt(x, z, color = 0xbfefff) {
+    for (let i = 0; i < 2; i++) {
+      const m = new T.Mesh(new T.RingGeometry(0.12, 0.2, 28), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.37, z);
+      m.userData = { age: -i * 0.22, max: 1.3 };
+      root.add(m); ripples.push(m);
+    }
+  }
+  const jumpFish = new T.Group();
+  const fishBody = new T.Mesh(new T.SphereGeometry(0.26, 12, 8), new T.MeshStandardMaterial({ color: 0xffb13b, metalness: 0.6, roughness: 0.3, emissive: 0x6a3a00 }));
+  fishBody.scale.set(0.7, 0.8, 1.6); jumpFish.add(fishBody);
+  const fishTail = new T.Mesh(new T.ConeGeometry(0.2, 0.32, 4), new T.MeshStandardMaterial({ color: 0xff8a2a, metalness: 0.5, roughness: 0.35 }));
+  fishTail.rotation.x = -Math.PI / 2; fishTail.position.z = -0.5; jumpFish.add(fishTail);
+  jumpFish.visible = false;
+  root.add(jumpFish);
+  const goldFlash = new T.Sprite(new T.SpriteMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,220,130,0.8)'); gr.addColorStop(1, 'rgba(255,190,60,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    goldFlash.material.map = new T.CanvasTexture(c);
+  }
+  root.add(goldFlash);
+
+  const WATER_Y = 0.36;
+  const fishAnim = { phase: 'idle', t: 0, target: new T.Vector3(-5.4, WATER_Y, 7.2), biteT: 0, jumpT: 0, flashT: 0, castFrom: new T.Vector3() };
+  const _tip = new T.Vector3();
+  function rodTip() {
+    rodPivot.updateWorldMatrix(true, false);
+    _tip.set(0, 2.6, 0).applyMatrix4(rodPivot.matrixWorld);
+    return _tip;
+  }
+  function updateLine(tip, end) {
+    const arr = line.geometry.attributes.position.array;
+    arr[0] = tip.x; arr[1] = tip.y; arr[2] = tip.z;
+    arr[3] = end.x; arr[4] = end.y; arr[5] = end.z;
+    line.geometry.attributes.position.needsUpdate = true;
+  }
+  function startFishing() {
+    avatar.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
+    avatar.rotation.y = Math.PI; // 面向北側的釣魚水池（原噴泉）
+    rodPivot.visible = true;
+    rodPivot.position.set(0.32, 0.9, 0.1);
+    fishAnim.phase = 'cast'; fishAnim.t = 0;
+    fishAnim.target.set(FISH_WATER.x + (Math.random() - 0.5) * 0.8, WATER_Y, FISH_WATER.z + (Math.random() - 0.5) * 0.6);
+    bobber.visible = false; line.visible = false; bang.visible = false;
+  }
+  function stopFishing() {
+    fishAnim.phase = 'idle';
+    rodPivot.visible = false; line.visible = false; bobber.visible = false; bang.visible = false; jumpFish.visible = false;
+  }
+  function fishBite() {
+    if (fishAnim.phase === 'idle' || fishAnim.phase === 'cast') return;
+    fishAnim.phase = 'bite'; fishAnim.t = 0;
+    bang.visible = true;
+    burst(bobber.position.x, WATER_Y + 0.05, bobber.position.z, 22, [0xdff6ff, 0x9fe0ff, 0xffffff], { up: 3.2, spread: 1.4 });
+    rippleAt(bobber.position.x, bobber.position.z);
+  }
+  function fishCatch(perfect) {
+    if (fishAnim.phase === 'idle') return;
+    fishAnim.phase = 'catch'; fishAnim.t = 0; fishAnim.jumpT = 0;
+    bang.visible = false;
+    jumpFish.visible = true;
+    jumpFish.position.set(bobber.position.x, WATER_Y, bobber.position.z);
+    burst(bobber.position.x, WATER_Y + 0.05, bobber.position.z, 30, [0xdff6ff, 0x9fe0ff, 0xffffff], { up: 3.8, spread: 1.8 });
+    rippleAt(bobber.position.x, bobber.position.z, perfect ? 0xffe08a : 0xbfefff);
+    if (perfect) {
+      fishAnim.flashT = 0.9;
+      goldFlash.position.set(bobber.position.x, 1.6, bobber.position.z);
+      burst(bobber.position.x, 1.4, bobber.position.z, 26, [0xffe08a, 0xfff6cf, 0xffc23a], { up: 2.4, spread: 2.2, grav: 1.2, life: 1.4, size: 0.06 });
+    }
+  }
+  function fishMiss() {
+    if (fishAnim.phase === 'idle') return;
+    bang.visible = false;
+    burst(bobber.position.x, WATER_Y + 0.05, bobber.position.z, 10, [0xdff6ff, 0xffffff], { up: 1.8, spread: 0.9 });
+    rippleAt(bobber.position.x, bobber.position.z);
+    fishAnim.phase = 'wait'; fishAnim.t = 0; fishAnim.biteT = 1.2 + Math.random();
+  }
+
+  /* 咖啡蒸汽粒子 */
+  const steam = [];
+  let steamAcc = 0;
+  let coffeeShowT = 0;
+  const steamTex = (() => {
+    const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 1, 16, 16, 15);
+    gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+    return new T.CanvasTexture(c);
+  })();
+  function spawnSteam(x, y, z) {
+    const m = new T.Sprite(new T.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0.55, depthWrite: false }));
+    m.position.set(x + (Math.random() - 0.5) * 0.06, y, z + (Math.random() - 0.5) * 0.06);
+    m.scale.setScalar(0.12);
+    m.userData = { life: 1.8, max: 1.8, ph: Math.random() * 6 };
+    root.add(m); steam.push(m);
+  }
+  const _cupW = new T.Vector3();
+  function startCoffeeShow() {
+    avatar.position.set(SPOTS.cafe.x - 1.15, 0, SPOTS.cafe.z + 0.25);
+    avatar.rotation.y = Math.PI / 2;
+    coffeeDrinkT = 7.5;
+    coffeeShowT = 7.5;
+    auraUntil = Math.max(auraUntil, Date.now() + 180 * 1000);
+    auraGroup.visible = true;
+    burst(avatar.position.x, 1.2, avatar.position.z, 24, [0xffe08a, 0xfff3c4, 0xffc95a], { up: 1.6, spread: 1.2, grav: -0.2, life: 1.8, size: 0.055 });
+  }
+
+  let nearSpot = null;
+  let onNearCb = null;
+  function checkNear() {
+    let best = null, bd = 3.4;
+    const outdoorNow = !isOutdoor || isOutdoor();
+    if (outdoorNow) {
+      for (const k of ['fish', 'cafe', 'bench', 'cat']) {
+        const d = Math.hypot(avatar.position.x - SPOTS[k].x, avatar.position.z - SPOTS[k].z);
+        if (d < bd) { bd = d; best = k; }
+      }
+    }
+    if (best !== nearSpot) { nearSpot = best; if (onNearCb) onNearCb(best); }
+  }
+
+  /* ---------- 2027 寵物區：多隻小牛馬在區域內跑跳，走近點擊領取 ---------- */
+  const PET_ZONE = { x: 21.0, z: 39.0, rx: 5.6, rz: 4.4 };
+  const petZoneGroup = new T.Group();
+  petZoneGroup.name = 'nyePetZone';
+  window.__nyePetZoneGroup = petZoneGroup;
+  root.add(petZoneGroup);
+  const zoneRing = new T.Mesh(
+    new T.RingGeometry(1, 1.06, 64),
+    new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.8, side: T.DoubleSide, depthWrite: false })
+  );
+  zoneRing.rotation.x = -Math.PI / 2;
+  zoneRing.scale.set(PET_ZONE.rx, PET_ZONE.rz, 1);
+  zoneRing.position.set(PET_ZONE.x, 0.05, PET_ZONE.z);
+  petZoneGroup.add(zoneRing);
+  const zoneDisc = new T.Mesh(
+    new T.CircleGeometry(1, 48),
+    new T.MeshBasicMaterial({ color: 0xffc45c, transparent: true, opacity: 0.10, side: T.DoubleSide, depthWrite: false })
+  );
+  zoneDisc.rotation.x = -Math.PI / 2;
+  zoneDisc.scale.set(PET_ZONE.rx, PET_ZONE.rz, 1);
+  zoneDisc.position.set(PET_ZONE.x, 0.04, PET_ZONE.z);
+  petZoneGroup.add(zoneDisc);
+  const zoneLabel = labelSprite('🐾 寵物領養區', '走過去，點一隻小牛馬領取', '#ffd36b');
+  zoneLabel.position.set(PET_ZONE.x, 3.8, PET_ZONE.z);
+  zoneLabel.userData.baseY = 3.3;
+  petZoneGroup.add(zoneLabel);
+  spotLabels.push(zoneLabel);
+
+  const zonePets = [];
+  const SPECIES_COL = {
+    starlight: { coat: 0x1a2856, accent: 0xffd274, glow: 0xffe69c },
+    crimson: { coat: 0xf7eee3, accent: 0xd9382e, glow: 0xffb35c },
+  };
+  let petZoneReady = false;
+  function buildPetZone() {
+    if (petZoneReady) return;
+    const src = scene.getObjectByName('nye2027PetGroup');
+    if (!src) return;
+    petZoneReady = true;
+    const N = 8;
+    for (let i = 0; i < N; i++) {
+      const species = (i % 4 === 0 || i % 4 === 3) ? 'starlight' : 'crimson';
+      const clone = src.clone(true);
+      clone.visible = true;
+      const drop = [];
+      clone.traverse((o) => {
+        if (o.isLight) drop.push(o);
+        if (o.isMesh || o.isSprite) {
+          if (o.material) {
+            o.material = o.material.clone();
+            // 依原模型配色對應到該款：以顏色接近度判斷部位
+            const m = o.material;
+            if (m.color && species === 'crimson') {
+              const hex = m.color.getHex();
+              if (hex === 0x1a2856) m.color.setHex(SPECIES_COL.crimson.coat);
+              else if (hex === 0xffd274) m.color.setHex(SPECIES_COL.crimson.accent);
+              else if (hex === 0x24345c) m.color.setHex(0x6b221e);
+              if (m.emissive && hex === 0x1a2856) m.emissive.setHex(0x6a4a3a);
+            }
+            if (o.isSprite && m.color && species === 'crimson') m.color.setHex(SPECIES_COL.crimson.glow);
+            if (m.emissive && m.color) { m.emissive.copy(m.color); m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, species === 'starlight' ? 0.9 : 0.3); }
+          }
+        }
+      });
+      drop.forEach((l) => l.parent && l.parent.remove(l));
+      clone.scale.setScalar(1.85);
+      const a = (i / N) * Math.PI * 2;
+      const pet = {
+        g: clone, species, i,
+        x: PET_ZONE.x + [-2.4, -0.8, 0.8, 2.4, -3.0, -1.0, 1.0, 3.0][i],
+        z: PET_ZONE.z + [-1.5, -0.7, -0.7, -1.5, 0.8, 1.6, 1.6, 0.8][i],
+        tx: 0, tz: 0, speed: 1.1 + Math.random() * 0.7,
+        wait: Math.random() * 1.5, hop: Math.random() * 6, spin: 0, claimed: false,
+        ry: Math.random() * 6,
+      };
+      pickPetTarget(pet);
+      clone.position.set(pet.x, 0, pet.z);
+      clone.userData.zonePet = i;
+      petZoneGroup.add(clone);
+      zonePets.push(pet);
+    }
+    window.__nyePetZone = { count: () => zonePets.filter(p => !p.claimed).length, pets: () => zonePets.map(p => ({ species: p.species, x: +p.x.toFixed(2), z: +p.z.toFixed(2), claimed: p.claimed })) };
+  }
+  function pickPetTarget(pet) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+    pet.tx = PET_ZONE.x + (Math.random() - 0.5) * PET_ZONE.rx * 1.7;
+    pet.tz = PET_ZONE.z + (Math.random() - 0.5) * PET_ZONE.rz * 1.6;
+  }
+  function petClaimedState() {
+    try {
+      const gm = new URLSearchParams(location.search).get('gm') === '1';
+      if (gm) return window.__nyeGmPetClaim || { claimed: true, species: 'starlight' };
+      const raw = JSON.parse(localStorage.getItem('niuma-pet-2027-v1') || 'null');
+      return raw || { claimed: false };
+    } catch { return { claimed: false }; }
+  }
+  let nearPet = -1;
+  let onNearPetCb = null;
+  function tickPetZone(dt, tAll) {
+    buildPetZone();
+    const outdoorNow = !isOutdoor || isOutdoor();
+    petZoneGroup.visible = outdoorNow;
+    zoneRing.material.opacity = 0.55 + Math.sin(tAll * 2.4) * 0.25;
+    let best = -1, bd = 3.6;
+    for (let a1 = 0; a1 < zonePets.length; a1++) {
+      const pa = zonePets[a1]; if (pa.claimed) continue;
+      for (let b1 = a1 + 1; b1 < zonePets.length; b1++) {
+        const pb = zonePets[b1]; if (pb.claimed) continue;
+        const sx = pb.x - pa.x, sz = pb.z - pa.z; const sd = Math.hypot(sx, sz);
+        if (sd < 1.55 && sd > 0.0001) {
+          const push = (1.25 - sd) * 0.5 * Math.min(1, dt * 8);
+          pa.x -= (sx / sd) * push; pa.z -= (sz / sd) * push;
+          pb.x += (sx / sd) * push; pb.z += (sz / sd) * push;
+        }
+      }
+    }
+    // 寵物不要疊在玩家身上，戶外才看得到角色；靠近仍可領取
+    if (outdoorNow && avatar) {
+      const keep = 2.7;
+      zonePets.forEach((pet) => {
+        if (pet.claimed) return;
+        const sx = pet.x - avatar.position.x, sz = pet.z - avatar.position.z;
+        const sd = Math.hypot(sx, sz);
+        if (sd < keep) {
+          const nx = sd > 0.001 ? sx / sd : 1, nz = sd > 0.001 ? sz / sd : 0;
+          pet.x = avatar.position.x + nx * keep;
+          pet.z = avatar.position.z + nz * keep;
+        }
+      });
+    }
+    zonePets.forEach((pet, idx) => {
+      if (pet.claimed) { pet.g.visible = false; return; }
+      pet.g.visible = true;
+      if (pet.wait > 0) {
+        pet.wait -= dt;
+        pet.spin += dt * 2.2;
+        pet.g.rotation.y += dt * 2.2;
+      } else {
+        const dx = pet.tx - pet.x, dz = pet.tz - pet.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.15) { pet.wait = 0.4 + Math.random() * 1.4; pickPetTarget(pet); }
+        else {
+          pet.x += (dx / d) * pet.speed * dt;
+          pet.z += (dz / d) * pet.speed * dt;
+          const want = Math.atan2(dx, dz);
+          let diff = want - pet.ry;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          pet.ry += diff * Math.min(1, dt * 6);
+          pet.g.rotation.y = pet.ry;
+        }
+      }
+      pet.hop += dt * (pet.wait > 0 ? 3 : 9);
+      const bounce = Math.abs(Math.sin(pet.hop)) * (pet.wait > 0 ? 0.22 : 0.12);
+      pet.g.position.set(pet.x, bounce, pet.z);
+      if (outdoorNow) {
+        const dd = Math.hypot(avatar.position.x - pet.x, avatar.position.z - pet.z);
+        if (dd < bd) { bd = dd; best = idx; }
+      }
+    });
+    if (best !== nearPet) {
+      nearPet = best;
+      if (onNearPetCb) onNearPetCb(best < 0 ? null : { index: best, species: zonePets[best].species, claimed: !!petClaimedState().claimed });
+    }
+  }
+  function claimZonePet(idx) {
+    const pet = zonePets[idx];
+    if (!pet || pet.claimed) return null;
+    const st = petClaimedState();
+    if (st.claimed) return { already: true, species: st.species };
+    pet.claimed = true;
+    pet.g.visible = false;
+    return { already: false, species: pet.species };
+  }
+  function zonePetAt(ray) {
+    if (!zonePets.length) return -1;
+    const objs = [];
+    zonePets.forEach((p) => { if (!p.claimed) p.g.traverse((o) => { if (o.isMesh) { o.userData.zonePetIdx = p.i; objs.push(o); } }); });
+    const hit = ray.intersectObjects(objs, false)[0];
+    return hit ? hit.object.userData.zonePetIdx : -1;
+  }
+
+  function tickLeisureFx(dt, tAll) {
+    tickPetZone(dt, tAll);
+    root.visible = !isOutdoor || isOutdoor() || true;
+    glowRings.forEach((m, i) => { const p = 1 + Math.sin(tAll * 2.2 + i) * 0.06; m.scale.set(p, p, 1); m.material.opacity = 0.55 + Math.sin(tAll * 2.2 + i) * 0.25; });
+    spotLabels.forEach((sp, i) => { sp.position.y = sp.userData.baseY + Math.sin(tAll * 1.6 + i) * 0.12; });
+    lamp.material.color.setHSL(0.11, 1, 0.72 + Math.sin(tAll * 5) * 0.05);
+
+    for (let i = fxBits.length - 1; i >= 0; i--) {
+      const b = fxBits[i];
+      const u = b.userData;
+      u.life -= dt;
+      u.vy -= u.grav * dt;
+      b.position.x += u.vx * dt; b.position.y += u.vy * dt; b.position.z += u.vz * dt;
+      b.material.opacity = Math.max(0, u.life / u.max);
+      if (u.life <= 0 || b.position.y < 0.02) { root.remove(b); fxBits.splice(i, 1); }
+    }
+    if (fishAnim.flashT > 0) {
+      fishAnim.flashT -= dt;
+      const k = Math.max(0, fishAnim.flashT / 0.9);
+      goldFlash.material.opacity = k;
+      goldFlash.scale.setScalar(1.2 + (1 - k) * 3.2);
+    } else goldFlash.material.opacity = 0;
+
+    if (fishAnim.phase !== 'idle') {
+      fishAnim.t += dt;
+      const tip = rodTip();
+      if (fishAnim.phase === 'cast') {
+        const k = Math.min(1, fishAnim.t / 0.9);
+        // 拋竿：先往後拉再向前甩
+        rodPivot.rotation.x = k < 0.35 ? -0.9 * (k / 0.35) : -0.9 + 1.55 * ((k - 0.35) / 0.65);
+        rodPivot.rotation.x -= 0.0;
+        const from = fishAnim.castFrom;
+        if (k >= 0.35) {
+          const kk = (k - 0.35) / 0.65;
+          bobber.visible = true;
+          bobber.position.lerpVectors(tip, fishAnim.target, kk);
+          bobber.position.y += Math.sin(kk * Math.PI) * 2.2;
+          line.visible = true;
+          updateLine(tip, bobber.position);
+        } else {
+          from.copy(tip);
+        }
+        if (k >= 1) {
+          fishAnim.phase = 'wait'; fishAnim.t = 0; fishAnim.biteT = 1.6 + Math.random() * 1.2;
+          bobber.position.copy(fishAnim.target);
+          rippleAt(fishAnim.target.x, fishAnim.target.z);
+          burst(fishAnim.target.x, WATER_Y, fishAnim.target.z, 8, [0xdff6ff, 0xffffff], { up: 1.4, spread: 0.6 });
+        }
+      } else {
+        rodPivot.rotation.x = 0.55 + Math.sin(tAll * 1.3) * 0.03;
+        bobber.visible = true; line.visible = true;
+        let by = WATER_Y + Math.sin(tAll * 3.1) * 0.05;
+        if (fishAnim.phase === 'wait') {
+          fishAnim.biteT -= dt;
+          if (fishAnim.biteT <= 0) fishBite();
+        }
+        if (fishAnim.phase === 'bite') {
+          by = WATER_Y - 0.08 + Math.sin(tAll * 18) * 0.07;
+          bang.visible = true;
+          bang.position.set(bobber.position.x, 1.25 + Math.sin(tAll * 9) * 0.08, bobber.position.z);
+          const bs = 0.8 + Math.sin(tAll * 12) * 0.12; bang.scale.set(bs, bs, 1);
+          if (Math.random() < dt * 8) burst(bobber.position.x, WATER_Y, bobber.position.z, 2, [0xdff6ff, 0xffffff], { up: 1.6, spread: 0.6 });
+          if (fishAnim.t > 2.6) { bang.visible = false; fishAnim.phase = 'wait'; fishAnim.t = 0; fishAnim.biteT = 1.4 + Math.random(); }
+        }
+        bobber.position.y = by;
+        if (fishAnim.phase === 'catch') {
+          const k = Math.min(1, fishAnim.t / 1.3);
+          jumpFish.visible = k < 1;
+          jumpFish.position.y = WATER_Y + Math.sin(k * Math.PI) * 2.4;
+          jumpFish.position.x += (tip.x - jumpFish.position.x) * dt * 1.6;
+          jumpFish.position.z += (tip.z - jumpFish.position.z) * dt * 1.6;
+          jumpFish.rotation.z = k * Math.PI * 1.2;
+          rodPivot.rotation.x = 0.55 - Math.sin(k * Math.PI) * 0.9;
+          bobber.position.lerp(jumpFish.position, 0.5);
+          if (k >= 1) { fishAnim.phase = 'wait'; fishAnim.t = 0; fishAnim.biteT = 1.5 + Math.random(); bobber.position.copy(fishAnim.target); jumpFish.visible = false; rippleAt(fishAnim.target.x, fishAnim.target.z); }
+        }
+        updateLine(tip, bobber.position);
+      }
+    }
+
+    // 蒸汽：喝咖啡時從杯子冒出，咖啡座桌上的杯子也持續冒熱氣
+    steamAcc += dt;
+    if (steamAcc > 0.16) {
+      steamAcc = 0;
+      if (cupGroup.visible) {
+        cupGroup.getWorldPosition(_cupW);
+        spawnSteam(_cupW.x, _cupW.y + 0.12, _cupW.z);
+      }
+      tableCup.getWorldPosition(_cupW);
+      if (!isOutdoor || isOutdoor()) spawnSteam(_cupW.x, _cupW.y + 0.1, _cupW.z);
+    }
+    for (let i = steam.length - 1; i >= 0; i--) {
+      const m = steam[i];
+      m.userData.life -= dt;
+      const k = 1 - m.userData.life / m.userData.max;
+      m.position.y += dt * 0.42;
+      m.position.x += Math.sin(tAll * 2 + m.userData.ph) * dt * 0.12;
+      m.scale.setScalar(0.12 + k * 0.34);
+      m.material.opacity = 0.55 * (1 - k);
+      if (m.userData.life <= 0) { root.remove(m); steam.splice(i, 1); }
+    }
+    if (coffeeShowT > 0) coffeeShowT = Math.max(0, coffeeShowT - dt);
+    checkNear();
+  }
+
   function tick(dt, tAll) {
+    tickLeisureFx(dt, tAll);
     // 小貓尾巴與跳動
     catTail.rotation.z = Math.sin(tAll * 3.2) * 0.25;
     if (catHopT > 0) {
@@ -517,7 +1108,7 @@ export function installLeisure3D(ctx) {
     if (benchOrbitOn) {
       benchOrbitAng += 0.0045;
       const r = 13.5;
-      camPosT.set(6.2 + Math.sin(benchOrbitAng) * r, 5.4, 14.5 + Math.cos(benchOrbitAng) * r);
+      camPosT.set(-15.5 + Math.sin(benchOrbitAng) * r, 5.4, 6.5 + Math.cos(benchOrbitAng) * r);
       camLookT.set(2.0, 2.2, 8.0);
       return true;
     }
@@ -526,6 +1117,8 @@ export function installLeisure3D(ctx) {
 
   function pick(ray) {
     if (isOutdoor && !isOutdoor()) return false;
+    const zp = zonePetAt(ray);
+    if (zp >= 0) { if (onPickCb) onPickCb('zonepet:' + zp); return true; }
     const hit = ray.intersectObjects(pickMeshes, false)[0];
     if (!hit) return false;
     const id = hit.object.userData.leisureId;
@@ -549,6 +1142,22 @@ export function installLeisure3D(ctx) {
     isBenchOrbit: () => benchOrbitOn,
     captureFrame,
     setOnPick: (fn) => { onPickCb = fn; },
+    spots: SPOTS,
+    startFishing,
+    stopFishing,
+    fishBite,
+    fishCatch,
+    fishMiss,
+    startCoffeeShow,
+    fishPhase: () => fishAnim.phase,
+    coffeeShowing: () => coffeeShowT > 0,
+    steamCount: () => steam.length,
+    setOnNear: (fn) => { onNearCb = fn; },
+    getNear: () => nearSpot,
+    petZone: PET_ZONE,
+    claimZonePet,
+    getNearPet: () => nearPet,
+    setOnNearPet: (fn) => { onNearPetCb = fn; },
     placeAvatar: (x, z, ry) => {
       avatar.position.set(x, 0, z);
       avatar.rotation.y = ry;
@@ -615,8 +1224,8 @@ export function installLeisure(ctx) {
     <div class="ls-modal" role="dialog" aria-modal="true" aria-labelledby="lsTitle">
       <header class="ls-head">
         <div class="ls-head-left">
-          <p class="ls-kicker">S.T.A.R 史塔廣場・放鬆一下</p>
-          <h2 class="ls-title" id="lsTitle">☕ 休閒娛樂中心 <span class="ls-gm-tag" id="lsGmTag" hidden>GM 預覽</span></h2>
+          <p class="ls-kicker">🎆 S.T.A.R 史塔廣場・2027 跨年遊樂場</p>
+          <h2 class="ls-title" id="lsTitle">🎮 跨年遊樂場 <span class="ls-gm-tag" id="lsGmTag" hidden>GM 預覽</span></h2>
         </div>
         <div class="ls-head-actions">
           <span class="ls-coin-badge">🪙 <b id="lsCoins">0</b></span>
@@ -625,8 +1234,8 @@ export function installLeisure(ctx) {
         </div>
       </header>
       <nav class="ls-tabs" role="tablist">
-        <button type="button" class="ls-tab" data-tab="pond">🎣 許願釣魚</button>
-        <button type="button" class="ls-tab" data-tab="coffee">☕ 咖啡吧台</button>
+        <button type="button" class="ls-tab" data-tab="pond">🎣 釣魚區</button>
+        <button type="button" class="ls-tab" data-tab="coffee">☕ 露天咖啡座</button>
         <button type="button" class="ls-tab" data-tab="photo">📸 拍貼機</button>
         <button type="button" class="ls-tab" data-tab="arcade">🕹️ 舒壓機台</button>
         <button type="button" class="ls-tab" data-tab="egg">🐱 彩蛋工位</button>
@@ -741,6 +1350,182 @@ export function installLeisure(ctx) {
   });
 
   /* ---------- 分頁 1：花園水池「摸魚釣魚／許願池」 ---------- */
+  /* 互動視窗內的釣魚動畫（拋竿、浮標、水波、咬鉤、水花、魚躍、金光） */
+  const pondAnim = { cv: null, g: null, raf: 0, phase: 'idle', t: 0, parts: [], rings: [], biteT: 0, flash: 0, fish: null, last: 0 };
+  function pondBurst(x, y, n, cols, up = 4) {
+    for (let i = 0; i < n; i++) pondAnim.parts.push({ x: 420 + (Math.random() - 0.5) * 10, y: 214, vx: (Math.random() - 0.5) * 5, vy: -up * (0.5 + Math.random()), life: 0.9, max: 0.9, c: cols[i % cols.length], r: 2 + Math.random() * 3 });
+  }
+  function pondStart() {
+    pondAnim.phase = 'cast'; pondAnim.t = 0; pondAnim.fish = null; pondAnim.biteT = 0;
+    pondAnim.parts.length = 0; pondAnim.rings.length = 0;
+    pondLoop();
+  }
+  function pondBite() { if (pondAnim.phase === 'wait' || pondAnim.phase === 'idle') { pondAnim.phase = 'bite'; pondAnim.t = 0; pondBurst(0, 0, 14, ['#e8f8ff', '#9fdcff', '#fff'], 4); pondAnim.rings.push({ r: 6, a: 1 }); } }
+  function pondCatch(perfect) {
+    pondAnim.phase = 'catch'; pondAnim.t = 0;
+    pondAnim.fish = { perfect };
+    pondBurst(0, 0, 26, ['#e8f8ff', '#9fdcff', '#fff'], 6);
+    if (perfect) { pondAnim.flash = 1; pondBurst(0, 0, 24, ['#ffe08a', '#fff6cf', '#ffc23a'], 3); }
+  }
+  function pondMiss() { pondAnim.phase = 'wait'; pondAnim.t = 0; pondBurst(0, 0, 8, ['#e8f8ff', '#fff'], 3); }
+  function pondLoop(ts = performance.now()) {
+    pondAnim.raf = 0;
+    const cv = pondAnim.cv;
+    if (!cv || !cv.isConnected) return;
+    const dt = Math.min(0.05, pondAnim.last ? (ts - pondAnim.last) / 1000 : 0.016);
+    pondAnim.last = ts;
+    drawPond(dt, ts / 1000);
+    pondAnim.raf = requestAnimationFrame(pondLoop);
+  }
+  function drawPond(dt, t) {
+    const g = pondAnim.g, W = 640, H = 300;
+    const horizon = 118;
+    // 夜空
+    const sky = g.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#05081a'); sky.addColorStop(1, '#141a3a');
+    g.fillStyle = sky; g.fillRect(0, 0, W, horizon);
+    // 遠方煙火
+    for (let k = 0; k < 3; k++) {
+      const ph = (t * 0.45 + k * 0.37) % 1;
+      const cx = 120 + k * 200, cy = 40 + (k % 2) * 18;
+      const cols = ['#ffd36b', '#ff6fb5', '#7fd8ff'];
+      g.globalAlpha = Math.max(0, 1 - ph) * 0.9;
+      g.strokeStyle = cols[k]; g.lineWidth = 2;
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        const r0 = ph * 46, r1 = ph * 60;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 + ph * ph * 14); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 + ph * ph * 18); g.stroke();
+      }
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = '#ffe6a3'; g.font = '700 20px "Noto Serif CJK TC", serif'; g.textAlign = 'left';
+    g.fillText('🎆 2027 跨年釣魚區', 16, 30);
+    // 水面
+    const water = g.createLinearGradient(0, horizon, 0, H);
+    water.addColorStop(0, '#0d3a5c'); water.addColorStop(1, '#04162a');
+    g.fillStyle = water; g.fillRect(0, horizon, W, H - horizon);
+    g.strokeStyle = 'rgba(160, 220, 255, 0.18)'; g.lineWidth = 1.5;
+    for (let y = horizon + 14; y < H; y += 18) {
+      g.beginPath();
+      for (let x = 0; x <= W; x += 12) { const yy = y + Math.sin(x * 0.03 + t * 2 + y) * 2.2; if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); }
+      g.stroke();
+    }
+    // 木棧台
+    g.fillStyle = '#5a3a22'; g.fillRect(0, 196, 150, 104);
+    g.strokeStyle = '#d9a441'; g.lineWidth = 3; g.beginPath(); g.moveTo(150, 196); g.lineTo(150, 300); g.stroke();
+    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2;
+    for (let y = 210; y < 300; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(150, y); g.stroke(); }
+
+    const A = pondAnim;
+    A.t += dt;
+    const bobX = 420, bobY = 214;
+    // 角色（簡化牛馬）：身體、頭、手
+    const px = 78, py = 196;
+    g.fillStyle = '#1d2746'; g.fillRect(px - 16, py - 62, 32, 62);
+    g.fillStyle = '#f1d2b6'; g.beginPath(); g.arc(px, py - 78, 15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2a1d14'; g.beginPath(); g.arc(px, py - 86, 15, Math.PI, 0); g.fill();
+
+    // 釣竿角度
+    let ang = -0.95;
+    let bx = bobX, by = bobY + Math.sin(t * 3.2) * 4;
+    let showBob = A.phase !== 'idle';
+    if (A.phase === 'cast') {
+      const k = Math.min(1, A.t / 0.9);
+      ang = k < 0.35 ? -0.95 - 1.1 * (k / 0.35) : -2.05 + 1.25 * ((k - 0.35) / 0.65);
+      if (k >= 0.35) {
+        const kk = (k - 0.35) / 0.65;
+        bx = px + 60 + (bobX - px - 60) * kk;
+        by = py - 120 + (bobY - (py - 120)) * kk - Math.sin(kk * Math.PI) * 90;
+      } else showBob = false;
+      if (k >= 1) { A.phase = 'wait'; A.t = 0; A.biteT = 1.5 + Math.random(); A.rings.push({ r: 4, a: 1 }); pondBurst(bobX, bobY, 8, ['#e8f8ff', '#fff'], 3); }
+    } else if (A.phase === 'wait') {
+      A.biteT -= dt;
+      if (A.biteT <= 0) pondBite();
+      if (Math.random() < dt * 0.8) A.rings.push({ r: 4, a: 0.6 });
+    } else if (A.phase === 'bite') {
+      by = bobY + 8 + Math.sin(t * 20) * 5;
+      ang = -0.8 + Math.sin(t * 16) * 0.06;
+      if (Math.random() < dt * 10) pondBurst(bobX, bobY, 2, ['#e8f8ff', '#fff'], 3);
+      if (A.t > 2.6) { A.phase = 'wait'; A.t = 0; A.biteT = 1.4 + Math.random(); }
+    } else if (A.phase === 'catch') {
+      const k = Math.min(1, A.t / 1.3);
+      ang = -0.95 - Math.sin(k * Math.PI) * 0.9;
+      showBob = false;
+      const fx = bobX + (px + 70 - bobX) * k;
+      const fy = bobY - Math.sin(k * Math.PI) * 150;
+      g.save(); g.translate(fx, fy); g.rotate(-Math.PI / 2 + k * Math.PI * 1.4);
+      g.fillStyle = A.fish && A.fish.perfect ? '#ffbf3f' : '#ff9a4a';
+      g.beginPath(); g.ellipse(0, 0, 14, 30, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(0, 26); g.lineTo(-14, 46); g.lineTo(14, 46); g.closePath(); g.fill();
+      g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(5, -16, 2.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+      bx = fx; by = fy;
+      if (k >= 1) { A.phase = 'wait'; A.t = 0; A.biteT = 1.4 + Math.random(); A.rings.push({ r: 4, a: 0.8 }); }
+    } else if (A.phase === 'idle') {
+      ang = -0.95;
+    }
+    // 手臂 + 釣竿
+    const hx = px + 12, hy = py - 44;
+    const tipX = hx + Math.sin(-ang) * 0 + Math.cos(ang) * 150;
+    const tipY = hy + Math.sin(ang) * 150;
+    g.strokeStyle = '#f1d2b6'; g.lineWidth = 7; g.beginPath(); g.moveTo(px + 8, py - 50); g.lineTo(hx, hy); g.stroke();
+    g.strokeStyle = '#3a2616'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - 14, hy + 8); g.lineTo(tipX, tipY); g.stroke();
+    g.strokeStyle = '#e0b252'; g.lineWidth = 2; g.beginPath(); g.moveTo(hx - 6, hy + 3); g.lineTo(hx + 4, hy - 2); g.stroke();
+    // 釣線
+    if (showBob || A.phase === 'catch') {
+      g.strokeStyle = 'rgba(255, 246, 214, 0.85)'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(tipX, tipY); g.quadraticCurveTo((tipX + bx) / 2, Math.max(tipY, by) + 18, bx, by - 6); g.stroke();
+    }
+    // 水波
+    for (let i = A.rings.length - 1; i >= 0; i--) {
+      const r = A.rings[i]; r.r += dt * 46; r.a -= dt * 0.8;
+      if (r.a <= 0) { A.rings.splice(i, 1); continue; }
+      g.strokeStyle = `rgba(190, 235, 255, ${Math.max(0, r.a)})`; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(bobX, bobY + 4, r.r, r.r * 0.32, 0, 0, Math.PI * 2); g.stroke();
+    }
+    // 浮標
+    if (showBob) {
+      g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(bx, by - 4, 8, Math.PI, 0); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(bx, by - 4, 8, 0, Math.PI); g.fill();
+      g.strokeStyle = '#222'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by - 12); g.lineTo(bx, by - 20); g.stroke();
+    }
+    // 咬鉤驚嘆號
+    if (A.phase === 'bite') {
+      const s = 1 + Math.sin(t * 12) * 0.12;
+      g.save(); g.translate(bobX, bobY - 58 + Math.sin(t * 9) * 4); g.scale(s, s);
+      g.font = '900 52px sans-serif'; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = '#5a1a00'; g.strokeText('!', 0, 0);
+      g.fillStyle = '#ffd23a'; g.fillText('!', 0, 0); g.restore();
+    }
+    // 粒子
+    for (let i = A.parts.length - 1; i >= 0; i--) {
+      const p = A.parts[i];
+      p.life -= dt; p.vy += 9 * dt; p.x += p.vx * 60 * dt * 0.4; p.y += p.vy * 60 * dt * 0.4;
+      if (p.life <= 0) { A.parts.splice(i, 1); continue; }
+      g.globalAlpha = Math.max(0, p.life / p.max);
+      g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    // 金光
+    if (A.flash > 0) {
+      A.flash = Math.max(0, A.flash - dt * 1.1);
+      const rr = 30 + (1 - A.flash) * 120;
+      const gr = g.createRadialGradient(bobX, bobY - 60, 2, bobX, bobY - 60, rr);
+      gr.addColorStop(0, `rgba(255, 246, 210, ${A.flash})`); gr.addColorStop(0.4, `rgba(255, 205, 90, ${A.flash * 0.6})`); gr.addColorStop(1, 'rgba(255, 190, 60, 0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(bobX, bobY - 60, rr, 0, Math.PI * 2); g.fill();
+    }
+    // 狀態字
+    g.textAlign = 'right'; g.font = '700 18px "Noto Serif CJK TC", serif'; g.fillStyle = '#ffe6a3';
+    const label = { idle: '點「開始釣魚」拋竿', cast: '拋竿中…', wait: '浮標漂著，等魚咬鉤', bite: '咬鉤了！快收竿！', catch: '拉起來了！' }[A.phase] || '';
+    g.fillText(label, W - 16, 30);
+  }
+  function mountPondAnim(body) {
+    const cv = body.querySelector('#lsFishAnim');
+    if (!cv) return;
+    pondAnim.cv = cv; pondAnim.g = cv.getContext('2d');
+    pondAnim.last = 0;
+    if (!pondAnim.raf) pondAnim.raf = requestAnimationFrame(pondLoop);
+  }
+
   function renderPond(body) {
     const today = tpeDayKey();
     const freeToday = data.wishDay !== today;
@@ -776,12 +1561,13 @@ export function installLeisure(ctx) {
         </section>
 
         <section class="ls-card">
-          <h3>🎣 10 秒摸魚釣魚 <span style="font-size:0.75rem;color:var(--ls-gold)" id="lsFishTimer">準備就緒</span></h3>
+          <h3>🎣 戶外釣魚區・10 秒摸魚釣魚 <span style="font-size:0.75rem;color:var(--ls-gold)" id="lsFishTimer">準備就緒</span></h3>
           <p class="ls-desc">游標滑過「黃金魚影區」時立刻出手！手機單指點按鈕或水面，電腦可按空白鍵。</p>
           <div class="ls-fish-meta">
             <span>本次漁獲：<b id="lsFishScore">0</b> 薪水</span>
             <span id="lsFishMsg">點下方開始 10 秒釣魚</span>
           </div>
+          <canvas class="ls-fish-anim" id="lsFishAnim" width="640" height="300" aria-label="釣魚動畫"></canvas>
           <div class="ls-fish-stage" id="lsFishStage">
             <div class="ls-fish-zone" id="lsFishZone" style="left:36%;width:24%"></div>
             <div class="ls-fish-cursor" id="lsFishCursor" style="left:10%"></div>
@@ -792,6 +1578,7 @@ export function installLeisure(ctx) {
       </div>
     `;
 
+    mountPondAnim(body);
     body.querySelector('#lsWishBtn').onclick = () => {
       const t = tpeDayKey();
       const isFree = isGM() || data.wishDay !== t;
@@ -848,15 +1635,21 @@ export function installLeisure(ctx) {
         data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
         msgEl.textContent = `✨ 完美！釣到 ${c.ico} ${c.name} +${c.coins}`;
         audio.playCatch(true);
+        pondCatch(true);
+        if (window.__niumaLeisure && window.__niumaLeisure.fishCatch) window.__niumaLeisure.fishCatch(true);
       } else if (near) {
         const c = FISH_CATCHES.good[Math.floor(Math.random() * FISH_CATCHES.good.length)];
         roundCoins += c.coins;
         data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
         msgEl.textContent = `👍 不錯！釣到 ${c.ico} ${c.name} +${c.coins}`;
         audio.playCatch(false);
+        pondCatch(false);
+        if (window.__niumaLeisure && window.__niumaLeisure.fishCatch) window.__niumaLeisure.fishCatch(false);
       } else {
         msgEl.textContent = '💦 差一點點，魚溜走了！再拉一次';
         audio.playWaterDrop();
+        pondMiss();
+        if (window.__niumaLeisure && window.__niumaLeisure.fishMiss) window.__niumaLeisure.fishMiss();
       }
       if (window.__niumaLeisure) window.__niumaLeisure.triggerPondRipple();
       scoreEl.textContent = String(roundCoins);
@@ -865,6 +1658,7 @@ export function installLeisure(ctx) {
 
     function finishFish() {
       playing = false;
+      pondAnim.phase = 'idle';
       if (fishRaf) { cancelAnimationFrame(fishRaf); fishRaf = 0; }
       if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
       timerEl.textContent = '回合結束';
@@ -912,6 +1706,8 @@ export function installLeisure(ctx) {
       btnEl.textContent = '⚡ 立刻收竿！（空白鍵）';
       randomizeZone();
       audio.playWaterDrop();
+      pondStart();
+      if (window.__niumaLeisure && window.__niumaLeisure.startFishing) window.__niumaLeisure.startFishing();
       fishKeyHandler = (e) => {
         if (e.code === 'Space') { e.preventDefault(); strike(); }
       };
@@ -933,8 +1729,17 @@ export function installLeisure(ctx) {
 
     body.innerHTML = `
       <section class="ls-card">
-        <h3>☕ 大樓茶水間・手沖咖啡吧台 <span style="font-size:0.76rem;color:var(--ls-cyan)">累計已喝 ${data.coffeeCount | 0} 杯</span></h3>
+        <h3>☕ 戶外露天咖啡座・手沖咖啡 <span style="font-size:0.76rem;color:var(--ls-cyan)">累計已喝 ${data.coffeeCount | 0} 杯</span></h3>
         <p class="ls-desc">${statusText}</p>
+        <div class="ls-coffee-stage" id="lsCoffeeStage" aria-hidden="true">
+          <div class="ls-cf-glow"></div>
+          <div class="ls-cf-steam"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="ls-cf-cup"><span></span></div>
+          <div class="ls-cf-saucer"></div>
+          <div class="ls-cf-spark"><b>✦</b><b>✧</b><b>✦</b><b>✧</b></div>
+          <div class="ls-cf-caption">露天咖啡座・熱咖啡現沖</div>
+          <div class="ls-cf-progress"><i id="lsCoffeeProg"></i></div>
+        </div>
         <div class="ls-coffee-list">
           ${COFFEE_MENU.map(c => `
             <div class="ls-coffee-item">
@@ -961,11 +1766,20 @@ export function installLeisure(ctx) {
         data.coffeeCount = (data.coffeeCount | 0) + 1;
         saveData(data);
         audio.playCoffeePour();
+        const stage = body.querySelector('#lsCoffeeStage');
+        if (stage) stage.classList.add('drinking');
         if (window.__niumaLeisure) window.__niumaLeisure.setAuraDuration(180);
         syncAuraPill();
         refreshHeader();
         toast(item.quote);
-        closeHub();
+        // 先在視窗裡播放端杯、蒸汽與滿足進度動畫，再帶到戶外露天咖啡座看 3D 喝咖啡
+        setTimeout(() => {
+          closeHub();
+          const w = getWorld && getWorld();
+          const l3 = window.__niumaLeisure;
+          if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+          if (l3 && l3.startCoffeeShow) l3.startCoffeeShow();
+        }, 1700);
       };
     });
   }
@@ -1365,6 +2179,10 @@ export function installLeisure(ctx) {
   /* ---------- 分頁 5：「廣場彩蛋＋個人小工位佈置」 ---------- */
   function triggerEgg(id) {
     const l3 = window.__niumaLeisure;
+    if (typeof id === 'string' && id.startsWith('zonepet:')) {
+      claimPetFromZone(Number(id.split(':')[1]));
+      return;
+    }
     if (id === 'sakura') {
       audio.playWindChime();
       if (l3) l3.triggerSakuraRain();
@@ -1377,6 +2195,10 @@ export function installLeisure(ctx) {
       benchBar.hidden = false;
       toast('🪑 坐上廣場長椅，切換慢速環繞看風景');
       closeHub();
+    } else if (id === 'fishspot') {
+      goOutdoorSpot('fish');
+    } else if (id === 'cafe') {
+      goOutdoorSpot('cafe');
     } else if (id === 'cat') {
       audio.playCatPurr();
       if (l3) l3.petPlazaCat();
@@ -1500,6 +2322,126 @@ export function installLeisure(ctx) {
     else renderEggAndDesk(body);
   }
 
+  /* ---------- 戶外休閒互動：走近提示、快捷入口、直接觸發 ---------- */
+  function goOutdoorSpot(kind) {
+    const w = getWorld && getWorld();
+    const l3 = window.__niumaLeisure;
+    if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+    if (kind === 'fish') {
+      openHub('pond');
+      if (l3 && l3.startFishing) l3.startFishing();
+      pondStart();
+    } else if (kind === 'cafe') {
+      openHub('coffee');
+    } else if (kind === 'bench' || kind === 'cat') {
+      triggerEgg(kind);
+    }
+  }
+
+  const PET_NAMES = { starlight: '鎏金星光小牛馬', crimson: '赤焰福運小牛馬' };
+  function claimPetFromZone(idx) {
+    const l3 = window.__niumaLeisure;
+    if (!l3 || !l3.claimZonePet) return;
+    const res = l3.claimZonePet(idx);
+    if (!res) return;
+    if (res.already) {
+      burstHeartsNear();
+      toast('🐾 小牛馬開心地蹭蹭你：已經有夥伴跟著你囉，摸摸牠們吧！');
+      return;
+    }
+    const gm = isGM();
+    const sp = res.species || 'starlight';
+    try {
+      if (gm) {
+        window.__nyeGmPetClaim = { claimed: true, species: sp };
+      } else {
+        const raw = JSON.parse(localStorage.getItem('niuma-pet-2027-v1') || 'null') || {};
+        Object.assign(raw, { claimed: true, species: sp, name: PET_NAMES[sp], follow: true });
+        if (raw.xp == null) raw.xp = 0;
+        if (raw.hunger == null) raw.hunger = 85;
+        if (raw.intimacy == null) raw.intimacy = 20;
+        localStorage.setItem('niuma-pet-2027-v1', JSON.stringify(raw));
+      }
+    } catch {}
+    try { if (window.__niumaNye && window.__niumaNye.sync3DState) window.__niumaNye.sync3DState(); } catch {}
+    if (gm) {
+      // GM 預設已有跟隨寵物：只在本機記憶體記錄，不寫入任何資料
+    }
+    toast(`🎉 你在寵物區領到「${PET_NAMES[sp]}」！牠會跟著你一起逛跨年廣場`);
+    petNearBar.hidden = true;
+  }
+  function burstHeartsNear() {
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.petPlazaCat) l3.petPlazaCat();
+  }
+
+  const petNearBar = document.createElement('div');
+  petNearBar.id = 'nyePetNearBar';
+  petNearBar.className = 'ls-near-bar ls-pet-near';
+  petNearBar.hidden = true;
+  document.body.appendChild(petNearBar);
+  function bindNearPet() {
+    const l3 = window.__niumaLeisure;
+    if (!l3 || !l3.setOnNearPet || petNearBar.dataset.bound) return;
+    petNearBar.dataset.bound = '1';
+    l3.setOnNearPet((info) => {
+      if (!info) { petNearBar.hidden = true; return; }
+      const label = info.claimed ? `🐾 ${PET_NAMES[info.species]}` : `🐾 ${PET_NAMES[info.species]}`;
+      petNearBar.innerHTML = `<span>${label}</span><button type="button">${info.claimed ? '摸摸牠' : '領取'}</button>`;
+      petNearBar.querySelector('button').onclick = () => claimPetFromZone(info.index);
+      petNearBar.hidden = false;
+    });
+  }
+  setInterval(() => {
+    bindNearPet();
+    const hud = document.getElementById('hud');
+    if (!petNearBar.hidden && (!(hud && !hud.hidden) || !overlay.hidden)) petNearBar.hidden = true;
+  }, 600);
+
+  const fab = document.createElement('div');
+  fab.id = 'nyeLeisureFab';
+  fab.className = 'nye-leisure-fab';
+  fab.hidden = true;
+  fab.innerHTML = `
+    <button type="button" class="nlf-main" id="nlfMain" aria-label="跨年遊樂場">
+      <span class="nlf-ico" aria-hidden="true">🎮</span>
+      <span class="nlf-txt"><b>跨年遊樂場</b><small>5 款休閒小遊戲</small></span>
+      <span class="nlf-spark" aria-hidden="true">✦</span>
+    </button>
+`;
+  document.body.appendChild(fab);
+  fab.querySelector('#nlfMain').onclick = () => openHub(activeTab);
+  fab.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => goOutdoorSpot(b.dataset.go); });
+
+  const nearBar = document.createElement('div');
+  nearBar.id = 'lsNearBar';
+  nearBar.className = 'ls-near-bar';
+  nearBar.hidden = true;
+  document.body.appendChild(nearBar);
+  const NEAR_TXT = { fish: '🎣 跨年釣魚區', cafe: '☕ 露天咖啡座', bench: '🪑 觀景長椅', cat: '🐱 廣場小貓' };
+  const NEAR_ACT = { fish: '開始釣魚', cafe: '點杯咖啡', bench: '坐下看風景', cat: '摸摸牠' };
+  function bindNear() {
+    const l3 = window.__niumaLeisure;
+    if (!l3 || !l3.setOnNear || nearBar.dataset.bound) return;
+    nearBar.dataset.bound = '1';
+    l3.setOnNear((k) => {
+      if (!k) { nearBar.hidden = true; return; }
+      nearBar.innerHTML = `<span>${NEAR_TXT[k]}</span><button type="button">${NEAR_ACT[k]}</button>`;
+      nearBar.querySelector('button').onclick = () => goOutdoorSpot(k);
+      nearBar.hidden = false;
+    });
+  }
+  setInterval(() => {
+    bindNear();
+    const hud = document.getElementById('hud');
+    const l3 = window.__niumaLeisure;
+    const playing = hud && !hud.hidden;
+    fab.hidden = !playing;
+    const old = document.getElementById('btnLeisure');
+    if (old && !old.hidden) old.hidden = true;
+    if (!nearBar.hidden && (!playing || !overlay.hidden)) nearBar.hidden = true;
+  }, 600);
+
   /* 綁定 3D 場景點擊回呼 */
   const bind3DPick = () => {
     if (window.__niumaLeisure) {
@@ -1510,9 +2452,9 @@ export function installLeisure(ctx) {
 
   /* 綁定 HUD 按鈕 */
   const btn = document.getElementById('btnLeisure');
-  if (btn) btn.onclick = () => openHub(activeTab);
+  if (btn) { btn.onclick = () => openHub(activeTab); btn.hidden = true; }
 
-  const api = { openHub, closeHub, bind3DPick, triggerEgg };
+  const api = { openHub, closeHub, bind3DPick, triggerEgg, goOutdoorSpot };
   window.__niumaLeisureUI = api;
   return api;
 }

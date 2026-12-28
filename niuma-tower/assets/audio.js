@@ -1330,6 +1330,7 @@ export function musicDebug() {
   return {
     themeId,
     xmasMusic,
+    nyeMusic,
     musicFile: loadedMusicFile,
     on,
     usingLoop: !!(loopSrc && loopBuf),
@@ -1536,7 +1537,28 @@ async function loadBundledSpec(spec) {
   return trimToLoop(decoded, expect);
 }
 
+// 2027 跨年：預設背景音樂改為跨年〈Auld Lang Syne〉音樂會管樂隊演奏（公眾領域）
+// 網址明確指定 ?music= 時不替換。舊的豎琴／耶誕配樂不再疊播。
+let nyeMusic = false;
+try { nyeMusic = !musicExplicitlyChosen(); } catch (_) { nyeMusic = true; }
+async function loadNyeBuffer() {
+  const url = new URL('./sfx/nye-bgm.mp3', import.meta.url).href;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const ab = await res.arrayBuffer();
+  ensureCtx();
+  const decoded = await ctx.decodeAudioData(ab.slice(0));
+  loadedMusicFile = 'sfx/nye-bgm.mp3';
+  return decoded;
+}
+
 async function loadBundledBuffer() {
+  if (nyeMusic) {
+    try {
+      const nb = await loadNyeBuffer();
+      if (nb && nb.length) { xmasMusic = false; return nb; }
+    } catch (_) { /* 跨年檔載入失敗才退回原本配樂 */ }
+  }
   if (xmasMusic) {
     try {
       const xb = await loadBundledSpec(BUNDLED.xmas);
