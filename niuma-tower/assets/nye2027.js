@@ -52,158 +52,140 @@ function getCountdown2027() {
 const fwSoundState = { played: 0, lastAt: 0, lastBlocked: null, unlocked: false };
 function createNyeAudio() {
   let ctx = null;
+  const SFX_URLS = {
+    launch: "./assets/sfx/launch.mp3?v=20261228e",
+    boom1: "./assets/sfx/boom1.mp3?v=20261228e",
+    boom2: "./assets/sfx/boom2.mp3?v=20261228e",
+    crackle: "./assets/sfx/crackle.mp3?v=20261228e",
+  };
+  const rawBufs = {};
+  const audioBufs = {};
+  let decodingStarted = false;
+
+  // 立即預抓真實煙火音檔原始 bytes，解鎖 AudioContext 後秒速解碼
+  Object.entries(SFX_URLS).forEach(([key, url]) => {
+    fetch(url).then((r) => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    }).then((ab) => {
+      rawBufs[key] = ab;
+      fwSoundState.loadedFiles = Object.keys(rawBufs).length;
+      if (ctx) decodeKey(ctx, key, ab);
+    }).catch(() => {});
+  });
+
+  function decodeKey(c, key, ab) {
+    if (!c || !ab || audioBufs[key]) return;
+    try {
+      c.decodeAudioData(ab.slice(0)).then((decoded) => {
+        audioBufs[key] = decoded;
+        fwSoundState.decodedFiles = Object.keys(audioBufs).length;
+        fwSoundState.sfxReady = fwSoundState.decodedFiles >= 2;
+      }).catch(() => {});
+    } catch {}
+  }
+
+  function decodeAll(c) {
+    if (!c || decodingStarted) {
+      if (c) Object.entries(rawBufs).forEach(([k, ab]) => { if (!audioBufs[k]) decodeKey(c, k, ab); });
+      return;
+    }
+    decodingStarted = true;
+    Object.entries(rawBufs).forEach(([k, ab]) => decodeKey(c, k, ab));
+  }
+
   function ensure() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      if (!ctx) ctx = new AC();
+      if (!ctx) {
+        ctx = new AC();
+        decodeAll(ctx);
+      } else {
+        decodeAll(ctx);
+      }
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
       return ctx;
     } catch { return null; }
   }
-  let noiseBuf = null;
-  function noise(c) {
-    if (noiseBuf && noiseBuf.sampleRate === c.sampleRate) return noiseBuf;
-    const len = Math.floor(c.sampleRate * 1.6);
-    noiseBuf = c.createBuffer(1, len, c.sampleRate);
-    const ch = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
-    return noiseBuf;
-  }
+
   let master = null;
   function out(c) {
     if (!master || master.context !== c) {
       master = c.createGain();
-      master.gain.value = 0.9;
+      master.gain.value = 0.92;
       const comp = c.createDynamicsCompressor();
-      comp.threshold.value = -10; comp.ratio.value = 6;
+      comp.threshold.value = -8;
+      comp.knee.value = 12;
+      comp.ratio.value = 4;
       master.connect(comp).connect(c.destination);
     }
     return master;
   }
-  /* 煙火砲聲：升空「咻」聲 + 爆炸低頻「砰」+ 爆裂聲 + 遠處回音 */
+
+  function playSample(c, key, delaySec, gainVal, rateMin, rateMax) {
+    const buf = audioBufs[key];
+    if (!buf) return false;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rateMin + Math.random() * (rateMax - rateMin);
+    const g = c.createGain();
+    g.gain.value = gainVal;
+    src.connect(g).connect(out(c));
+    src.start(c.currentTime + Math.max(0, delaySec));
+    return true;
+  }
+
   function musicOff() {
     const lab = document.getElementById("musicLabel");
     if (lab && lab.textContent && lab.textContent.indexOf("音樂開") < 0) return true;
     return false;
   }
+
   function playFirework(grand = false, opts = {}) {
     if (musicOff()) return false;
-    const c = ensure(); if (!c) return false;
+    const c = ensure();
+    if (!c) return false;
     if (c.state !== "running") {
       fwSoundState.lastBlocked = c.state;
-      // 若剛在使用者操作中解鎖，等 resume 完成再補播（超過 0.6 秒就不補，避免不同步）
       const asked = performance.now();
-      try { c.resume().then(() => { if (c.state === "running" && performance.now() - asked < 600) playFirework(grand, opts); }).catch(() => {}); } catch {}
+      try {
+        c.resume().then(() => {
+          decodeAll(c);
+          if (c.state === "running" && performance.now() - asked < 600) playFirework(grand, opts);
+        }).catch(() => {});
+      } catch {}
       return false;
     }
-    const rise = opts.rise == null ? 0.55 : opts.rise;
-    const now = c.currentTime;
-    const dst = out(c);
-    const vol = (grand ? 1.0 : 0.8) * (opts.gain == null ? 1 : opts.gain);
+    decodeAll(c);
+    const vol = (grand ? 1.0 : 0.82) * (opts.gain == null ? 1 : opts.gain);
+
     if (opts.phase === "rise") {
-      const rr = Math.max(0.28, rise);
-      const w = c.createBufferSource(); w.buffer = noise(c);
-      const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.8;
-      bp.frequency.setValueAtTime(640, now);
-      bp.frequency.exponentialRampToValueAtTime(2800, now + rr);
-      const wg = c.createGain();
-      wg.gain.setValueAtTime(0.0001, now);
-      wg.gain.exponentialRampToValueAtTime(0.20 * vol, now + rr * 0.72);
-      wg.gain.exponentialRampToValueAtTime(0.0001, now + rr + 0.05);
-      w.connect(bp).connect(wg).connect(dst);
-      w.start(now); w.stop(now + rr + 0.07);
-      const wh = c.createOscillator(); wh.type = "sine";
-      wh.frequency.setValueAtTime(760, now);
-      wh.frequency.exponentialRampToValueAtTime(2480, now + rr);
-      const whg = c.createGain();
-      whg.gain.setValueAtTime(0.0001, now);
-      whg.gain.exponentialRampToValueAtTime(0.07 * vol, now + rr * 0.6);
-      whg.gain.exponentialRampToValueAtTime(0.0001, now + rr + 0.03);
-      wh.connect(whg).connect(dst);
-      wh.start(now); wh.stop(now + rr + 0.05);
+      const ok = playSample(c, "launch", 0, 0.34 * vol, 0.94, 1.08);
+      if (ok) {
+        fwSoundState.played++;
+        fwSoundState.lastAt = Date.now();
+      }
+      return ok;
+    }
+
+    const boomKey = grand ? "boom2" : (Math.random() < 0.5 ? "boom1" : "boom2");
+    const playedMain = playSample(c, boomKey, 0, 0.88 * vol, 0.92, 1.08);
+    if (grand) {
+      playSample(c, boomKey === "boom2" ? "boom1" : "boom2", 0.14 + Math.random() * 0.10, 0.72 * vol, 0.88, 1.04);
+      playSample(c, "crackle", 0.22 + Math.random() * 0.12, 0.58 * vol, 0.94, 1.08);
+    } else if (Math.random() < 0.65) {
+      playSample(c, "crackle", 0.18 + Math.random() * 0.14, 0.45 * vol, 0.95, 1.08);
+    }
+
+    if (playedMain) {
       fwSoundState.played++;
       fwSoundState.lastAt = Date.now();
       return true;
     }
-
-    // 1) 升空咻聲 + 頻率上揚的輕哨音
-    if (rise > 0.05) {
-      const w = c.createBufferSource(); w.buffer = noise(c);
-      const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 2.2;
-      bp.frequency.setValueAtTime(700, now);
-      bp.frequency.exponentialRampToValueAtTime(2600, now + rise);
-      const wg = c.createGain();
-      wg.gain.setValueAtTime(0.0001, now);
-      wg.gain.exponentialRampToValueAtTime(0.16 * vol, now + rise * 0.7);
-      wg.gain.exponentialRampToValueAtTime(0.0001, now + rise + 0.04);
-      w.connect(bp).connect(wg).connect(dst);
-      w.start(now); w.stop(now + rise + 0.06);
-      const wh = c.createOscillator(); wh.type = "sine";
-      wh.frequency.setValueAtTime(820, now);
-      wh.frequency.exponentialRampToValueAtTime(2350, now + rise);
-      const whg = c.createGain();
-      whg.gain.setValueAtTime(0.0001, now);
-      whg.gain.exponentialRampToValueAtTime(0.055 * vol, now + rise * 0.55);
-      whg.gain.exponentialRampToValueAtTime(0.0001, now + rise + 0.02);
-      wh.connect(whg).connect(dst);
-      wh.start(now); wh.stop(now + rise + 0.04);
-    }
-
-    // 2) 爆炸：砲口低頻衝擊
-    const t0 = now + rise;
-    const o = c.createOscillator(); o.type = "sine";
-    o.frequency.setValueAtTime(grand ? 120 : 140, t0);
-    o.frequency.exponentialRampToValueAtTime(grand ? 32 : 40, t0 + 0.28);
-    const og = c.createGain();
-    og.gain.setValueAtTime(0.0001, t0);
-    og.gain.exponentialRampToValueAtTime(0.95 * vol, t0 + 0.008);
-    og.gain.exponentialRampToValueAtTime(0.0001, t0 + (grand ? 0.75 : 0.55));
-    o.connect(og).connect(dst);
-    o.start(t0); o.stop(t0 + 0.8);
-
-    // 3) 爆裂噪音（先脆後悶）
-    const dur = grand ? 1.1 : 0.8;
-    const n = c.createBufferSource(); n.buffer = noise(c);
-    const lp = c.createBiquadFilter(); lp.type = "lowpass";
-    lp.frequency.setValueAtTime(grand ? 3200 : 3800, t0);
-    lp.frequency.exponentialRampToValueAtTime(220, t0 + dur);
-    const ng = c.createGain();
-    ng.gain.setValueAtTime(0.0001, t0);
-    ng.gain.exponentialRampToValueAtTime(0.85 * vol, t0 + 0.006);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    n.connect(lp).connect(ng).connect(dst);
-    n.start(t0); n.stop(t0 + dur + 0.02);
-
-    // 4) 遠處回音
-    const e0 = t0 + 0.32;
-    const e = c.createBufferSource(); e.buffer = noise(c);
-    const elp = c.createBiquadFilter(); elp.type = "lowpass"; elp.frequency.value = 420;
-    const eg = c.createGain();
-    eg.gain.setValueAtTime(0.0001, e0);
-    eg.gain.exponentialRampToValueAtTime(0.28 * vol, e0 + 0.05);
-    eg.gain.exponentialRampToValueAtTime(0.0001, e0 + 0.9);
-    e.connect(elp).connect(eg).connect(dst);
-    e.start(e0); e.stop(e0 + 0.95);
-
-    // 5) 餘韻：劈啪火花聲（一般煙火也有，大煙火更密）
-    {
-      const crackN = grand ? 16 : 9;
-      for (let k = 0; k < crackN; k++) {
-        const ct = t0 + 0.25 + Math.random() * 0.7;
-        const cs = c.createBufferSource(); cs.buffer = noise(c);
-        const hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 2500;
-        const cg = c.createGain();
-        cg.gain.setValueAtTime(0.22 * vol, ct);
-        cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.05);
-        cs.connect(hp).connect(cg).connect(dst);
-        cs.start(ct); cs.stop(ct + 0.06);
-      }
-    }
-    fwSoundState.played++;
-    fwSoundState.lastAt = Date.now();
-    return true;
+    return false;
   }
+
   function playLantern() {
     const c = ensure(); if (!c) return;
     const now = c.currentTime;
@@ -235,14 +217,16 @@ function createNyeAudio() {
       o.start(now + idx * 0.07); o.stop(now + idx * 0.07 + 0.36);
     });
   }
-  // 瀏覽器禁止自動播放：第一次點擊／觸控／按鍵（含「音樂」開關）時解鎖音訊
   const unlock = () => {
     const c = ensure();
     if (!c) return;
-    if (c.state === "suspended") c.resume().then(() => { fwSoundState.unlocked = c.state === "running"; }).catch(() => {});
-    else fwSoundState.unlocked = c.state === "running";
+    if (c.state === "suspended") c.resume().then(() => { decodeAll(c); fwSoundState.unlocked = c.state === "running"; }).catch(() => {});
+    else { decodeAll(c); fwSoundState.unlocked = c.state === "running"; }
   };
   ["pointerdown", "touchend", "mousedown", "keydown", "click"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+  fwSoundState.loadedFiles = 0;
+  fwSoundState.decodedFiles = 0;
+  fwSoundState.sfxReady = false;
   window.__nyeFwSound = fwSoundState;
   fwSoundState.ctxState = () => (ctx ? ctx.state : "none");
   return { playFirework, playLantern, playPetChime };
@@ -290,39 +274,54 @@ function drawFacade2027Canvas(c, cd) {
   const w = c.width, h = c.height;
   const g = c.getContext("2d");
   g.clearRect(0, 0, w, h);
+
+  // 深黑金緞面底板
   const bg = g.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, "rgba(9,16,38,0.94)");
-  bg.addColorStop(0.5, "rgba(18,24,52,0.95)");
-  bg.addColorStop(1, "rgba(26,20,12,0.94)");
+  bg.addColorStop(0, "#070b18");
+  bg.addColorStop(0.5, "#0f172e");
+  bg.addColorStop(1, "#0b0e18");
   g.fillStyle = bg;
-  g.fillRect(10, 10, w - 20, h - 20);
-  g.strokeStyle = "#ffd97e";
-  g.lineWidth = 8;
+  g.fillRect(0, 0, w, h);
+
+  // 細緻雙層香檳金外框
+  g.strokeStyle = "#f4ce74";
+  g.lineWidth = 10;
   g.strokeRect(14, 14, w - 28, h - 28);
-  g.strokeStyle = "rgba(255,235,176,0.35)";
-  g.lineWidth = 2;
-  g.strokeRect(28, 28, w - 56, h - 56);
-  g.fillStyle = "#f5d282";
-  g.font = "700 32px \"Noto Sans TC\", sans-serif";
-  g.textAlign = "center";
-  g.fillText("S.T.A.R 史塔跨年盛典・新年新希望", w / 2, 74);
-  g.save();
-  g.shadowColor = "rgba(255, 206, 102, 0.9)";
-  g.shadowBlur = 28;
-  const tg = g.createLinearGradient(0, 95, 0, 260);
-  tg.addColorStop(0, "#fff9e0");
-  tg.addColorStop(0.45, "#ffe194");
-  tg.addColorStop(1, "#d99a2e");
+  g.strokeStyle = "rgba(255, 232, 168, 0.42)";
+  g.lineWidth = 3;
+  g.strokeRect(32, 32, w - 64, h - 64);
+
+  // 左側超大清晰 2027 金字
+  const tg = g.createLinearGradient(0, 80, 0, h - 80);
+  tg.addColorStop(0, "#fffdf0");
+  tg.addColorStop(0.45, "#ffe08a");
+  tg.addColorStop(1, "#d89b32");
   g.fillStyle = tg;
-  g.font = "900 184px \"Noto Sans TC\", Georgia, serif";
-  g.fillText("2027", w / 2, 246);
-  g.restore();
-  g.fillStyle = "#eaf2ff";
-  g.font = "700 34px \"Noto Sans TC\", sans-serif";
+  g.font = '900 248px Georgia, "Noto Sans TC", serif';
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("2027", 410, h * 0.53);
+
+  // 中間細金垂直分隔線
+  const divG = g.createLinearGradient(0, 72, 0, h - 72);
+  divG.addColorStop(0, "rgba(244,206,116,0.08)");
+  divG.addColorStop(0.5, "rgba(244,206,116,0.92)");
+  divG.addColorStop(1, "rgba(244,206,116,0.08)");
+  g.fillStyle = divG;
+  g.fillRect(790, 72, 4, h - 144);
+
+  // 右側主標與倒數：字體超大、高對比、不塞雜字
+  g.textAlign = "left";
+  g.fillStyle = "#fff8e8";
+  g.font = '900 94px "Noto Sans TC", "PingFang TC", sans-serif';
+  g.fillText("S.T.A.R 史塔跨年盛典", 848, h * 0.33);
+
+  g.fillStyle = "#ffd97d";
+  g.font = '800 72px "Noto Sans TC", "PingFang TC", sans-serif';
   const sub = cd.past
-    ? "HAPPY NEW YEAR 2027｜董事長 LEO易凡 祝您穩健布局"
-    : "距離 2027 跨年 " + cd.d + "天 " + String(cd.h).padStart(2, "0") + ":" + String(cd.m).padStart(2, "0") + ":" + String(cd.s).padStart(2, "0");
-  g.fillText(sub, w / 2, 314);
+    ? "2027 新年快樂・董事長 LEO易凡"
+    : "倒數 " + cd.d + "天 " + String(cd.h).padStart(2, "0") + ":" + String(cd.m).padStart(2, "0") + ":" + String(cd.s).padStart(2, "0");
+  g.fillText(sub, 848, h * 0.69);
 }
 
 function makeLightboxTex(kicker, title, lines, accent = "#ffd97e") {
@@ -405,38 +404,34 @@ export function installNye2027_3D(ctx) {
   const nyeFogColor = new T.Color(0x070d20);
   const origFogColor = scene.fog ? scene.fog.color.clone() : null;
 
-  /* 2) 大樓外牆「2027」金色光雕倒數看板 */
+  /* 2) 大樓入口雨遮前緣「2027」高清黑金跨年牌樓（絕不重疊上方「史塔金融大樓」招牌） */
   const facadeCanvas = document.createElement("canvas");
-  facadeCanvas.width = 1024; facadeCanvas.height = 360;
+  facadeCanvas.width = 2048; facadeCanvas.height = 512;
   drawFacade2027Canvas(facadeCanvas, getCountdown2027());
   const facadeTex = new T.CanvasTexture(facadeCanvas);
-  facadeTex.colorSpace = THREE.SRGBColorSpace;
+  facadeTex.colorSpace = T.SRGBColorSpace;
+  facadeTex.generateMipmaps = true;
+  facadeTex.minFilter = T.LinearMipmapLinearFilter;
+  facadeTex.magFilter = T.LinearFilter;
+  facadeTex.anisotropy = renderer && renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 8;
 
   const facadeGroup = new T.Group();
-  facadeGroup.position.set(0, 6.15, 0.78);
-  facadeGroup.scale.setScalar(1.08);
-  facadeGroup.add(new T.Mesh(new T.BoxGeometry(10.8, 3.85, 0.26), navyMat));
+  facadeGroup.position.set(0, 4.95, 3.55);
+  facadeGroup.add(new T.Mesh(new T.BoxGeometry(8.35, 1.72, 0.22), navyMat));
   const facadeFace = new T.Mesh(
-    new T.PlaneGeometry(10.4, 3.55),
+    new T.PlaneGeometry(8.05, 1.56),
     new T.MeshBasicMaterial({ map: facadeTex, toneMapped: false })
   );
-  facadeFace.position.z = 0.15;
+  facadeFace.position.z = 0.13;
   facadeGroup.add(facadeFace);
-  const topBar = new T.Mesh(new T.BoxGeometry(11.1, 0.18, 0.34), warmGlowMat);
-  topBar.position.y = 1.98; facadeGroup.add(topBar);
-  const botBar = new T.Mesh(new T.BoxGeometry(11.1, 0.18, 0.34), warmGlowMat);
-  botBar.position.y = -1.98; facadeGroup.add(botBar);
-  [-5.55, 5.55].forEach(sx => {
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffe4a0, transparent: true, opacity: 0.72, blending: T.AdditiveBlending, depthWrite: false }));
-    sp.position.set(sx, 0, 0.3);
-    sp.scale.set(1.15, 1.15, 1);
-    sp.material.opacity = 0.28;
-    facadeGroup.add(sp);
-  });
+  const topBar = new T.Mesh(new T.BoxGeometry(8.55, 0.10, 0.28), warmGlowMat);
+  topBar.position.y = 0.89; facadeGroup.add(topBar);
+  const botBar = new T.Mesh(new T.BoxGeometry(8.55, 0.10, 0.28), warmGlowMat);
+  botBar.position.y = -0.89; facadeGroup.add(botBar);
   (tower || outdoorRoot).add(facadeGroup);
-  registerHit("fireworks", 0, 6.15, 0.85, 11.2, 4.2, 1.4, tower || outdoorRoot);
+  registerHit("fireworks", 0, 4.95, 3.65, 8.6, 2.0, 1.2, tower || outdoorRoot);
 
-  /* 3) 水池金色煙火倒影 */
+    /* 3) 水池金色煙火倒影 */
   const pondShimmerMat = new T.MeshBasicMaterial({
     map: glowTex, color: 0xffd97d, transparent: true, opacity: 0.22,
     blending: T.AdditiveBlending, depthWrite: false,
@@ -607,7 +602,7 @@ export function installNye2027_3D(ctx) {
   let goldFoilMode = false;
 
 
-  /* 高清 2D 垂柳煙火疊層：避開 WebGL Bloom 把煙火糊成黃球 */
+  /* 高清低耗 2D 垂柳煙火＋三幕夜空文字秀（史塔 LEO易凡 → 新年快樂・平安順心 → 2027） */
   const fw2d = (() => {
     const cv = document.createElement("canvas");
     cv.id = "nyeFw2d";
@@ -617,23 +612,21 @@ export function installNye2027_3D(ctx) {
     const g = cv.getContext("2d");
     const rockets = [];
     const sparks = [];
-    const glyphs = [];
+    const textPts = [];
     let W = 0, H = 0, dpr = 1;
     let shown = false;
-    let lastTickMs = 0;
-    let pendingWall = 0.016;
-    let glyphsDelay = -1;
-    let glyphAt = null;
+
     const PALS = [
-      { c: "#ffd24a", hi: "#fff6d0" },
-      { c: "#ff3ec8", hi: "#ffd0f2" },
-      { c: "#9b5cff", hi: "#e4d4ff" },
-      { c: "#6ad8ff", hi: "#e6f8ff" },
-      { c: "#3dff9a", hi: "#d8ffe9" },
-      { c: "#ffb03a", hi: "#fff1cc" },
+      { c: "#ffd24a", hi: "#fff8d6" },
+      { c: "#ff4fc3", hi: "#ffd9f2" },
+      { c: "#a56cff", hi: "#ece0ff" },
+      { c: "#66dcff", hi: "#e8f9ff" },
+      { c: "#48ffa0", hi: "#dcffec" },
+      { c: "#ffae42", hi: "#fff2d0" },
     ];
+
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = window.innerWidth; H = window.innerHeight;
       const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
       if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
@@ -642,85 +635,240 @@ export function installNye2027_3D(ctx) {
     resize();
     window.addEventListener("resize", resize);
 
+    function maxSparks() { return W < 900 ? 280 : 440; }
+
     function radiusFor() {
-      if (W < 900) return W * (0.20 + Math.random() * 0.11);
-      return H * (0.17 + Math.random() * 0.10);
+      if (W < 900) return W * (0.19 + Math.random() * 0.08);
+      return H * (0.13 + Math.random() * 0.07);
     }
 
     function spawnBurst(x, y, pal, radius, count) {
+      const cap = maxSparks();
+      if (sparks.length + count > cap) {
+        const drop = Math.min(sparks.length, sparks.length + count - cap);
+        if (drop > 0) sparks.splice(0, drop);
+      }
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
-        const spd = radius * 2.05 * (0.76 + Math.random() * 0.34);
+        const spd = radius * 1.95 * (0.72 + Math.random() * 0.36);
         const p = {
           x, y,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd * (0.86 + Math.random() * 0.22) - radius * 0.55,
-          hx: new Float32Array(18),
-          hy: new Float32Array(18),
+          vy: Math.sin(a) * spd * (0.82 + Math.random() * 0.22) - radius * 0.35,
+          hx: new Float32Array(7),
+          hy: new Float32Array(7),
           hn: 1,
           life: 0,
-          max: 3.6 + Math.random() * 0.6,
+          max: 1.55 + Math.random() * 0.45,
           pal,
           w: 1.25 + Math.random() * 0.35,
-          crack: Math.random() < 0.62,
+          crack: Math.random() < 0.45,
         };
         p.hx[0] = x; p.hy[0] = y;
         sparks.push(p);
       }
     }
 
-    function spawn2027(cx, cy) {
-      const pts = SHAPE_2027;
-      const scale = (W < 900 ? W : H) * 0.013;
-      for (let i = 0; i < pts.length; i++) {
-        const p = {
-          x: cx + pts[i][0] * scale,
-          y: cy - pts[i][1] * scale,
-          vx: (Math.random() - 0.5) * 6,
-          vy: 4 + Math.random() * 8,
-          hx: new Float32Array(5),
-          hy: new Float32Array(5),
-          hn: 1,
-          life: 0,
-          max: 1.65 + Math.random() * 0.35,
-          pal: PALS[0],
-          w: 1.2,
-          crack: true,
-        };
-        p.hx[0] = p.x; p.hy[0] = p.y;
-        glyphs.push(p);
+    /* 三幕夜空煙火文字秀狀態機 */
+    const SHOW_ACTS = [
+      { lines: ["史塔  LEO易凡"], color: "#ffe394", hi: "#fffdf2", hold: 2.55, scale: 1.0, flank: [PALS[0], PALS[3]] },
+      { lines: ["新年快樂", "平安順心"], color: "#ffd2b8", hi: "#fff7ef", hold: 2.55, scale: 1.0, flank: [PALS[1], PALS[2]] },
+      { lines: ["2027"], color: "#ffd866", hi: "#fffdf0", hold: 2.90, scale: 1.48, flank: [PALS[0], PALS[1], PALS[3], PALS[4]] },
+    ];
+    let showActive = false;
+    let showActIdx = -1;
+    let showActAge = 0;
+    let showPendingDelay = 0;
+    let activeBanner = null; // { lines, cx, cy, fontSize, color, hi, age, dur }
+
+    function sampleTextPoints(lines, cx, cy, fontSize, color, hi, dur) {
+      textPts.length = 0;
+      const narrow = W < 900;
+      const cw = Math.min(640, Math.max(320, Math.round(W * 0.92)));
+      const lineH = Math.round(fontSize * 1.24);
+      const ch = Math.max(110, Math.round(lineH * lines.length + fontSize * 0.7));
+      const oc = document.createElement("canvas");
+      oc.width = cw; oc.height = ch;
+      const og = oc.getContext("2d");
+      og.clearRect(0, 0, cw, ch);
+      og.fillStyle = "#ffffff";
+      og.textAlign = "center";
+      og.textBaseline = "middle";
+      og.font = '900 ' + fontSize + 'px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+      lines.forEach((ln, idx) => {
+        const ly = ch / 2 + (idx - (lines.length - 1) / 2) * lineH;
+        og.fillText(ln, cw / 2, ly);
+      });
+      const img = og.getImageData(0, 0, cw, ch).data;
+      const step = narrow ? (lines[0] === "2027" ? 4 : 3) : 4;
+      const maxPts = narrow ? 230 : 340;
+      const raw = [];
+      for (let y = 0; y < ch; y += step) {
+        for (let x = 0; x < cw; x += step) {
+          if (img[(y * cw + x) * 4 + 3] > 120) {
+            raw.push([cx - cw / 2 + x, cy - ch / 2 + y]);
+          }
+        }
       }
+      const stride = Math.max(1, Math.ceil(raw.length / maxPts));
+      for (let i = 0; i < raw.length; i += stride) {
+        const tx = raw[i][0], ty = raw[i][1];
+        const ang = Math.atan2(ty - cy, tx - cx);
+        const dist = 10 + Math.random() * 24;
+        textPts.push({
+          sx: cx + (tx - cx) * 0.25,
+          sy: cy + (ty - cy) * 0.25,
+          tx, ty,
+          x: tx, y: ty,
+          vx: Math.cos(ang) * dist * 0.45 + (Math.random() - 0.5) * 14,
+          vy: 14 + Math.random() * 26,
+          age: 0,
+          dur,
+          color: Math.random() < 0.35 ? hi : color,
+          phase: Math.random() * 6.28,
+          r: (narrow ? 1.5 : 1.8) + Math.random() * 0.9,
+        });
+      }
+      activeBanner = { lines, cx, cy, fontSize, lineH, color, hi, age: 0, dur };
+    }
+
+
+    /* 台北 101 塔身 3D→2D 投影層層放射煙火（金白／桃紅／冰藍／翠綠） */
+    let t101Nodes = []; // [{ x, y, spire?: boolean }]
+    const T101_PALS = [
+      { c: "#ffd866", hi: "#fffdf0" },
+      { c: "#ff4fc3", hi: "#ffdcf4" },
+      { c: "#5ee2ff", hi: "#ebfbff" },
+      { c: "#48ffa0", hi: "#dcffec" },
+    ];
+    let t101PalIdx = 0;
+
+    function setT101Nodes(nodes) {
+      t101Nodes = nodes || [];
+    }
+
+    function spawnT101Show(grand = false) {
+      if (!t101Nodes.length || !shown) return;
+      const narrow = W < 900;
+      const cap = maxSparks();
+      const basePal = T101_PALS[t101PalIdx % T101_PALS.length];
+      const altPal = T101_PALS[(t101PalIdx + 1) % T101_PALS.length];
+      t101PalIdx++;
+
+      for (let ni = 0; ni < t101Nodes.length; ni++) {
+        const nd = t101Nodes[ni];
+        if (nd.x < -30 || nd.x > W + 30 || nd.y < 10 || nd.y > H * 0.62) continue;
+        const pal = ni % 2 === 0 ? basePal : altPal;
+        if (nd.spire) {
+          // 塔尖大綻放（向上與四周扇形放射）
+          const cnt = grand ? (narrow ? 28 : 40) : (narrow ? 18 : 26);
+          if (sparks.length + cnt > cap) sparks.splice(0, Math.min(sparks.length, sparks.length + cnt - cap));
+          const rad = (narrow ? W * 0.13 : H * 0.11) * (grand ? 1.25 : 1.0);
+          for (let i = 0; i < cnt; i++) {
+            const a = -Math.PI * 0.92 + (i / Math.max(1, cnt - 1)) * Math.PI * 0.84 + (Math.random() - 0.5) * 0.14;
+            const spd = rad * (1.7 + Math.random() * 0.8);
+            const p = {
+              x: nd.x, y: nd.y,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd - rad * 0.25,
+              hx: new Float32Array(7), hy: new Float32Array(7), hn: 1,
+              life: 0, max: 1.25 + Math.random() * 0.4,
+              pal: i % 3 === 0 ? T101_PALS[0] : pal,
+              w: 1.3 + Math.random() * 0.35, crack: Math.random() < 0.5,
+            };
+            p.hx[0] = nd.x; p.hy[0] = nd.y;
+            sparks.push(p);
+          }
+        } else {
+          // 各竹節層向左＋向右對稱扇形噴射（經典台北 101 跨年煙火）
+          const perSide = grand ? (narrow ? 7 : 10) : (narrow ? 5 : 7);
+          const total = perSide * 2;
+          if (sparks.length + total > cap) sparks.splice(0, Math.min(sparks.length, sparks.length + total - cap));
+          const rad = (narrow ? W * 0.115 : H * 0.095) * (grand ? 1.2 : 1.0);
+          for (const dir of [-1, 1]) {
+            for (let k = 0; k < perSide; k++) {
+              const spread = (k / Math.max(1, perSide - 1) - 0.5) * 0.72; // ±20° 扇形
+              const ang = (dir > 0 ? -0.18 : Math.PI + 0.18) + spread + (Math.random() - 0.5) * 0.08;
+              const spd = rad * (1.55 + Math.random() * 0.75);
+              const p = {
+                x: nd.x + dir * 3, y: nd.y,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                hx: new Float32Array(7), hy: new Float32Array(7), hn: 1,
+                life: 0, max: 1.05 + Math.random() * 0.38,
+                pal, w: 1.2 + Math.random() * 0.3, crack: Math.random() < 0.4,
+              };
+              p.hx[0] = p.x; p.hy[0] = p.y;
+              sparks.push(p);
+            }
+          }
+        }
+      }
+    }
+
+    function triggerAct(idx) {
+      if (idx < 0 || idx >= SHOW_ACTS.length) return;
+      const act = SHOW_ACTS[idx];
+      showActIdx = idx;
+      showActAge = 0;
+      const narrow = W < 900;
+      const baseFs = narrow ? Math.round(Math.min(46, Math.max(32, W * 0.105))) : Math.round(Math.min(72, W * 0.052));
+      const fontSize = Math.round(baseFs * act.scale);
+      const cx = W * 0.50;
+      const cy = H * (narrow ? 0.205 : 0.20);
+      sampleTextPoints(act.lines, cx, cy, fontSize, act.color, act.hi, act.hold + 0.85);
+
+      // 兩側襯托垂柳煙火
+      const flankSlots = idx === 2
+        ? [[0.16, 0.16], [0.84, 0.16], [0.24, 0.27], [0.76, 0.27]]
+        : [[0.17, 0.19], [0.83, 0.19]];
+      flankSlots.forEach((sl, k) => {
+        const pal = act.flank[k % act.flank.length];
+        const tx = W * sl[0], ty = H * sl[1];
+        spawnBurst(tx, ty, pal, radiusFor() * (idx === 2 ? 1.05 : 0.88), narrow ? 48 : 66);
+      });
+      spawnT101Show(idx === 2);
+      if (window.__nyeBoom) window.__nyeBoom(idx === 2);
+    }
+
+    function startSkyShow() {
+      showActive = true;
+      showActIdx = -1;
+      showActAge = 0;
+      showPendingDelay = 0.35;
+      textPts.length = 0;
+      activeBanner = null;
     }
 
     function launch(kind) {
       const narrow = W < 900;
       const low = document.body.classList.contains("uk-lowmotion");
       const grand = kind === "grand";
-      const n = grand ? (low ? 3 : 4) : 1;
+      const n = grand ? (low ? 2 : 3) : 1;
       const slots = narrow
-        ? [[0.20, 0.18], [0.50, 0.14], [0.78, 0.20], [0.34, 0.26], [0.66, 0.24]]
-        : [[0.20, 0.22], [0.46, 0.15], [0.74, 0.20], [0.33, 0.30], [0.62, 0.27]];
+        ? [[0.20, 0.15], [0.50, 0.12], [0.80, 0.17], [0.34, 0.24], [0.66, 0.22]]
+        : [[0.20, 0.16], [0.48, 0.13], [0.76, 0.17], [0.33, 0.25], [0.64, 0.23]];
       const base = Math.floor(Math.random() * slots.length);
       for (let i = 0; i < n; i++) {
         const slot = slots[(base + i) % slots.length];
         const tx = W * (slot[0] + (Math.random() - 0.5) * 0.05);
-        const ty = H * (slot[1] + (Math.random() - 0.5) * 0.035);
+        const ty = H * (slot[1] + (Math.random() - 0.5) * 0.03);
+        const sy = H * (narrow ? 0.45 : 0.48);
         rockets.push({
-          x: tx, y: H * (narrow ? 0.50 : 0.56),
-          sx: tx + (Math.random() - 0.5) * W * 0.03,
-          sy: H * (narrow ? 0.50 : 0.56),
+          x: tx, y: sy,
+          sx: tx + (Math.random() - 0.5) * W * 0.025,
+          sy,
           tx, ty,
-          t: -i * 0.06,
-          dur: 0.58 + Math.random() * 0.12,
+          t: -i * 0.08,
+          dur: 0.48 + Math.random() * 0.10,
           pal: PALS[(base + i) % PALS.length],
-          radius: radiusFor() * (grand ? 1.06 : 1),
+          radius: radiusFor() * (grand ? 1.04 : 0.95),
           grand,
           hx: [], hy: [],
         });
       }
-      if (grand) {
-        glyphsDelay = 0.95;
-        glyphAt = { x: W * 0.50, y: H * (narrow ? 0.32 : 0.30) };
+      if (grand && !showActive) {
+        triggerAct(2);
       }
     }
 
@@ -732,79 +880,58 @@ export function installNye2027_3D(ctx) {
     }
 
     function stepSparks(list, dt, grav) {
-      const drag = Math.pow(0.972, dt * 60);
+      const drag = Math.pow(0.955, dt * 60);
+      const yCutoff = H * 0.54;
       for (let i = list.length - 1; i >= 0; i--) {
         const p = list[i];
         p.life += dt;
-        if (p.life >= p.max) { list.splice(i, 1); continue; }
+        if (p.life >= p.max || p.y > yCutoff) { list.splice(i, 1); continue; }
         p.vx *= drag;
         p.vy = p.vy * drag + grav * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        pushHist(p, 16);
+        pushHist(p, 7);
       }
     }
 
-    function drawTrail(p, alphaMul) {
+    function drawTrailFast(p) {
       const n = p.hn;
       if (n < 2) return;
-      const fade = Math.max(0, 1 - p.life / p.max);
-      g.lineCap = "round";
-      g.lineJoin = "round";
-      for (let i = n - 1; i > 0; i--) {
-        const k = 1 - i / n;
-        g.beginPath();
-        g.moveTo(p.hx[i], p.hy[i]);
-        g.lineTo(p.hx[i - 1], p.hy[i - 1]);
-        g.strokeStyle = p.pal.c;
-        g.globalAlpha = alphaMul * fade * (0.16 + 0.78 * k);
-        g.lineWidth = p.w * (0.28 + 0.85 * k);
-        g.stroke();
-      }
+      const lifeFade = Math.max(0, 1 - p.life / p.max);
+      const yFade = p.y < H * 0.44 ? 1 : Math.max(0, 1 - (p.y - H * 0.44) / (H * 0.10));
+      const fade = lifeFade * yFade;
+      if (fade < 0.02) return;
+
+      // 1) 主光絲：單筆折線繪製（大幅省下 8x Canvas stroke 次數）
       g.beginPath();
-      g.moveTo(p.hx[Math.min(2, n - 1)], p.hy[Math.min(2, n - 1)]);
+      g.moveTo(p.hx[n - 1], p.hy[n - 1]);
+      for (let i = n - 2; i >= 0; i--) g.lineTo(p.hx[i], p.hy[i]);
+      g.strokeStyle = p.pal.c;
+      g.globalAlpha = fade * 0.82;
+      g.lineWidth = p.w;
+      g.stroke();
+
+      // 2) 高亮火頭
+      g.beginPath();
+      g.moveTo(p.hx[1], p.hy[1]);
       g.lineTo(p.hx[0], p.hy[0]);
       g.strokeStyle = p.pal.hi;
-      g.globalAlpha = alphaMul * fade;
-      g.lineWidth = Math.max(0.65, p.w * 0.48);
+      g.globalAlpha = fade;
+      g.lineWidth = Math.max(0.9, p.w * 0.65);
       g.stroke();
-      if (p.crack && p.life > 0.4 && Math.sin(p.life * 40 + p.x) > 0.15) {
-        g.globalAlpha = alphaMul * fade * 0.9;
-        g.fillStyle = "#fff8e0";
-        g.fillRect(p.x - 0.6, p.y - 0.6, 1.4, 1.4);
-      }
-    }
 
-    function drawReflection() {
-      if (!sparks.length) return;
-      const horizon = H * 0.64;
-      g.save();
-      g.beginPath();
-      g.rect(0, horizon, W, H * 0.22);
-      g.clip();
-      for (let i = 0; i < sparks.length; i += 3) {
-        const p = sparks[i];
-        if (p.hn < 2) continue;
-        const fade = Math.max(0, 1 - p.life / p.max);
-        g.beginPath();
-        for (let k = p.hn - 1; k >= 0; k--) {
-          const yy = horizon + (horizon - p.hy[k]) * 0.38;
-          const xx = p.hx[k] + Math.sin(yy * 0.07 + p.life * 5) * 2.6;
-          if (k === p.hn - 1) g.moveTo(xx, yy); else g.lineTo(xx, yy);
-        }
-        g.strokeStyle = p.pal.c;
-        g.globalAlpha = 0.055 * fade;
-        g.lineWidth = 1;
-        g.stroke();
+      if (p.crack && p.life > 0.3 && Math.sin(p.life * 34 + p.x) > 0.35) {
+        g.globalAlpha = fade * 0.9;
+        g.fillStyle = "#fff8e0";
+        g.fillRect(p.x - 0.8, p.y - 0.8, 1.8, 1.8);
       }
-      g.restore();
     }
 
     function tick(dt, outdoor) {
       if (!outdoor) {
         if (shown) {
-          rockets.length = 0; sparks.length = 0; glyphs.length = 0;
-          glyphsDelay = -1;
+          rockets.length = 0; sparks.length = 0; textPts.length = 0;
+          activeBanner = null; showActive = false; showActIdx = -1;
           g.setTransform(1, 0, 0, 1, 0, 0);
           g.clearRect(0, 0, cv.width, cv.height);
           cv.style.display = "none";
@@ -812,72 +939,170 @@ export function installNye2027_3D(ctx) {
         }
         return;
       }
-      if (!shown) { cv.style.display = "block"; shown = true; resize(); }
-      const nowMs = performance.now();
-      let wall = lastTickMs ? (nowMs - lastTickMs) / 1000 : dt;
-      lastTickMs = nowMs;
-      if (!(wall > 0)) wall = dt || 0.016;
-      wall = Math.min(1.35, wall);
-      let remain = wall;
-      while (remain > 0.0001) {
-      dt = Math.min(0.033, remain);
-      remain -= dt;
+      if (!shown) {
+        cv.style.display = "block";
+        shown = true;
+        resize();
+        startSkyShow();
+      }
+
+      // 單步固定上限，絕不跑多重子步死循環
+      const stepDt = Math.min(0.05, dt > 0 ? dt : 0.016);
+
+      // 三幕文字秀排程
+      if (showActive) {
+        if (showActIdx < 0) {
+          showPendingDelay -= stepDt;
+          if (showPendingDelay <= 0) triggerAct(0);
+        } else {
+          showActAge += stepDt;
+          const actDur = SHOW_ACTS[showActIdx].hold + 0.95;
+          if (showActAge >= actDur) {
+            if (showActIdx + 1 < SHOW_ACTS.length) {
+              triggerAct(showActIdx + 1);
+            } else {
+              showActive = false;
+              showActIdx = -1;
+            }
+          }
+        }
+      }
+
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
-        r.t += dt;
+        r.t += stepDt;
         if (r.t < 0) continue;
         const u = Math.min(1, r.t / r.dur);
         const e = 1 - Math.pow(1 - u, 1.55);
         r.x = r.sx + (r.tx - r.sx) * e;
         r.y = r.sy + (r.ty - r.sy) * e;
         r.hx.push(r.x); r.hy.push(r.y);
-        if (r.hx.length > 11) { r.hx.shift(); r.hy.shift(); }
+        if (r.hx.length > 7) { r.hx.shift(); r.hy.shift(); }
         if (u >= 1) {
           const low = document.body.classList.contains("uk-lowmotion");
-          spawnBurst(r.tx, r.ty, r.pal, r.radius, low ? 42 : (r.grand ? 92 : 78));
+          const narrow = W < 900;
+          const cnt = low ? 28 : (narrow ? (r.grand ? 58 : 44) : (r.grand ? 82 : 62));
+          spawnBurst(r.tx, r.ty, r.pal, r.radius, cnt);
           if (window.__nyeBoom) window.__nyeBoom(r.grand);
           rockets.splice(i, 1);
         }
       }
-      if (glyphsDelay >= 0) {
-        glyphsDelay -= dt;
-        if (glyphsDelay < 0 && glyphAt) { spawn2027(glyphAt.x, glyphAt.y); glyphAt = null; glyphsDelay = -1; }
+
+      stepSparks(sparks, stepDt, 135);
+
+      if (activeBanner) {
+        activeBanner.age += stepDt;
+        if (activeBanner.age >= activeBanner.dur) activeBanner = null;
       }
-      stepSparks(sparks, dt, 340);
-      stepSparks(glyphs, dt, 16);
+      for (let i = textPts.length - 1; i >= 0; i--) {
+        const tp = textPts[i];
+        tp.age += stepDt;
+        if (tp.age >= tp.dur) { textPts.splice(i, 1); continue; }
+        const formDur = 0.34;
+        const scatterAt = tp.dur - 0.72;
+        if (tp.age < formDur) {
+          const u = tp.age / formDur;
+          const ease = 1 - Math.pow(1 - u, 3);
+          tp.x = tp.sx + (tp.tx - tp.sx) * ease;
+          tp.y = tp.sy + (tp.ty - tp.sy) * ease;
+        } else if (tp.age < scatterAt) {
+          tp.x = tp.tx + Math.sin(tp.age * 7 + tp.phase) * 0.7;
+          tp.y = tp.ty + Math.cos(tp.age * 6 + tp.phase) * 0.7;
+        } else {
+          tp.vy += 68 * stepDt;
+          tp.x += tp.vx * stepDt;
+          tp.y += tp.vy * stepDt;
+        }
       }
 
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
+      g.lineCap = "round";
+      g.lineJoin = "round";
       g.globalCompositeOperation = "lighter";
+
+      // 1) 升空尾跡
       for (let i = 0; i < rockets.length; i++) {
         const r = rockets[i];
         if (r.t < 0 || r.hx.length < 2) continue;
         g.beginPath();
-        for (let k = 0; k < r.hx.length; k++) {
-          if (k === 0) g.moveTo(r.hx[k], r.hy[k]); else g.lineTo(r.hx[k], r.hy[k]);
-        }
-        g.strokeStyle = "#ffb24a";
-        g.globalAlpha = 0.9;
-        g.lineWidth = 1.7;
+        g.moveTo(r.hx[0], r.hy[0]);
+        for (let k = 1; k < r.hx.length; k++) g.lineTo(r.hx[k], r.hy[k]);
+        g.strokeStyle = "#ffb84d";
+        g.globalAlpha = 0.88;
+        g.lineWidth = 1.6;
         g.stroke();
-        g.beginPath();
-        g.arc(r.x, r.y, 2.1, 0, Math.PI * 2);
-        g.fillStyle = "#fff6d2";
+        g.fillStyle = "#fff8dc";
         g.globalAlpha = 1;
-        g.fill();
+        g.fillRect(r.x - 1.5, r.y - 1.5, 3, 3);
       }
-      for (let i = 0; i < sparks.length; i++) drawTrail(sparks[i], 1);
-      for (let i = 0; i < glyphs.length; i++) drawTrail(glyphs[i], 1);
-      drawReflection();
+
+      // 2) 垂柳煙火光絲
+      for (let i = 0; i < sparks.length; i++) drawTrailFast(sparks[i]);
+
+      // 3) 夜空文字秀（無 shadowBlur：柔和發光底襯＋閃耀煙火粒子點陣，手機小螢幕一眼清晰）
+      if (activeBanner) {
+        const b = activeBanner;
+        const fadeIn = Math.min(1, b.age / 0.35);
+        const fadeOut = b.age > b.dur - 0.75 ? Math.max(0, (b.dur - b.age) / 0.75) : 1;
+        const alpha = fadeIn * fadeOut;
+        if (alpha > 0.02) {
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.font = '900 ' + b.fontSize + 'px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+          b.lines.forEach((ln, idx) => {
+            const ly = b.cy + (idx - (b.lines.length - 1) / 2) * b.lineH;
+            // 外層柔和金暈（用粗描邊取代耗能的 shadowBlur）
+            g.strokeStyle = b.color;
+            g.lineWidth = Math.max(4, b.fontSize * 0.14);
+            g.globalAlpha = alpha * 0.24;
+            g.strokeText(ln, b.cx, ly);
+            // 中層清晰金字
+            g.fillStyle = b.color;
+            g.globalAlpha = alpha * 0.52;
+            g.fillText(ln, b.cx, ly);
+            // 內核亮白字心
+            g.fillStyle = b.hi;
+            g.globalAlpha = alpha * 0.72;
+            g.fillText(ln, b.cx, ly);
+          });
+        }
+      }
+
+      for (let i = 0; i < textPts.length; i++) {
+        const tp = textPts[i];
+        const fadeIn = Math.min(1, tp.age / 0.25);
+        const fadeOut = tp.age > tp.dur - 0.72 ? Math.max(0, (tp.dur - tp.age) / 0.72) : 1;
+        const twinkle = 0.65 + 0.35 * Math.sin(tp.age * 16 + tp.phase);
+        const a = fadeIn * fadeOut * twinkle;
+        if (a < 0.03 || tp.y > H * 0.52) continue;
+        g.globalAlpha = a;
+        g.fillStyle = tp.color;
+        const s = tp.r * 2;
+        g.fillRect(tp.x - tp.r, tp.y - tp.r, s, s);
+      }
+
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
     }
 
-    window.__nyeFw2d = { sparks: () => sparks.length, rockets: () => rockets.length, glyphs: () => glyphs.length };
-    return { launch, tick };
+    window.__nyeFw2d = {
+      sparks: () => sparks.length,
+      rockets: () => rockets.length,
+      glyphs: () => textPts.length,
+      actIndex: () => showActIdx,
+      bannerText: () => (activeBanner ? activeBanner.lines.join(" ") : ""),
+      startShow: () => { if (shown) startSkyShow(); },
+      t101Nodes: () => t101Nodes.length,
+      fire101: (grand) => spawnT101Show(!!grand),
+      jumpShow: (idx) => {
+        if (!shown) { cv.style.display = "block"; shown = true; resize(); }
+        showActive = true;
+        triggerAct(idx);
+      },
+    };
+    return { launch, tick, startSkyShow, setT101Nodes, spawnT101Show };
   })();
-
 
   let lastFwSoundAt = -10;
   function launchFireworkBurst(kind = "normal") {
@@ -1035,7 +1260,7 @@ export function installNye2027_3D(ctx) {
       renderer.toneMappingExposure = 0.86;
       const b = window.__niumaBeauty;
       if (b) {
-        if (b.bloom) { b.bloom.strength = 0.22; b.bloom.threshold = 0.72; }
+        if (b.bloom) { b.bloom.enabled = false; b.bloom.strength = 0.16; b.bloom.threshold = 1.4; }
         if (b.atmos && b.atmos.uniforms) {
           if (b.atmos.uniforms.uRayStrength) b.atmos.uniforms.uRayStrength.value = 0;
           if (b.atmos.uniforms.uFogAmt) b.atmos.uniforms.uFogAmt.value = 0.08;
@@ -1060,6 +1285,8 @@ export function installNye2027_3D(ctx) {
         if (w.userData.nyeCol0 && w.material && w.material.color) w.material.color.copy(w.userData.nyeCol0);
         if (w.userData.nyeEm0 && w.material && w.material.emissive) w.material.emissive.copy(w.userData.nyeEm0);
       });
+      const b = window.__niumaBeauty;
+      if (b && b.bloom) { b.bloom.enabled = true; }
     }
   }
 
@@ -1123,6 +1350,7 @@ export function installNye2027_3D(ctx) {
     return tex;
   }
   const t101FacadeTex = make101FacadeTex();
+  const t101FaceTexMat = new T.MeshBasicMaterial({ map: t101FacadeTex, side: T.DoubleSide, toneMapped: false });
   const t101Body = new T.MeshBasicMaterial({ color: 0x2c4068, side: T.DoubleSide, toneMapped: false });
   const t101Face = new T.MeshBasicMaterial({ color: 0x314872, side: T.DoubleSide, toneMapped: false });
   const t101WinA = new T.MeshBasicMaterial({ color: 0xf8e6b8, toneMapped: false, side: T.DoubleSide });
@@ -1142,24 +1370,11 @@ export function installNye2027_3D(ctx) {
   function addFacePlanes(y, h, radius) {
     for (let w = 0; w < 4; w++) {
       const ang = w * Math.PI / 2;
-      const face = new T.Mesh(new T.PlaneGeometry(radius * 1.22, h * 0.82), t101Face);
+      const face = new T.Mesh(new T.PlaneGeometry(radius * 1.22, h * 0.82), t101FaceTexMat);
       const dist = radius * 0.72;
       face.position.set(Math.sin(ang) * dist, y, Math.cos(ang) * dist);
       face.rotation.y = ang;
       t101.add(face);
-      // 窗格：實體小面片（不依賴貼圖），暖白／香檳金
-      const fw = radius * 1.22, fh = h * 0.82;
-      const cols = 5, rows = 4;
-      for (let cx = 0; cx < cols; cx++) {
-        for (let cy = 0; cy < rows; cy++) {
-          const lit = (cx * 7 + cy * 3 + i0(y)) % 5 !== 0;
-          if (!lit) continue;
-          const win = new T.Mesh(new T.PlaneGeometry(fw * 0.105, fh * 0.13), ((cx + cy) % 3 === 0) ? t101WinA : t101WinB);
-          win.position.set(-fw * 0.36 + cx * fw * 0.18, -fh * 0.33 + cy * fh * 0.22, 0.012);
-          win.renderOrder = 9;
-          face.add(win);
-        }
-      }
     }
   }
   const tierYs = [];
@@ -1305,6 +1520,7 @@ export function installNye2027_3D(ctx) {
   waterVeil.visible = false;
   outdoorRoot.add(waterVeil);
 
+  const _t101Proj = new T.Vector3();
   let nightWasOn = false;
   function tick(dt, tAll) {
     const out = !!(isOutdoor && isOutdoor());
@@ -1318,11 +1534,12 @@ export function installNye2027_3D(ctx) {
     waterVeil.visible = out;
     t101.visible = night;
     if (night) {
-      if (innerWidth < 900) { t101.position.x = 26; t101.position.z = -22; t101.scale.set(1.5, 1.5, 1.5); }
-      else { t101.position.x = 26; t101.position.z = -22; t101.scale.set(1.5, 1.5, 1.5); }
+      if (innerWidth < 900) { t101.position.x = 15.8; t101.position.z = -22; t101.scale.set(1.42, 1.48, 1.42); }
+      else { t101.position.x = 21; t101.position.z = -22; t101.scale.set(1.48, 1.52, 1.48); }
     }
-    tPts.visible = night;
-    tLines.visible = night;
+    // 改由 2D 投影層層放射煙火負責 101 煙火，關閉舊 3D 暗淡點線以提升效能
+    tPts.visible = false;
+    tLines.visible = false;
     if (night) applyNyeNight(true);
     else if (nightWasOn) applyNyeNight(false);
     if (night && !nightWasOn) {
@@ -1335,8 +1552,24 @@ export function installNye2027_3D(ctx) {
       skyDome.position.copy(camera.position);
       if (out) {
         camera.lookAt(0, 6.4, -8);
-        camera.fov = innerWidth < 900 ? 140 : 84;
+        camera.fov = innerWidth < 900 ? 86 : 72;
         camera.updateProjectionMatrix();
+        if (t101.visible) {
+          t101.updateMatrixWorld();
+          const projNodes = [];
+          const localYs = [tierYs[1], tierYs[3], tierYs[5], tierYs[7], yCursor + 1.5, beacon.position.y];
+          for (let ni = 0; ni < localYs.length; ni++) {
+            _t101Proj.set(0, localYs[ni], 0).applyMatrix4(t101.matrixWorld).project(camera);
+            if (_t101Proj.z < 1) {
+              projNodes.push({
+                x: (_t101Proj.x * 0.5 + 0.5) * window.innerWidth,
+                y: (-_t101Proj.y * 0.5 + 0.5) * window.innerHeight,
+                spire: ni === localYs.length - 1,
+              });
+            }
+          }
+          fw2d.setT101Nodes(projNodes);
+        }
       }
       if (scene.fog) scene.fog.color.copy(nyeFogColor);
     } else if (origFogColor && scene.fog) {
@@ -1415,8 +1648,8 @@ export function installNye2027_3D(ctx) {
     if (out && !(isLowMotion && isLowMotion())) {
       t101Timer -= dt;
       if (t101Timer <= 0) {
-        t101Timer = 1.15;
-        launchTaipei101Show();
+        t101Timer = 2.1;
+        fw2d.spawnT101Show(Math.random() < 0.35);
       }
     }
     beacon.material.opacity = 1;
@@ -1514,7 +1747,7 @@ export function installNye2027_3D(ctx) {
   }
 
   const api3d = {
-    tick, hitTest, launchFireworkBurst, spawnSkyLantern, syncPetVisual, celebratePet, pet: pet3d,
+    tick, hitTest, launchFireworkBurst, startSkyShow: fw2d.startSkyShow, spawnSkyLantern, syncPetVisual, celebratePet, pet: pet3d,
     setGoldFoil(on) { goldFoilMode = !!on; },
   };
   window.__niumaNye3D = api3d;
@@ -1706,6 +1939,7 @@ export function installNye2027(ctx) {
       // 砲聲改由 launchFireworkBurst 與綻放同步播放
       const n3 = window.__niumaNye3D;
       if (n3) {
+        if (grand && n3.startSkyShow) n3.startSkyShow();
         n3.launchFireworkBurst(grand ? "grand" : "normal");
         if (grand) setTimeout(() => n3.launchFireworkBurst("normal"), 450);
       }

@@ -8,7 +8,7 @@ import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js?v=20261213c';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
 import { installLeisure3D } from './leisure.js?v=20261228b';
-import { installNye2027_3D } from './nye2027.js?v=20261228d';
+import { installNye2027_3D } from './nye2027.js?v=20261228e';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -64,7 +64,7 @@ export async function create3D(canvas, hooks) {
   }
   function canvasTex(w, h, draw) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h);
-    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t._g = g; t._c = c; return t;
+    const t = keep(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t._g = g; t._c = c; return t;
   }
   function textTex(lines, { w = 1024, h = 256, bg = 'rgba(6,12,28,0.96)', color = '#ffc85a', size = 120, glowC = color, border = color, sub = '#9fdcff' } = {}) {
     return canvasTex(w, h, (g) => {
@@ -268,7 +268,7 @@ export async function create3D(canvas, hooks) {
   const beamMat = keep(new THREE.MeshBasicMaterial({ color: 0x7fe8ff, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const beams = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * 4, 70, -8.2); const c = new THREE.Mesh(keep(new THREE.CylinderGeometry(.3, 7, 90, 16, 1, true)), beamMat); c.position.y = 45; g.add(c); tower.add(g); return g; });
   // 招牌與雨遮
-  const signTex = textTex(['史塔金融大樓', '牛馬交易上班日・交易大廳'], { w: 1024, h: 300, size: 132 });
+  const signTex = textTex(['史塔金融大樓', '牛馬交易上班日・交易大廳'], { w: 2048, h: 560, size: 240 });
   const signPl = plane(9.4, 2.75, signTex, 0, 8.2, 0.28, tower); if (signPl) signPl.renderOrder = 4;
   ukScreen([LEO_HEAD], 5.2, 2.92, '外牆・加入 LINE', -6.3, 15, 0.16, tower);
   ukScreen([LEO_HEAD], 5.2, 2.92, '外牆・加入 LINE', 6.3, 15, 0.16, tower);
