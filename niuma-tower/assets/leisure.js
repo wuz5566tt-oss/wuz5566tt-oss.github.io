@@ -431,6 +431,10 @@ export function installLeisure3D(ctx) {
     cafe: { x: 24.0, z: 22.0, label: '☕ 露天咖啡座', sub: '走近或點擊喝杯咖啡' },
     bench: { x: -15.5, z: 6.5, label: '🪑 觀景長椅', sub: '坐下看風景' },
     cat: { x: -6.2, z: 8.6, label: '🐱 廣場小貓', sub: '摸摸牠' },
+    wish: { x: -18.6, z: 20.4, label: '🪙 許願池', sub: '投幣抽籤' },
+    arcade: { x: -33.0, z: 34.0, label: '🕹️ 舒壓機台', sub: '接住咖啡與金幣' },
+    photo: { x: -7.0, z: 34.0, label: '📸 拍貼機', sub: '拍下跨年紀念照' },
+    sakura: { x: -14.0, z: 13.2, label: '🌸 櫻花樹', sub: '搖一搖' },
   };
   function labelSprite(title, sub, accent) {
     const c = document.createElement('canvas');
@@ -553,6 +557,54 @@ export function installLeisure3D(ctx) {
   addLabel('cafe', 4.25);
   registerHit('cafe', SPOTS.cafe.x, 1.4, SPOTS.cafe.z, 3.8, 3.0, 3.4);
 
+  /* 舒壓機台：外圍空位，不擋釣魚、咖啡、寵物區與大樓門口 */
+  const arcadeCab = new T.Group();
+  arcadeCab.position.set(SPOTS.arcade.x, 0, SPOTS.arcade.z);
+  const cabBody = new T.Mesh(new T.BoxGeometry(1.7, 2.5, 0.9), new T.MeshStandardMaterial({ color: 0x1b2140, roughness: 0.45, metalness: 0.25, emissive: 0x1a1440, emissiveIntensity: 0.35 }));
+  cabBody.position.set(0, 1.25, 0); arcadeCab.add(cabBody);
+  const cabTrim = new T.Mesh(new T.BoxGeometry(1.86, 0.1, 1.0), goldTrim);
+  cabTrim.position.set(0, 2.52, 0); arcadeCab.add(cabTrim);
+  const cabBase = new T.Mesh(new T.BoxGeometry(1.9, 0.16, 1.05), goldTrim);
+  cabBase.position.set(0, 0.08, 0); arcadeCab.add(cabBase);
+  const cabScreen = new T.Mesh(new T.PlaneGeometry(1.25, 0.95), new T.MeshStandardMaterial({ color: 0x0d2a4a, emissive: 0x3ad0ff, emissiveIntensity: 0.85, roughness: 0.3 }));
+  cabScreen.position.set(0, 1.62, 0.46); arcadeCab.add(cabScreen);
+  const cabMarquee = new T.Mesh(new T.BoxGeometry(1.5, 0.36, 0.12), new T.MeshStandardMaterial({ color: 0x3a1020, emissive: 0xff5a8a, emissiveIntensity: 0.7 }));
+  cabMarquee.position.set(0, 2.28, 0.42); arcadeCab.add(cabMarquee);
+  const cabBtn = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.06, 14), new T.MeshStandardMaterial({ color: 0xffd36b, emissive: 0xffb020, emissiveIntensity: 0.8 }));
+  cabBtn.rotation.x = Math.PI / 2; cabBtn.position.set(0, 1.0, 0.48); arcadeCab.add(cabBtn);
+  root.add(arcadeCab);
+  glowRing(SPOTS.arcade.x, SPOTS.arcade.z + 1.7, 0x7fe0ff, 2.4);
+  const arcadeLabel = labelSprite(SPOTS.arcade.label, SPOTS.arcade.sub, '#8fe9ff');
+  arcadeLabel.position.set(SPOTS.arcade.x, 3.7, SPOTS.arcade.z);
+  arcadeLabel.userData.baseY = 3.7;
+  root.add(arcadeLabel); spotLabels.push(arcadeLabel);
+  registerHit('arcade', SPOTS.arcade.x, 1.4, SPOTS.arcade.z, 2.4, 2.8, 1.8);
+
+  /* 拍貼機：外圍空位 */
+  const booth = new T.Group();
+  booth.position.set(SPOTS.photo.x, 0, SPOTS.photo.z);
+  const boothBack = new T.Mesh(new T.BoxGeometry(2.4, 2.7, 0.12), new T.MeshStandardMaterial({ color: 0x6e1f3a, roughness: 0.6, emissive: 0x3a0c1c, emissiveIntensity: 0.3 }));
+  boothBack.position.set(0, 1.35, -0.7); booth.add(boothBack);
+  for (const sx of [-1.15, 1.15]) {
+    const side = new T.Mesh(new T.BoxGeometry(0.12, 2.7, 1.5), new T.MeshStandardMaterial({ color: 0x8a2a4a, roughness: 0.6 }));
+    side.position.set(sx, 1.35, 0); booth.add(side);
+    const trim = new T.Mesh(new T.BoxGeometry(0.14, 2.7, 0.08), goldTrim);
+    trim.position.set(sx, 1.35, 0.76); booth.add(trim);
+  }
+  const boothTop = new T.Mesh(new T.BoxGeometry(2.6, 0.34, 1.7), new T.MeshStandardMaterial({ color: 0x2a1830, emissive: 0xffc85a, emissiveIntensity: 0.45 }));
+  boothTop.position.set(0, 2.85, 0); booth.add(boothTop);
+  const curtain = new T.Mesh(new T.BoxGeometry(0.5, 2.2, 0.06), new T.MeshStandardMaterial({ color: 0xd94a6a, roughness: 0.8 }));
+  curtain.position.set(-0.85, 1.2, 0.7); booth.add(curtain);
+  root.add(booth);
+  glowRing(SPOTS.photo.x, SPOTS.photo.z + 1.2, 0xff9fc0, 2.0);
+  const photoLabel = labelSprite(SPOTS.photo.label, SPOTS.photo.sub, '#ffb0c8');
+  photoLabel.position.set(SPOTS.photo.x, 4.0, SPOTS.photo.z);
+  photoLabel.userData.baseY = 4.0;
+  root.add(photoLabel); spotLabels.push(photoLabel);
+  registerHit('photo', SPOTS.photo.x, 1.4, SPOTS.photo.z, 2.8, 3.0, 2.0);
+  glowRing(SPOTS.wish.x, SPOTS.wish.z, 0xffe08a, 1.4);
+  registerHit('wish', SPOTS.wish.x, 0.6, FISH_WATER.z, 2.2, 1.4, 2.2);
+
   glowRing(SPOTS.bench.x, SPOTS.bench.z, 0xffd98a, 1.8);
   addLabel('bench', 2.7);
   glowRing(SPOTS.cat.x, SPOTS.cat.z, 0xffb0c8, 1.3);
@@ -561,7 +613,7 @@ export function installLeisure3D(ctx) {
   /* 釣魚動畫物件：釣竿、釣線、浮標、水花、跳出的魚、金色閃光 */
   const rodPivot = new T.Group();
   rodPivot.visible = false;
-  const rod = new T.Mesh(new T.CylinderGeometry(0.018, 0.04, 2.6, 6), new T.MeshStandardMaterial({ color: 0x2a1d12, roughness: 0.5 }));
+  const rod = new T.Mesh(new T.CylinderGeometry(0.035, 0.07, 2.6, 8), new T.MeshStandardMaterial({ color: 0xb9824a, roughness: 0.45, emissive: 0x5a3412, emissiveIntensity: 0.6 }));
   rod.position.y = 1.3; rodPivot.add(rod);
   avatar.add(rodPivot);
   const lineGeo = new T.BufferGeometry();
@@ -653,6 +705,20 @@ export function installLeisure3D(ctx) {
   function stopFishing() {
     fishAnim.phase = 'idle';
     rodPivot.visible = false; line.visible = false; bobber.visible = false; bang.visible = false; jumpFish.visible = false;
+    rodPivot.rotation.x = 0;
+  }
+  function placeAtFishSpot() {
+    avatar.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
+    avatar.rotation.y = Math.PI; // 面向北側的釣魚水池
+  }
+  // 釣魚鏡頭：從角色側後方看向水池，角色、釣竿、浮標與水面都在畫面中
+  function setFishCam(on) {
+    if (on) {
+      camOverride = { fish: true, pos: [SPOTS.fish.x + 5.6, 4.6, SPOTS.fish.z + 5.4], look: [FISH_WATER.x - 0.2, 0.9, FISH_WATER.z + 1.2] };
+      benchOrbitOn = false;
+    } else if (camOverride && camOverride.fish) {
+      camOverride = null;
+    }
   }
   function fishBite() {
     if (fishAnim.phase === 'idle' || fishAnim.phase === 'cast') return;
@@ -719,7 +785,7 @@ export function installLeisure3D(ctx) {
     let best = null, bd = 3.4;
     const outdoorNow = !isOutdoor || isOutdoor();
     if (outdoorNow) {
-      for (const k of ['fish', 'cafe', 'bench', 'cat']) {
+      for (const k of ['fish', 'cafe', 'bench', 'cat', 'arcade', 'photo']) {
         const d = Math.hypot(avatar.position.x - SPOTS[k].x, avatar.position.z - SPOTS[k].z);
         if (d < bd) { bd = d; best = k; }
       }
@@ -1016,6 +1082,7 @@ export function installLeisure3D(ctx) {
 
   function tick(dt, tAll) {
     tickLeisureFx(dt, tAll);
+    tickArcade3D(dt);
     // 小貓尾巴與跳動
     catTail.rotation.z = Math.sin(tAll * 3.2) * 0.25;
     if (catHopT > 0) {
@@ -1126,6 +1193,106 @@ export function installLeisure3D(ctx) {
     return true;
   }
 
+  /* 舒壓機台：掉落物在實際 3D 場景中落下，角色左右移動接住 */
+  const arcadeEmojiTex = {};
+  function emojiTex(ico) {
+    if (arcadeEmojiTex[ico]) return arcadeEmojiTex[ico];
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.font = '96px "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Emoji", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ico, 64, 70);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    arcadeEmojiTex[ico] = tex;
+    return tex;
+  }
+  const arcadeGame = { on: false, running: false, px: 0, dir: 0, items: [], events: [], tray: null };
+  const arcadeTray = new T.Group();
+  const trayMesh = new T.Mesh(new T.CylinderGeometry(0.62, 0.5, 0.1, 20), new T.MeshStandardMaterial({ color: 0xf5cf7a, metalness: 0.6, roughness: 0.3, emissive: 0x8a5a18, emissiveIntensity: 0.4 }));
+  trayMesh.position.y = 0.95; arcadeTray.add(trayMesh);
+  arcadeTray.visible = false;
+  root.add(arcadeTray);
+  const ARCADE_LANE = 2.6;
+  function arcadeStandX() { return SPOTS.arcade.x + arcadeGame.px; }
+  function placeAtArcade() {
+    arcadeGame.px = 0;
+    avatar.position.set(SPOTS.arcade.x, 0, SPOTS.arcade.z + 2.3);
+    avatar.rotation.y = Math.PI;
+    arcadeTray.visible = true;
+    arcadeTray.position.set(SPOTS.arcade.x, 0, SPOTS.arcade.z + 1.55);
+    arcadeGame.on = true;
+  }
+  function setArcadeCam(on) {
+    if (on) {
+      camOverride = { arcade: true, pos: [SPOTS.arcade.x, 5.2, SPOTS.arcade.z + 9.2], look: [SPOTS.arcade.x, 1.8, SPOTS.arcade.z + 0.6] };
+      benchOrbitOn = false;
+    } else if (camOverride && camOverride.arcade) camOverride = null;
+  }
+  function clearArcadeItems() {
+    arcadeGame.items.forEach(it => root.remove(it.sp));
+    arcadeGame.items = [];
+  }
+  function leaveArcadeScene() {
+    arcadeGame.on = false; arcadeGame.running = false; arcadeGame.dir = 0;
+    clearArcadeItems();
+    arcadeTray.visible = false;
+    setArcadeCam(false);
+  }
+  function arcadeSpawn(kind) {
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: emojiTex(kind.ico), transparent: true, depthWrite: false }));
+    sp.scale.set(1.25, 1.25, 1);
+    const x = SPOTS.arcade.x + (Math.random() - 0.5) * ARCADE_LANE * 2;
+    sp.position.set(x, 4.3, SPOTS.arcade.z + 1.55);
+    root.add(sp);
+    arcadeGame.items.push({ sp, speed: kind.speed / 42, good: kind.good, pts: kind.pts, ico: kind.ico });
+  }
+  function tickArcade3D(dt) {
+    if (!arcadeGame.on) return;
+    if (arcadeGame.running && arcadeGame.dir) {
+      arcadeGame.px = Math.max(-ARCADE_LANE, Math.min(ARCADE_LANE, arcadeGame.px + arcadeGame.dir * 4.2 * dt));
+    }
+    if (arcadeGame.running) {
+      avatar.position.x += (arcadeStandX() - avatar.position.x) * Math.min(1, dt * 14);
+      avatar.position.z = SPOTS.arcade.z + 2.3;
+    }
+    arcadeTray.position.x = avatar.position.x;
+    for (let i = arcadeGame.items.length - 1; i >= 0; i--) {
+      const it = arcadeGame.items[i];
+      it.sp.position.y -= it.speed * dt;
+      if (it.sp.position.y <= 1.25 && it.sp.position.y >= 0.55 && Math.abs(it.sp.position.x - avatar.position.x) < 0.75) {
+        arcadeGame.events.push({ hit: true, good: it.good, pts: it.pts });
+        burst(it.sp.position.x, 1.1, it.sp.position.z, it.good ? 14 : 8, it.good ? [0xffe08a, 0xfff6cf, 0xffc23a] : [0xff6b7a, 0xff9aa5], { up: 2.2, spread: 1.2 });
+        root.remove(it.sp); arcadeGame.items.splice(i, 1);
+        continue;
+      }
+      if (it.sp.position.y < 0.2) { root.remove(it.sp); arcadeGame.items.splice(i, 1); }
+    }
+  }
+  function placeAtWish() {
+    avatar.position.set(SPOTS.wish.x, 0, SPOTS.wish.z + 1.4);
+    avatar.rotation.y = Math.PI;
+  }
+  function setWishCam(on) {
+    if (on) {
+      camOverride = { wish: true, pos: [SPOTS.wish.x + 3.8, 4.2, SPOTS.wish.z + 6.2], look: [FISH_WATER.x + 1.5, 0.8, FISH_WATER.z] };
+      benchOrbitOn = false;
+    } else if (camOverride && camOverride.wish) camOverride = null;
+  }
+  function wishSplash() {
+    triggerPondRipple();
+    burst(FISH_WATER.x + 2.2, 0.6, FISH_WATER.z + 0.4, 26, [0xffe08a, 0xfff6cf, 0xbfefff], { up: 2.6, spread: 1.6 });
+  }
+  function setCafeCam(on) {
+    if (on) {
+      camOverride = { cafe: true, pos: [SPOTS.cafe.x + 1.2, 3.6, SPOTS.cafe.z + 6.4], look: [SPOTS.cafe.x - 0.6, 1.2, SPOTS.cafe.z] };
+      benchOrbitOn = false;
+    } else if (camOverride && camOverride.cafe) camOverride = null;
+  }
+  function placeAtEgg(kind) {
+    if (kind === 'sakura') { avatar.position.set(SPOTS.sakura.x + 1.2, 0, SPOTS.sakura.z); avatar.rotation.y = -0.6; }
+    else if (kind === 'cat') { avatar.position.set(SPOTS.cat.x + 1.1, 0, SPOTS.cat.z + 0.9); avatar.rotation.y = -2.3; }
+  }
+
   const handle = {
     pick,
     tick,
@@ -1145,6 +1312,11 @@ export function installLeisure3D(ctx) {
     spots: SPOTS,
     startFishing,
     stopFishing,
+    placeAtFishSpot,
+    setFishCam,
+    rodVisible: () => rodPivot.visible,
+    lineVisible: () => line.visible,
+    bobberVisible: () => bobber.visible,
     fishBite,
     fishCatch,
     fishMiss,
@@ -1163,6 +1335,21 @@ export function installLeisure3D(ctx) {
       avatar.rotation.y = ry;
     },
     getAvatarState: () => ({ x: avatar.position.x, z: avatar.position.z, ry: avatar.rotation.y }),
+    placeAtArcade,
+    setArcadeCam,
+    leaveArcadeScene,
+    arcadeSpawn,
+    arcadeSetDir: (d) => { arcadeGame.dir = d; },
+    arcadeSetRunning: (v) => { arcadeGame.running = !!v; },
+    arcadeTakeEvents: () => { const e = arcadeGame.events; arcadeGame.events = []; return e; },
+    arcadeClear: clearArcadeItems,
+    arcadeOn: () => arcadeGame.on,
+    arcadeItemCount: () => arcadeGame.items.length,
+    placeAtWish,
+    setWishCam,
+    wishSplash,
+    setCafeCam,
+    placeAtEgg,
   };
 
   window.__niumaLeisure = handle;
@@ -1317,9 +1504,19 @@ export function installLeisure(ctx) {
     if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
     if (arcadeKeyHandler) { window.removeEventListener('keydown', arcadeKeyHandler); window.removeEventListener('keyup', arcadeKeyHandler); arcadeKeyHandler = null; }
     if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
+    if (sceneFish.active) leaveSceneFish(true);
+    else stowRod();
+    if (sceneArcade.active) leaveSceneArcade(true);
+  }
+
+  function stowRod() {
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.stopFishing) l3.stopFishing();
   }
 
   function openHub(tab = activeTab) {
+    if (sceneFish.active) leaveSceneFish(true);
+    leaveOtherScenes(null);
     data = loadData();
     activeTab = tab;
     if (closePanel) closePanel();
@@ -1348,6 +1545,82 @@ export function installLeisure(ctx) {
       renderTab();
     };
   });
+
+  /* ---------- 場景釣魚：在實際戶外 3D 場景裡玩，操作列浮在場景下方 ---------- */
+  const sceneFish = { active: false, playing: false };
+  const fishHud = document.createElement('div');
+  fishHud.id = 'lsFishHud';
+  fishHud.className = 'ls-fish-hud';
+  fishHud.hidden = true;
+  fishHud.innerHTML = `
+    <div class="ls-fish-hud-top">
+      <b>🎣 跨年釣魚區</b>
+      <span class="ls-fish-hud-timer" id="lsFishTimer">準備就緒</span>
+      <button type="button" class="ls-fish-hud-x" id="lsFishLeave" aria-label="離開釣魚">✕ 離開</button>
+    </div>
+    <div class="ls-fish-meta">
+      <span>本次漁獲：<b id="lsFishScore">0</b> 薪水</span>
+      <span id="lsFishMsg">點下方開始 10 秒釣魚</span>
+    </div>
+    <div class="ls-fish-stage" id="lsFishStage">
+      <div class="ls-fish-zone" id="lsFishZone" style="left:36%;width:24%"></div>
+      <div class="ls-fish-cursor" id="lsFishCursor" style="left:10%"></div>
+    </div>
+    <button type="button" class="ls-btn cyan full" id="lsFishBtn">🎣 開始 10 秒釣魚</button>
+  `;
+  document.body.appendChild(fishHud);
+
+  function stopMiniGamesSoft() {
+    if (fishRaf) { cancelAnimationFrame(fishRaf); fishRaf = 0; }
+    if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
+    if (arcadeKeyHandler) { window.removeEventListener('keydown', arcadeKeyHandler); window.removeEventListener('keyup', arcadeKeyHandler); arcadeKeyHandler = null; }
+    if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
+  }
+
+  function leaveSceneFish(silent) {
+    if (!sceneFish.active && fishHud.hidden) { stowRod(); return; }
+    sceneFish.active = false;
+    sceneFish.playing = false;
+    stopMiniGamesSoft();
+    fishHud.hidden = true;
+    stowRod();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.setFishCam) l3.setFishCam(false);
+    if (!silent) toast('已收起釣竿，離開釣魚區');
+  }
+
+  function enterSceneFish() {
+    const w = getWorld && getWorld();
+    if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+    overlay.hidden = true;
+    stopMiniGamesSoft();
+    data = loadData();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.placeAtFishSpot) l3.placeAtFishSpot();
+    stowRod();
+    if (l3 && l3.setFishCam) l3.setFishCam(true);
+    sceneFish.active = true;
+    sceneFish.playing = false;
+    fishHud.hidden = false;
+    bindSceneFishRound();
+    const nb = document.getElementById('lsNearBar');
+    if (nb) nb.hidden = true;
+  }
+  fishHud.querySelector('#lsFishLeave').onclick = () => leaveSceneFish(false);
+
+  // 走開釣魚區、離開戶外：收竿並收起操作列；任何情況下沒在釣魚就不准拿著竿
+  setInterval(() => {
+    const l3 = window.__niumaLeisure;
+    if (!sceneFish.active) {
+      if (l3 && l3.rodVisible && l3.rodVisible()) l3.stopFishing();
+      return;
+    }
+    const st = l3 && l3.getAvatarState ? l3.getAvatarState() : null;
+    const w = getWorld && getWorld();
+    const leftOutdoor = w && w.isOutdoor && !w.isOutdoor();
+    if (leftOutdoor || (st && Math.hypot(st.x - (-24.0), st.z - 23.15) > 4.6)) leaveSceneFish(true);
+    else if (!sceneFish.playing && l3 && l3.rodVisible && l3.rodVisible()) l3.stopFishing();
+  }, 300);
 
   /* ---------- 分頁 1：花園水池「摸魚釣魚／許願池」 ---------- */
   /* 互動視窗內的釣魚動畫（拋竿、浮標、水波、咬鉤、水花、魚躍、金光） */
@@ -1556,51 +1829,28 @@ export function installLeisure(ctx) {
         <section class="ls-card">
           <h3>🪙 花園許願池 <span style="font-size:0.75rem;color:var(--ls-cyan)">${freeToday ? '今日首次免費' : (isGM() ? 'GM 免費' : '50 薪水')}</span></h3>
           <p class="ls-desc">對著廣場水池許個願，抽出每日職場與交易心態趣味籤詩（不帶單、不承諾獲利，純放鬆參考）。</p>
-          <button type="button" class="ls-btn full" id="lsWishBtn">${wishCost === 0 ? '✨ 免費投幣抽籤' : '🪙 投 50 薪水抽籤'}</button>
-          <div id="lsWishOut">${slipHtml}</div>
+          <button type="button" class="ls-btn full" id="lsWishBtn">${wishCost === 0 ? '✨ 前往許願池免費投幣' : '🪙 前往許願池投 50 薪水'}</button>
+          <p class="ls-desc" style="margin:8px 0 0;font-size:0.76rem">投幣與抽籤在戶外水池邊進行，結果會顯示在場景下方的輕量提示列。</p>
         </section>
 
         <section class="ls-card">
-          <h3>🎣 戶外釣魚區・10 秒摸魚釣魚 <span style="font-size:0.75rem;color:var(--ls-gold)" id="lsFishTimer">準備就緒</span></h3>
-          <p class="ls-desc">游標滑過「黃金魚影區」時立刻出手！手機單指點按鈕或水面，電腦可按空白鍵。</p>
-          <div class="ls-fish-meta">
-            <span>本次漁獲：<b id="lsFishScore">0</b> 薪水</span>
-            <span id="lsFishMsg">點下方開始 10 秒釣魚</span>
-          </div>
-          <canvas class="ls-fish-anim" id="lsFishAnim" width="640" height="300" aria-label="釣魚動畫"></canvas>
-          <div class="ls-fish-stage" id="lsFishStage">
-            <div class="ls-fish-zone" id="lsFishZone" style="left:36%;width:24%"></div>
-            <div class="ls-fish-cursor" id="lsFishCursor" style="left:10%"></div>
-          </div>
-          <button type="button" class="ls-btn cyan full" id="lsFishBtn">🎣 開始 10 秒釣魚</button>
+          <h3>🎣 戶外釣魚區・10 秒摸魚釣魚</h3>
+          <p class="ls-desc">釣魚在戶外廣場的跨年釣魚區場景裡進行：角色站在木棧台上對水池拋竿，浮標、咬鉤、收竿、魚跳出與水花都在場景中演出。游標滑過「黃金魚影區」時立刻收竿。</p>
+          <button type="button" class="ls-btn cyan full" id="lsFishGoScene">🎣 前往釣魚區開始釣魚</button>
           <div class="ls-shelf" id="lsFishShelf">${shelfHtml}</div>
         </section>
       </div>
     `;
 
-    mountPondAnim(body);
-    body.querySelector('#lsWishBtn').onclick = () => {
-      const t = tpeDayKey();
-      const isFree = isGM() || data.wishDay !== t;
-      const cost = isFree ? 0 : 50;
-      if (!isGM() && cost > 0 && (getCoins() | 0) < cost) {
-        toast('薪水不足 50，先去釣魚或玩舒壓機台賺點薪水！');
-        return;
-      }
-      if (!isGM() && cost > 0) addCoins(-cost, '許願池投幣');
-      const pick = FORTUNE_SLIPS[Math.floor(Math.random() * FORTUNE_SLIPS.length)];
-      data.wishDay = t;
-      data.wishCount = (data.wishCount | 0) + 1;
-      data.lastWish = pick;
-      saveData(data);
-      audio.playWaterDrop();
-      if (window.__niumaLeisure) window.__niumaLeisure.triggerPondRipple();
-      refreshHeader();
-      renderPond(body);
-      toast(`抽中【${pick.grade}】！`);
-    };
+    body.querySelector('#lsWishBtn').onclick = () => enterSceneWish(true);
 
-    /* 10 秒節奏釣魚邏輯 */
+    body.querySelector('#lsFishGoScene').onclick = () => enterSceneFish();
+  }
+
+  /* 10 秒節奏釣魚：操作列在場景下方，畫面主體是實際 3D 場景 */
+  function bindSceneFishRound() {
+    const body = fishHud;
+    const allMeta = [...FISH_CATCHES.perfect, ...FISH_CATCHES.good];
     let playing = false;
     let timeLeft = 10;
     let pos = 0.08;
@@ -1618,6 +1868,11 @@ export function installLeisure(ctx) {
     const btnEl = body.querySelector('#lsFishBtn');
     const stageEl = body.querySelector('#lsFishStage');
 
+    timerEl.textContent = '準備就緒';
+    scoreEl.textContent = '0';
+    msgEl.textContent = '點下方開始 10 秒釣魚';
+    btnEl.textContent = '🎣 開始 10 秒釣魚';
+
     function randomizeZone() {
       zoneW = 0.2 + Math.random() * 0.1;
       zoneL = 0.14 + Math.random() * (0.72 - zoneW);
@@ -1626,7 +1881,8 @@ export function installLeisure(ctx) {
     }
 
     function strike() {
-      if (!playing) return;
+      if (!playing || !sceneFish.active) return;
+      const l3 = window.__niumaLeisure;
       const inGold = pos >= zoneL && pos <= zoneL + zoneW;
       const near = pos >= zoneL - 0.1 && pos <= zoneL + zoneW + 0.1;
       if (inGold) {
@@ -1635,55 +1891,44 @@ export function installLeisure(ctx) {
         data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
         msgEl.textContent = `✨ 完美！釣到 ${c.ico} ${c.name} +${c.coins}`;
         audio.playCatch(true);
-        pondCatch(true);
-        if (window.__niumaLeisure && window.__niumaLeisure.fishCatch) window.__niumaLeisure.fishCatch(true);
+        if (l3 && l3.fishCatch) l3.fishCatch(true);
       } else if (near) {
         const c = FISH_CATCHES.good[Math.floor(Math.random() * FISH_CATCHES.good.length)];
         roundCoins += c.coins;
         data.fishBag[c.id] = (data.fishBag[c.id] | 0) + 1;
         msgEl.textContent = `👍 不錯！釣到 ${c.ico} ${c.name} +${c.coins}`;
         audio.playCatch(false);
-        pondCatch(false);
-        if (window.__niumaLeisure && window.__niumaLeisure.fishCatch) window.__niumaLeisure.fishCatch(false);
+        if (l3 && l3.fishCatch) l3.fishCatch(false);
       } else {
         msgEl.textContent = '💦 差一點點，魚溜走了！再拉一次';
         audio.playWaterDrop();
-        pondMiss();
-        if (window.__niumaLeisure && window.__niumaLeisure.fishMiss) window.__niumaLeisure.fishMiss();
+        if (l3 && l3.fishMiss) l3.fishMiss();
       }
-      if (window.__niumaLeisure) window.__niumaLeisure.triggerPondRipple();
+      if (l3 && l3.triggerPondRipple) l3.triggerPondRipple();
       scoreEl.textContent = String(roundCoins);
       randomizeZone();
     }
 
     function finishFish() {
       playing = false;
-      pondAnim.phase = 'idle';
+      sceneFish.playing = false;
       if (fishRaf) { cancelAnimationFrame(fishRaf); fishRaf = 0; }
       if (fishKeyHandler) { window.removeEventListener('keydown', fishKeyHandler); fishKeyHandler = null; }
+      stowRod(); // 回合結束：收回釣竿、釣線、浮標
       timerEl.textContent = '回合結束';
       btnEl.textContent = '🎣 再釣 10 秒';
       if (roundCoins > 0) {
         if (!isGM()) addCoins(roundCoins, '摸魚釣魚獎勵');
         saveData(data);
-        refreshHeader();
         toast(isGM() ? `GM 體驗釣魚結束：本局累計 ${roundCoins} 薪水（不入帳）` : `釣魚收穫滿滿！獲得 +${roundCoins} 薪水`);
       } else {
         toast('這局魚兒太滑溜，再挑戰一次！');
       }
-      // 更新飾品收藏
-      const shelf = body.querySelector('#lsFishShelf');
-      if (shelf) {
-        const entries = Object.entries(data.fishBag || {});
-        shelf.innerHTML = entries.map(([id, cnt]) => {
-          const m = allMeta.find(x => x.id === id) || { ico: '🎁', name: id };
-          return `<span class="ls-trinket">${m.ico} ${m.name} ×${cnt}</span>`;
-        }).join('') || '<span class="ls-trinket">尚未釣到飾品</span>';
-      }
+      msgEl.textContent = '釣竿已收回，可再釣一局或按離開';
     }
 
     function loop(ts) {
-      if (!playing) return;
+      if (!playing || !sceneFish.active) return;
       const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
       lastTs = ts;
       timeLeft = Math.max(0, timeLeft - dt);
@@ -1692,26 +1937,34 @@ export function installLeisure(ctx) {
       if (pos >= 0.96) { pos = 0.96; dir = -1; }
       if (pos <= 0.04) { pos = 0.04; dir = 1; }
       cursorEl.style.left = (pos * 100).toFixed(1) + '%';
+      const l3 = window.__niumaLeisure;
+      const phase = l3 && l3.fishPhase ? l3.fishPhase() : '';
+      if (phase === 'bite' && !msgEl.dataset.bite) { msgEl.dataset.bite = '1'; msgEl.textContent = '❗ 咬鉤了！看準黃金區收竿'; }
+      if (phase !== 'bite') delete msgEl.dataset.bite;
       if (timeLeft <= 0) { finishFish(); return; }
       fishRaf = requestAnimationFrame(loop);
     }
 
     function startFish() {
+      if (!sceneFish.active) return;
       playing = true;
+      sceneFish.playing = true;
       timeLeft = 10;
       roundCoins = 0;
       lastTs = 0;
       scoreEl.textContent = '0';
-      msgEl.textContent = '看準黃金區，點擊收竿！';
+      msgEl.textContent = '拋竿中…等浮標下沉、出現「！」再收竿';
       btnEl.textContent = '⚡ 立刻收竿！（空白鍵）';
       randomizeZone();
       audio.playWaterDrop();
-      pondStart();
-      if (window.__niumaLeisure && window.__niumaLeisure.startFishing) window.__niumaLeisure.startFishing();
+      const l3 = window.__niumaLeisure;
+      if (l3 && l3.startFishing) l3.startFishing();
+      if (fishKeyHandler) window.removeEventListener('keydown', fishKeyHandler);
       fishKeyHandler = (e) => {
         if (e.code === 'Space') { e.preventDefault(); strike(); }
       };
       window.addEventListener('keydown', fishKeyHandler);
+      if (fishRaf) cancelAnimationFrame(fishRaf);
       fishRaf = requestAnimationFrame(loop);
     }
 
@@ -1731,15 +1984,6 @@ export function installLeisure(ctx) {
       <section class="ls-card">
         <h3>☕ 戶外露天咖啡座・手沖咖啡 <span style="font-size:0.76rem;color:var(--ls-cyan)">累計已喝 ${data.coffeeCount | 0} 杯</span></h3>
         <p class="ls-desc">${statusText}</p>
-        <div class="ls-coffee-stage" id="lsCoffeeStage" aria-hidden="true">
-          <div class="ls-cf-glow"></div>
-          <div class="ls-cf-steam"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="ls-cf-cup"><span></span></div>
-          <div class="ls-cf-saucer"></div>
-          <div class="ls-cf-spark"><b>✦</b><b>✧</b><b>✦</b><b>✧</b></div>
-          <div class="ls-cf-caption">露天咖啡座・熱咖啡現沖</div>
-          <div class="ls-cf-progress"><i id="lsCoffeeProg"></i></div>
-        </div>
         <div class="ls-coffee-list">
           ${COFFEE_MENU.map(c => `
             <div class="ls-coffee-item">
@@ -1750,7 +1994,7 @@ export function installLeisure(ctx) {
             </div>
           `).join('')}
         </div>
-        <p class="ls-desc" style="margin:0;font-size:0.76rem">提示：點選後可關閉視窗，看廣場上的牛馬小人舉杯喝咖啡與腳下 3 分鐘「提神光環」粒子特效。</p>
+        <p class="ls-desc" style="margin:0;font-size:0.76rem">點選飲品會直接帶你到戶外露天咖啡座，舉杯喝咖啡、蒸汽與 3 分鐘「提神光環」都在場景裡演出。</p>
       </section>
     `;
 
@@ -1766,20 +2010,7 @@ export function installLeisure(ctx) {
         data.coffeeCount = (data.coffeeCount | 0) + 1;
         saveData(data);
         audio.playCoffeePour();
-        const stage = body.querySelector('#lsCoffeeStage');
-        if (stage) stage.classList.add('drinking');
-        if (window.__niumaLeisure) window.__niumaLeisure.setAuraDuration(180);
-        syncAuraPill();
-        refreshHeader();
-        toast(item.quote);
-        // 先在視窗裡播放端杯、蒸汽與滿足進度動畫，再帶到戶外露天咖啡座看 3D 喝咖啡
-        setTimeout(() => {
-          closeHub();
-          const w = getWorld && getWorld();
-          const l3 = window.__niumaLeisure;
-          if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
-          if (l3 && l3.startCoffeeShow) l3.startCoffeeShow();
-        }, 1700);
+        serveCoffeeOutdoor(item);
       };
     });
   }
@@ -1833,16 +2064,23 @@ export function installLeisure(ctx) {
       w.exitToPlaza();
     }
     closeHub();
+    leaveOtherScenes('photo');
     photoSavedAvatar = window.__niumaLeisure.getAvatarState();
     document.body.classList.add('photo-booth-mode');
     photoBar.hidden = false;
-    applyPhotoPreset();
+    photoResult.hidden = true;
+    window.__niumaLeisure.placeAvatar(-7.0, 35.3, 0);
+    window.__niumaLeisure.setCamOverride({ pos: [-7.0, 3.2, 40.6], look: [-7.0, 1.6, 34.0] });
+    window.__niumaLeisure.setPhotoPose(photoPose);
+    photoBar.querySelectorAll('[data-pose]').forEach(b => b.classList.toggle('on', b.dataset.pose === photoPose));
+    photoBar.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('on'));
     toast('已進入拍貼機模式：選好機位與動作，一鍵存下紀念圖！');
   }
 
   function exitPhotoBooth() {
     document.body.classList.remove('photo-booth-mode');
     photoBar.hidden = true;
+    photoResult.hidden = true;
     const l3 = window.__niumaLeisure;
     if (l3) {
       l3.setCamOverride(null);
@@ -1934,9 +2172,8 @@ export function installLeisure(ctx) {
       g.restore();
 
       lastPhotoDataUrl = c.toDataURL('image/png');
-      exitPhotoBooth();
-      openHub('photo');
-      toast('紀念照已拍好！可預覽或直接下載 PNG');
+      showPhotoResult();
+      toast('紀念照已拍好！可在下方預覽或直接下載 PNG');
     };
     img.src = rawUrl;
   }
@@ -1956,19 +2193,11 @@ export function installLeisure(ctx) {
     body.innerHTML = `
       <section class="ls-card">
         <h3>📸 廣場打卡拍貼機</h3>
-        <p class="ls-desc">穿好服裝店的帥氣穿搭，一鍵隱藏介面按鈕，切換「櫻花樹下／彩虹路／大樓正門」三組精選機位與「揮手／喝咖啡／比讚」動作，拍下帶史塔印章浮水印的高質感紀念圖！</p>
-        ${lastPhotoDataUrl ? `
-          <img class="ls-photo-preview-img" id="lsPhotoPreview" src="${lastPhotoDataUrl}" alt="廣場拍貼紀念圖">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-            <a class="ls-btn" id="lsPhotoDownload" href="${lastPhotoDataUrl}" download="niuma-tower-${tpeDayKey()}.png" style="text-decoration:none">⬇️ 下載紀念圖 (PNG)</a>
-            <button type="button" class="ls-btn ghost" id="lsPhotoAgain">📸 重新拍攝</button>
-          </div>
-        ` : `
-          <button type="button" class="ls-btn full" id="lsEnterPhotoBtn">📸 開啟拍貼機模式</button>
-        `}
+        <p class="ls-desc">到戶外拍貼機位置，切換「櫻花樹下／彩虹路／大樓正門」三組精選機位與「揮手／喝咖啡／比讚」動作，拍下帶史塔印章浮水印的高質感紀念圖！拍好的照片在場景下方的輕量列預覽與下載。</p>
+        <button type="button" class="ls-btn full" id="lsEnterPhotoBtn">📸 前往戶外拍貼機</button>
       </section>
     `;
-    const enterBtn = body.querySelector('#lsEnterPhotoBtn') || body.querySelector('#lsPhotoAgain');
+    const enterBtn = body.querySelector('#lsEnterPhotoBtn');
     if (enterBtn) enterBtn.onclick = enterPhotoBooth;
   }
 
@@ -1978,202 +2207,15 @@ export function installLeisure(ctx) {
     const titlesHtml = unlocked.length
       ? unlocked.map(t => `<span class="ls-title-pill">🏆 ${t}</span>`).join('')
       : '<span class="ls-trinket">達 40 / 100 / 180 / 260 分可解鎖趣味職場稱號</span>';
-
     body.innerHTML = `
       <section class="ls-card">
         <h3>🕹️ 30 秒舒壓小機台 <span style="font-size:0.76rem;color:var(--ls-gold)">最高紀錄：${data.arcadeBest | 0} 分</span></h3>
-        <p class="ls-desc">接住 ☕ 黑咖啡 (+10) 與 🪙 金幣 (+20)，閃開紅色 📋 加班通知 (-15) 與 📢 臨時會議 (-20)！純放鬆不碰行情。</p>
-        <div class="ls-arcade-wrap">
-          <div class="ls-arcade-hud">
-            <span>⏱️ <b id="arcTime">30.0</b>s</span>
-            <span>⭐ 分數 <b id="arcScore">0</b></span>
-            <span>🔥 連擊 <b id="arcCombo">0</b></span>
-          </div>
-          <canvas id="arcCanvas" class="ls-arcade-canvas" width="460" height="270"></canvas>
-          <div class="ls-arcade-pad">
-            <button type="button" id="arcLeft">◀ 往左</button>
-            <button type="button" class="ls-btn" id="arcStart" style="flex:1.2">▶ 開始 30 秒</button>
-            <button type="button" id="arcRight">往右 ▶</button>
-          </div>
-          <div class="ls-titles-bar" id="arcTitles">${titlesHtml}</div>
-        </div>
+        <p class="ls-desc">到戶外廣場外圍的舒壓機台前玩：角色左右移動，接住從空中落下的 ☕ 黑咖啡 (+10) 與 🪙 金幣 (+20)，閃開紅色 📋 加班通知 (-15) 與 📢 臨時會議 (-20)！純放鬆不碰行情。</p>
+        <button type="button" class="ls-btn cyan full" id="lsArcadeGoScene">🕹️ 前往舒壓機台開始玩</button>
+        <div class="ls-titles-bar" id="arcTitles" style="margin-top:10px">${titlesHtml}</div>
       </section>
     `;
-
-    const cv = body.querySelector('#arcCanvas');
-    const g = cv.getContext('2d');
-    const timeEl = body.querySelector('#arcTime');
-    const scoreEl = body.querySelector('#arcScore');
-    const comboEl = body.querySelector('#arcCombo');
-    const startBtn = body.querySelector('#arcStart');
-
-    let running = false;
-    let timeLeft = 30;
-    let score = 0;
-    let combo = 0;
-    let px = 230;
-    let moveDir = 0;
-    let shakeT = 0;
-    let spawnT = 0;
-    let lastTs = 0;
-    let items = [];
-
-    function drawStatic(msg) {
-      g.clearRect(0, 0, cv.width, cv.height);
-      const bg = g.createLinearGradient(0, 0, 0, cv.height);
-      bg.addColorStop(0, '#0c1833');
-      bg.addColorStop(1, '#1a294d');
-      g.fillStyle = bg;
-      g.fillRect(0, 0, cv.width, cv.height);
-      g.fillStyle = '#ffe29c';
-      g.font = '800 18px "Noto Sans TC", sans-serif';
-      g.textAlign = 'center';
-      g.fillText(msg, cv.width / 2, cv.height / 2);
-    }
-    drawStatic('點「開始 30 秒」舒壓開玩！');
-
-    function finishArcade() {
-      running = false;
-      if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
-      const reward = Math.max(10, Math.floor(score / 4));
-      if (score > (data.arcadeBest | 0)) data.arcadeBest = score;
-      const newTitles = [];
-      ARCADE_TITLES.forEach(t => {
-        if (score >= t.min && !data.titles.includes(t.name)) {
-          data.titles.push(t.name);
-          newTitles.push(t.name);
-        }
-      });
-      if (!isGM()) addCoins(reward, '舒壓小機台獎勵');
-      saveData(data);
-      refreshHeader();
-      startBtn.textContent = '▶ 再玩一局';
-      drawStatic(`時間到！得分 ${score}・獎勵 +${reward} 薪水`);
-      toast(newTitles.length ? `解鎖新稱號【${newTitles.join('、')}】！獲得 +${reward} 薪水` : (isGM() ? `GM 試玩得分 ${score}（不入帳）` : `舒壓完成！得分 ${score}，獲得 +${reward} 薪水`));
-      const tEl = body.querySelector('#arcTitles');
-      if (tEl && data.titles.length) {
-        tEl.innerHTML = data.titles.map(t => `<span class="ls-title-pill">🏆 ${t}</span>`).join('');
-      }
-    }
-
-    function step(ts) {
-      if (!running) return;
-      const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
-      lastTs = ts;
-      timeLeft = Math.max(0, timeLeft - dt);
-      timeEl.textContent = timeLeft.toFixed(1);
-      px = Math.max(30, Math.min(cv.width - 30, px + moveDir * 310 * dt));
-      if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
-
-      spawnT -= dt;
-      if (spawnT <= 0) {
-        spawnT = 0.42 + Math.random() * 0.25;
-        const r = Math.random();
-        let kind;
-        if (r < 0.42) kind = { ico: '☕', pts: 10, good: true, speed: 125 + Math.random() * 55 };
-        else if (r < 0.72) kind = { ico: '🪙', pts: 20, good: true, speed: 150 + Math.random() * 65 };
-        else if (r < 0.88) kind = { ico: '📋', pts: -15, good: false, speed: 160 + Math.random() * 60 };
-        else kind = { ico: '📢', pts: -20, good: false, speed: 175 + Math.random() * 60 };
-        items.push({ x: 24 + Math.random() * (cv.width - 48), y: -18, ...kind });
-      }
-
-      for (let i = items.length - 1; i >= 0; i--) {
-        const it = items[i];
-        it.y += it.speed * dt;
-        if (Math.abs(it.x - px) < 34 && it.y >= cv.height - 46 && it.y <= cv.height - 8) {
-          if (it.good) {
-            combo += 1;
-            const mult = combo >= 8 ? 3 : combo >= 4 ? 2 : 1;
-            score += it.pts * mult;
-            audio.playArcadeHit(true);
-          } else {
-            combo = 0;
-            score = Math.max(0, score + it.pts);
-            shakeT = 0.22;
-            audio.playArcadeHit(false);
-          }
-          scoreEl.textContent = String(score);
-          comboEl.textContent = String(combo);
-          items.splice(i, 1);
-          continue;
-        }
-        if (it.y > cv.height + 24) items.splice(i, 1);
-      }
-
-      g.save();
-      if (shakeT > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6);
-      const bg = g.createLinearGradient(0, 0, 0, cv.height);
-      bg.addColorStop(0, '#0c1833');
-      bg.addColorStop(1, '#1a294d');
-      g.fillStyle = bg;
-      g.fillRect(0, 0, cv.width, cv.height);
-
-      // 玩家接盤（牛馬小托盤）
-      g.fillStyle = '#f5cf7a';
-      g.beginPath();
-      g.roundRect ? g.roundRect(px - 32, cv.height - 32, 64, 16, 8) : g.fillRect(px - 32, cv.height - 32, 64, 16);
-      g.fill();
-      g.font = '20px sans-serif';
-      g.textAlign = 'center';
-      g.fillText('🐂', px, cv.height - 36);
-
-      // 掉落物
-      g.font = '24px sans-serif';
-      items.forEach(it => {
-        if (!it.good) {
-          g.fillStyle = 'rgba(255, 86, 102, 0.28)';
-          g.beginPath();
-          g.arc(it.x, it.y - 6, 17, 0, Math.PI * 2);
-          g.fill();
-        }
-        g.fillText(it.ico, it.x, it.y);
-      });
-      g.restore();
-
-      if (timeLeft <= 0) { finishArcade(); return; }
-      arcadeRaf = requestAnimationFrame(step);
-    }
-
-    startBtn.onclick = () => {
-      if (running) return;
-      running = true;
-      timeLeft = 30; score = 0; combo = 0; items = []; spawnT = 0.2; lastTs = 0;
-      scoreEl.textContent = '0'; comboEl.textContent = '0';
-      startBtn.textContent = '🎮 進行中…';
-      arcadeRaf = requestAnimationFrame(step);
-    };
-
-    const setXFromClient = (clientX) => {
-      const r = cv.getBoundingClientRect();
-      const nx = ((clientX - r.left) / r.width) * cv.width;
-      px = Math.max(30, Math.min(cv.width - 30, nx));
-    };
-    cv.addEventListener('pointermove', (e) => { if (running) setXFromClient(e.clientX); });
-    cv.addEventListener('pointerdown', (e) => { if (running) setXFromClient(e.clientX); });
-
-    const leftBtn = body.querySelector('#arcLeft');
-    const rightBtn = body.querySelector('#arcRight');
-    const bindHold = (el, d) => {
-      el.addEventListener('pointerdown', () => { moveDir = d; });
-      const stop = () => { if (moveDir === d) moveDir = 0; };
-      el.addEventListener('pointerup', stop);
-      el.addEventListener('pointerleave', stop);
-      el.addEventListener('pointercancel', stop);
-    };
-    bindHold(leftBtn, -1);
-    bindHold(rightBtn, 1);
-
-    arcadeKeyHandler = (e) => {
-      if (!running) return;
-      if (e.type === 'keydown') {
-        if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveDir = -1;
-        if (e.code === 'ArrowRight' || e.code === 'KeyD') moveDir = 1;
-      } else {
-        if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') moveDir = 0;
-      }
-    };
-    window.addEventListener('keydown', arcadeKeyHandler);
-    window.addEventListener('keyup', arcadeKeyHandler);
+    body.querySelector('#lsArcadeGoScene').onclick = () => enterSceneArcade();
   }
 
   /* ---------- 分頁 5：「廣場彩蛋＋個人小工位佈置」 ---------- */
@@ -2184,6 +2226,8 @@ export function installLeisure(ctx) {
       return;
     }
     if (id === 'sakura') {
+      ensureOutdoor();
+      if (l3 && l3.placeAtEgg) l3.placeAtEgg('sakura');
       audio.playWindChime();
       if (l3) l3.triggerSakuraRain();
       toast('🌸 櫻花樹輕搖，廣場飄起浪漫花瓣雨！');
@@ -2199,7 +2243,15 @@ export function installLeisure(ctx) {
       goOutdoorSpot('fish');
     } else if (id === 'cafe') {
       goOutdoorSpot('cafe');
+    } else if (id === 'arcade') {
+      enterSceneArcade();
+    } else if (id === 'photo') {
+      enterPhotoBooth();
+    } else if (id === 'wish') {
+      enterSceneWish(false);
     } else if (id === 'cat') {
+      ensureOutdoor();
+      if (l3 && l3.placeAtEgg) l3.placeAtEgg('cat');
       audio.playCatPurr();
       if (l3) l3.petPlazaCat();
       const q = CAT_QUOTES[Math.floor(Math.random() * CAT_QUOTES.length)];
@@ -2322,17 +2374,323 @@ export function installLeisure(ctx) {
     else renderEggAndDesk(body);
   }
 
+
+  /* ---------- 戶外場景互動：咖啡座／許願池／舒壓機台／拍貼預覽（輕量操作列，不開小框） ---------- */
+  function ensureOutdoor() {
+    const w = getWorld && getWorld();
+    if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+  }
+  function leaveOtherScenes(except) {
+    if (sceneFish.active) leaveSceneFish(true);
+    if (except !== 'arcade' && sceneArcade.active) leaveSceneArcade(true);
+    if (except !== 'wish') wishHud.hidden = true;
+    if (except !== 'cafe') cafeHud.hidden = true;
+    if (except !== 'photo' && !photoBar.hidden) exitPhotoBooth();
+    if (!benchBar.hidden && except !== 'bench') { benchBar.hidden = true; if (window.__niumaLeisure) window.__niumaLeisure.exitBenchOrbit(); }
+    const l3 = window.__niumaLeisure;
+    if (l3) {
+      if (except !== 'cafe' && l3.setCafeCam) l3.setCafeCam(false);
+      if (except !== 'wish' && l3.setWishCam) l3.setWishCam(false);
+    }
+  }
+
+  /* 露天咖啡座 */
+  const cafeHud = document.createElement('div');
+  cafeHud.id = 'lsCafeHud';
+  cafeHud.className = 'ls-fish-hud ls-scene-hud';
+  cafeHud.hidden = true;
+  document.body.appendChild(cafeHud);
+  let cafeActive = false;
+  function renderCafeHud(msg) {
+    cafeHud.innerHTML = `
+      <div class="ls-fish-hud-top"><b>☕ 露天咖啡座</b><span class="ls-fish-hud-timer">已喝 ${data.coffeeCount | 0} 杯</span><button type="button" class="ls-fish-hud-x" id="lsCafeLeave">✕ 離開</button></div>
+      <div class="ls-fish-meta"><span id="lsCafeMsg">${msg || '點一杯，在咖啡座舉杯享用'}</span></div>
+      <div class="ls-scene-row">
+        ${COFFEE_MENU.map(c => `<button type="button" class="ls-btn" data-cafe-drink="${c.id}">${c.ico} ${c.name}${c.price === 0 || isGM() ? '' : ' 🪙' + c.price}</button>`).join('')}
+      </div>`;
+    cafeHud.querySelector('#lsCafeLeave').onclick = () => leaveSceneCafe();
+    cafeHud.querySelectorAll('[data-cafe-drink]').forEach(b => {
+      b.onclick = () => {
+        const item = COFFEE_MENU.find(x => x.id === b.dataset.cafeDrink);
+        if (item) serveCoffeeOutdoor(item);
+      };
+    });
+  }
+  function enterSceneCafe() {
+    ensureOutdoor();
+    leaveOtherScenes('cafe');
+    overlay.hidden = true;
+    data = loadData();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.placeAvatar) l3.placeAvatar(24.0 - 1.15, 22.0 + 0.25, Math.PI / 2);
+    if (l3 && l3.setCafeCam) l3.setCafeCam(true);
+    cafeActive = true;
+    renderCafeHud();
+    cafeHud.hidden = false;
+  }
+  function leaveSceneCafe() {
+    cafeActive = false;
+    cafeHud.hidden = true;
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.setCafeCam) l3.setCafeCam(false);
+  }
+  function serveCoffeeOutdoor(item) {
+    if (!isGM() && item.price > 0 && (getCoins() | 0) < item.price) {
+      toast(`薪水不足 ${item.price}，推薦先喝免費手沖黑咖啡！`);
+      return;
+    }
+    if (!isGM() && item.price > 0) addCoins(-item.price, item.name);
+    data.coffeeCount = (data.coffeeCount | 0) + 1;
+    saveData(data);
+    audio.playCoffeePour();
+    ensureOutdoor();
+    leaveOtherScenes('cafe');
+    overlay.hidden = true;
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.setAuraDuration) l3.setAuraDuration(180);
+    if (l3 && l3.startCoffeeShow) l3.startCoffeeShow();
+    if (l3 && l3.setCafeCam) l3.setCafeCam(true);
+    syncAuraPill();
+    cafeActive = true;
+    renderCafeHud(item.quote);
+    cafeHud.hidden = false;
+    toast(item.quote);
+  }
+
+  /* 許願池 */
+  const wishHud = document.createElement('div');
+  wishHud.id = 'lsWishHud';
+  wishHud.className = 'ls-fish-hud ls-scene-hud';
+  wishHud.hidden = true;
+  document.body.appendChild(wishHud);
+  function drawWish() {
+    const t = tpeDayKey();
+    const isFree = isGM() || data.wishDay !== t;
+    const cost = isFree ? 0 : 50;
+    if (!isGM() && cost > 0 && (getCoins() | 0) < cost) {
+      toast('薪水不足 50，先去釣魚或玩舒壓機台賺點薪水！');
+      return null;
+    }
+    if (!isGM() && cost > 0) addCoins(-cost, '許願池投幣');
+    const pick = FORTUNE_SLIPS[Math.floor(Math.random() * FORTUNE_SLIPS.length)];
+    data.wishDay = t;
+    data.wishCount = (data.wishCount | 0) + 1;
+    data.lastWish = pick;
+    saveData(data);
+    audio.playWaterDrop();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.wishSplash) l3.wishSplash();
+    else if (l3 && l3.triggerPondRipple) l3.triggerPondRipple();
+    return pick;
+  }
+  function renderWishHud(pick) {
+    const slip = pick || data.lastWish;
+    wishHud.innerHTML = `
+      <div class="ls-fish-hud-top"><b>🪙 花園許願池</b><button type="button" class="ls-fish-hud-x" id="lsWishLeave">✕ 離開</button></div>
+      ${slip ? `<div class="ls-wish-result"><b>${slip.grade}</b><span>「${slip.text}」</span><small>${slip.tip}</small></div>` : '<div class="ls-fish-meta"><span>站在水池邊，投幣許願抽一張籤</span></div>'}
+      <button type="button" class="ls-btn full" id="lsWishAgain">${slip ? '✨ 再抽一次' : '✨ 投幣抽籤'}</button>`;
+    wishHud.querySelector('#lsWishLeave').onclick = () => leaveSceneWish();
+    wishHud.querySelector('#lsWishAgain').onclick = () => {
+      const got = drawWish();
+      if (got) { renderWishHud(got); toast(`抽中【${got.grade}】！`); }
+    };
+  }
+  function enterSceneWish(draw) {
+    ensureOutdoor();
+    leaveOtherScenes('wish');
+    overlay.hidden = true;
+    data = loadData();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.placeAtWish) l3.placeAtWish();
+    if (l3 && l3.setWishCam) l3.setWishCam(true);
+    let got = null;
+    if (draw) got = drawWish();
+    renderWishHud(got);
+    wishHud.hidden = false;
+    if (got) toast(`抽中【${got.grade}】！`);
+  }
+  function leaveSceneWish() {
+    wishHud.hidden = true;
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.setWishCam) l3.setWishCam(false);
+  }
+
+  /* 舒壓機台 */
+  const sceneArcade = { active: false, running: false };
+  const arcadeHud = document.createElement('div');
+  arcadeHud.id = 'lsArcadeHud';
+  arcadeHud.className = 'ls-fish-hud ls-scene-hud';
+  arcadeHud.hidden = true;
+  arcadeHud.innerHTML = `
+    <div class="ls-fish-hud-top"><b>🕹️ 舒壓機台</b><span class="ls-fish-hud-timer" id="lsArcTimer">準備就緒</span><button type="button" class="ls-fish-hud-x" id="lsArcLeave">✕ 離開</button></div>
+    <div class="ls-fish-meta"><span>⭐ 分數 <b id="lsArcScore">0</b></span><span>🔥 連擊 <b id="lsArcCombo">0</b></span><span id="lsArcMsg">左右移動接住咖啡與金幣</span></div>
+    <div class="ls-scene-row">
+      <button type="button" class="ls-btn ghost" id="lsArcLeft">◀ 往左</button>
+      <button type="button" class="ls-btn" id="lsArcStart" style="flex:1.4">▶ 開始 30 秒</button>
+      <button type="button" class="ls-btn ghost" id="lsArcRight">往右 ▶</button>
+    </div>`;
+  document.body.appendChild(arcadeHud);
+  let arcState = null;
+  function enterSceneArcade() {
+    ensureOutdoor();
+    leaveOtherScenes('arcade');
+    overlay.hidden = true;
+    data = loadData();
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.placeAtArcade) l3.placeAtArcade();
+    if (l3 && l3.setArcadeCam) l3.setArcadeCam(true);
+    sceneArcade.active = true;
+    arcadeHud.hidden = false;
+    arcadeHud.querySelector('#lsArcMsg').textContent = '左右移動接住咖啡與金幣';
+    const nb = document.getElementById('lsNearBar');
+    if (nb) nb.hidden = true;
+  }
+  function leaveSceneArcade(silent) {
+    sceneArcade.active = false;
+    sceneArcade.running = false;
+    if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
+    arcadeHud.hidden = true;
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.leaveArcadeScene) l3.leaveArcadeScene();
+    if (arcadeKeyHandler) { window.removeEventListener('keydown', arcadeKeyHandler); window.removeEventListener('keyup', arcadeKeyHandler); arcadeKeyHandler = null; }
+  }
+  function finishSceneArcade() {
+    const st = arcState;
+    if (!st) return;
+    sceneArcade.running = false;
+    if (arcadeRaf) { cancelAnimationFrame(arcadeRaf); arcadeRaf = 0; }
+    const l3 = window.__niumaLeisure;
+    if (l3 && l3.arcadeSetRunning) l3.arcadeSetRunning(false);
+    if (l3 && l3.arcadeClear) l3.arcadeClear();
+    const score = st.score;
+    const reward = Math.max(10, Math.floor(score / 4));
+    if (score > (data.arcadeBest | 0)) data.arcadeBest = score;
+    const newTitles = [];
+    ARCADE_TITLES.forEach(t => {
+      if (score >= t.min && !data.titles.includes(t.name)) { data.titles.push(t.name); newTitles.push(t.name); }
+    });
+    if (!isGM()) addCoins(reward, '舒壓小機台獎勵');
+    saveData(data);
+    arcadeHud.querySelector('#lsArcTimer').textContent = '時間到';
+    arcadeHud.querySelector('#lsArcStart').textContent = '▶ 再玩一局';
+    arcadeHud.querySelector('#lsArcMsg').textContent = `得分 ${score}・獎勵 +${reward} 薪水`;
+    toast(newTitles.length ? `解鎖新稱號【${newTitles.join('、')}】！獲得 +${reward} 薪水` : (isGM() ? `GM 試玩得分 ${score}（不入帳）` : `舒壓完成！得分 ${score}，獲得 +${reward} 薪水`));
+  }
+  function startSceneArcade() {
+    if (!sceneArcade.active || sceneArcade.running) return;
+    const l3 = window.__niumaLeisure;
+    arcState = { score: 0, combo: 0, timeLeft: 30, spawnT: 0.2, lastTs: 0 };
+    sceneArcade.running = true;
+    if (l3 && l3.arcadeClear) l3.arcadeClear();
+    if (l3 && l3.arcadeSetRunning) l3.arcadeSetRunning(true);
+    arcadeHud.querySelector('#lsArcScore').textContent = '0';
+    arcadeHud.querySelector('#lsArcCombo').textContent = '0';
+    arcadeHud.querySelector('#lsArcStart').textContent = '🎮 進行中…';
+    arcadeHud.querySelector('#lsArcMsg').textContent = '接住 ☕ 🪙，閃開 📋 📢';
+    arcadeRaf = requestAnimationFrame(sceneArcadeStep);
+  }
+  function sceneArcadeStep(ts) {
+    const st = arcState;
+    if (!sceneArcade.running || !sceneArcade.active || !st) return;
+    const l3 = window.__niumaLeisure;
+    const dt = Math.min(0.05, st.lastTs ? (ts - st.lastTs) / 1000 : 0.016);
+    st.lastTs = ts;
+    st.timeLeft = Math.max(0, st.timeLeft - dt);
+    arcadeHud.querySelector('#lsArcTimer').textContent = `剩餘 ${st.timeLeft.toFixed(1)}s`;
+    st.spawnT -= dt;
+    if (st.spawnT <= 0 && l3 && l3.arcadeSpawn) {
+      st.spawnT = 0.42 + Math.random() * 0.25;
+      const r = Math.random();
+      let kind;
+      if (r < 0.42) kind = { ico: '☕', pts: 10, good: true, speed: 125 + Math.random() * 55 };
+      else if (r < 0.72) kind = { ico: '🪙', pts: 20, good: true, speed: 150 + Math.random() * 65 };
+      else if (r < 0.88) kind = { ico: '📋', pts: -15, good: false, speed: 160 + Math.random() * 60 };
+      else kind = { ico: '📢', pts: -20, good: false, speed: 175 + Math.random() * 60 };
+      l3.arcadeSpawn(kind);
+    }
+    const evs = l3 && l3.arcadeTakeEvents ? l3.arcadeTakeEvents() : [];
+    evs.forEach(ev => {
+      if (ev.good) {
+        st.combo += 1;
+        const mult = st.combo >= 8 ? 3 : st.combo >= 4 ? 2 : 1;
+        st.score += ev.pts * mult;
+        audio.playArcadeHit(true);
+      } else {
+        st.combo = 0;
+        st.score = Math.max(0, st.score + ev.pts);
+        audio.playArcadeHit(false);
+      }
+    });
+    if (evs.length) {
+      arcadeHud.querySelector('#lsArcScore').textContent = String(st.score);
+      arcadeHud.querySelector('#lsArcCombo').textContent = String(st.combo);
+    }
+    if (st.timeLeft <= 0) { finishSceneArcade(); return; }
+    arcadeRaf = requestAnimationFrame(sceneArcadeStep);
+  }
+  arcadeHud.querySelector('#lsArcStart').onclick = startSceneArcade;
+  arcadeHud.querySelector('#lsArcLeave').onclick = () => leaveSceneArcade(false);
+  const holdArc = (el, d) => {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (window.__niumaLeisure) window.__niumaLeisure.arcadeSetDir(d); });
+    const stop = () => { if (window.__niumaLeisure) window.__niumaLeisure.arcadeSetDir(0); };
+    el.addEventListener('pointerup', stop);
+    el.addEventListener('pointerleave', stop);
+    el.addEventListener('pointercancel', stop);
+  };
+  holdArc(arcadeHud.querySelector('#lsArcLeft'), -1);
+  holdArc(arcadeHud.querySelector('#lsArcRight'), 1);
+  arcadeKeyHandler = null;
+  window.addEventListener('keydown', (e) => {
+    if (!sceneArcade.running) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') window.__niumaLeisure && window.__niumaLeisure.arcadeSetDir(-1);
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') window.__niumaLeisure && window.__niumaLeisure.arcadeSetDir(1);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (!sceneArcade.active) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') window.__niumaLeisure && window.__niumaLeisure.arcadeSetDir(0);
+  });
+  setInterval(() => {
+    if (!sceneArcade.active) return;
+    const l3 = window.__niumaLeisure;
+    const st = l3 && l3.getAvatarState ? l3.getAvatarState() : null;
+    const w = getWorld && getWorld();
+    const leftOutdoor = w && w.isOutdoor && !w.isOutdoor();
+    if (leftOutdoor || (st && !sceneArcade.running && Math.hypot(st.x - (-33.0), st.z - 36.3) > 6.5)) leaveSceneArcade(true);
+  }, 300);
+
+  /* 拍貼：拍完在場景下方輕量列預覽與下載 */
+  const photoResult = document.createElement('div');
+  photoResult.id = 'lsPhotoResult';
+  photoResult.className = 'ls-photo-result';
+  photoResult.hidden = true;
+  photoBar.appendChild(photoResult);
+  function showPhotoResult() {
+    if (!lastPhotoDataUrl) return;
+    photoBar.hidden = false;
+    document.body.classList.add('photo-booth-mode');
+    photoResult.hidden = false;
+    photoResult.innerHTML = `
+      <img class="ls-photo-thumb" id="lsPhotoPreview" src="${lastPhotoDataUrl}" alt="廣場拍貼紀念圖">
+      <a class="ls-btn" id="lsPhotoDownload" href="${lastPhotoDataUrl}" download="niuma-tower-${tpeDayKey()}.png" style="text-decoration:none">⬇️ 下載紀念圖</a>
+      <button type="button" class="ls-btn ghost" id="lsPhotoAgain">📸 再拍一張</button>`;
+    photoResult.querySelector('#lsPhotoAgain').onclick = () => { photoResult.hidden = true; applyPhotoPreset(); };
+  }
+
   /* ---------- 戶外休閒互動：走近提示、快捷入口、直接觸發 ---------- */
   function goOutdoorSpot(kind) {
     const w = getWorld && getWorld();
     const l3 = window.__niumaLeisure;
     if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
     if (kind === 'fish') {
-      openHub('pond');
-      if (l3 && l3.startFishing) l3.startFishing();
-      pondStart();
+      enterSceneFish();
     } else if (kind === 'cafe') {
-      openHub('coffee');
+      enterSceneCafe();
+    } else if (kind === 'arcade') {
+      enterSceneArcade();
+    } else if (kind === 'photo') {
+      enterPhotoBooth();
+    } else if (kind === 'wish') {
+      enterSceneWish(false);
     } else if (kind === 'bench' || kind === 'cat') {
       triggerEgg(kind);
     }
@@ -2418,8 +2776,8 @@ export function installLeisure(ctx) {
   nearBar.className = 'ls-near-bar';
   nearBar.hidden = true;
   document.body.appendChild(nearBar);
-  const NEAR_TXT = { fish: '🎣 跨年釣魚區', cafe: '☕ 露天咖啡座', bench: '🪑 觀景長椅', cat: '🐱 廣場小貓' };
-  const NEAR_ACT = { fish: '開始釣魚', cafe: '點杯咖啡', bench: '坐下看風景', cat: '摸摸牠' };
+  const NEAR_TXT = { fish: '🎣 跨年釣魚區', cafe: '☕ 露天咖啡座', bench: '🪑 觀景長椅', cat: '🐱 廣場小貓', arcade: '🕹️ 舒壓機台', photo: '📸 拍貼機' };
+  const NEAR_ACT = { fish: '開始釣魚', cafe: '點杯咖啡', bench: '坐下看風景', cat: '摸摸牠', arcade: '開始玩', photo: '拍一張' };
   function bindNear() {
     const l3 = window.__niumaLeisure;
     if (!l3 || !l3.setOnNear || nearBar.dataset.bound) return;
@@ -2439,7 +2797,7 @@ export function installLeisure(ctx) {
     fab.hidden = !playing;
     const old = document.getElementById('btnLeisure');
     if (old && !old.hidden) old.hidden = true;
-    if (!nearBar.hidden && (!playing || !overlay.hidden)) nearBar.hidden = true;
+    if (!nearBar.hidden && (!playing || !overlay.hidden || sceneFish.active)) nearBar.hidden = true;
   }, 600);
 
   /* 綁定 3D 場景點擊回呼 */

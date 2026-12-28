@@ -863,3 +863,54 @@ body.photo-booth-mode #odGateHint {
 @keyframes cfSpark { 0%, 100% { opacity: 0; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.25); } }
 @keyframes cfProg { from { width: 0%; } to { width: 100%; } }
 .ls-pet-near { bottom: calc(26px + var(--safe-b, 0px) + 204px); }
+
+/* 場景釣魚：輕量操作列，浮在實際 3D 場景下方，不遮住場景 */
+.ls-fish-hud {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + var(--safe-b, 0px));
+  transform: translateX(-50%);
+  z-index: 42;
+  width: min(440px, calc(100vw - 18px));
+  padding: 8px 12px 10px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 214, 128, 0.75);
+  background: linear-gradient(180deg, rgba(10, 12, 28, 0.78), rgba(8, 10, 22, 0.86));
+  color: #ffe6a3;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 196, 84, 0.28);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.ls-fish-hud[hidden] { display: none !important; }
+.ls-fish-hud-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  margin-bottom: 4px;
+}
+.ls-fish-hud-top b { flex: 1; }
+.ls-fish-hud-timer { color: #8fe9ff; font-weight: 800; font-size: 0.8rem; }
+.ls-fish-hud-x {
+  border: 1px solid rgba(255, 214, 128, 0.6);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffe6a3;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ls-fish-hud .ls-fish-stage { height: 34px; margin: 6px 0 8px; }
+.ls-fish-hud .ls-fish-meta { margin-bottom: 2px; }
+.ls-fish-hud .ls-fish-meta b { color: #fff3c4; }
+
+/* 戶外場景互動輕量列（咖啡座／許願池／舒壓機台） */
+.ls-scene-hud .ls-scene-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.ls-scene-hud .ls-scene-row .ls-btn { flex: 1; min-width: 0; padding: 7px 6px; font-size: 0.78rem; }
+.ls-wish-result { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; font-size: 0.8rem; }
+.ls-wish-result b { color: #ffe08a; font-size: 0.95rem; }
+.ls-wish-result small { opacity: 0.8; }
+.ls-photo-result { display: flex; align-items: center; gap: 8px; }
+.ls-photo-result[hidden] { display: none !important; }
+.ls-photo-thumb { width: 96px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(245, 207, 122, 0.6); }
