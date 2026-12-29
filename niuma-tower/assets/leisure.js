@@ -205,7 +205,7 @@ const ARCADE_TITLES = [
 
 /* ---------- 3. 3D 場景擴充（由 scene3d.js 呼叫） ---------- */
 export function installLeisure3D(ctx) {
-  const { THREE: T = THREE, scene, streetClassic, avatar, body, head, arms, camera, renderer, getComposer, getBloomOn, isOutdoor } = ctx;
+  const { THREE: T = THREE, scene, streetClassic, avatar, body, head, arms, legs, camera, renderer, getComposer, getBloomOn, isOutdoor } = ctx;
   const root = new T.Group();
   root.name = 'leisure3dRoot';
   streetClassic.add(root);
@@ -377,6 +377,7 @@ export function installLeisure3D(ctx) {
 
   let auraUntil = 0;
   let coffeeDrinkT = 0;
+  let coffeePoseWas = false;
   let photoPose = null; // null | 'wave' | 'coffee' | 'thumbs'
   let camOverride = null; // null | { pos: [x,y,z], look: [x,y,z] }
   let benchOrbitOn = false;
@@ -578,7 +579,12 @@ export function installLeisure3D(ctx) {
   arcadeLabel.position.set(SPOTS.arcade.x, 3.7, SPOTS.arcade.z);
   arcadeLabel.userData.baseY = 3.7;
   root.add(arcadeLabel); spotLabels.push(arcadeLabel);
-  registerHit('arcade', SPOTS.arcade.x, 1.4, SPOTS.arcade.z, 2.4, 2.8, 1.8);
+  // 舒壓機台改為限定寵物入口：隱藏機台本體、標籤、發光圈，不再註冊點擊範圍
+  arcadeCab.visible = false;
+  arcadeLabel.visible = false;
+  root.children.forEach((o) => {
+    if (o.isMesh && Math.abs(o.position.x - SPOTS.arcade.x) < 0.01 && Math.abs(o.position.z - (SPOTS.arcade.z + 1.7)) < 0.01 && o.position.y < 0.1) o.visible = false;
+  });
 
   /* 拍貼機：外圍空位 */
   const booth = new T.Group();
@@ -694,7 +700,7 @@ export function installLeisure3D(ctx) {
     line.geometry.attributes.position.needsUpdate = true;
   }
   function startFishing() {
-    avatar.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
+    // 角色已走路到釣魚區，不再瞬移；只轉面向水池
     avatar.rotation.y = Math.PI; // 面向北側的釣魚水池（原噴泉）
     rodPivot.visible = true;
     rodPivot.position.set(0.32, 0.9, 0.1);
@@ -708,13 +714,14 @@ export function installLeisure3D(ctx) {
     rodPivot.rotation.x = 0;
   }
   function placeAtFishSpot() {
-    avatar.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
+    // 不再瞬移：只在已經走到定位（誤差極小）時校正，並轉面向水池
+    if (Math.hypot(avatar.position.x - SPOTS.fish.x, avatar.position.z - SPOTS.fish.z) < 0.2) avatar.position.set(SPOTS.fish.x, 0, SPOTS.fish.z);
     avatar.rotation.y = Math.PI; // 面向北側的釣魚水池
   }
   // 釣魚鏡頭：從角色側後方看向水池，角色、釣竿、浮標與水面都在畫面中
   function setFishCam(on) {
     if (on) {
-      camOverride = { fish: true, pos: [SPOTS.fish.x + 5.6, 4.6, SPOTS.fish.z + 5.4], look: [FISH_WATER.x - 0.2, 0.9, FISH_WATER.z + 1.2] };
+      camOverride = { fish: true, pos: [SPOTS.fish.x + 6.2, 3.2, SPOTS.fish.z - 1.2], look: [SPOTS.fish.x - 0.3, 1.0, FISH_WATER.z + 1.6] };
       benchOrbitOn = false;
     } else if (camOverride && camOverride.fish) {
       camOverride = null;
@@ -770,7 +777,7 @@ export function installLeisure3D(ctx) {
   }
   const _cupW = new T.Vector3();
   function startCoffeeShow() {
-    avatar.position.set(SPOTS.cafe.x - 1.15, 0, SPOTS.cafe.z + 0.25);
+    // 角色已走路到咖啡座，不再瞬移；只轉面向桌子
     avatar.rotation.y = Math.PI / 2;
     coffeeDrinkT = 7.5;
     coffeeShowT = 7.5;
@@ -785,7 +792,7 @@ export function installLeisure3D(ctx) {
     let best = null, bd = 3.4;
     const outdoorNow = !isOutdoor || isOutdoor();
     if (outdoorNow) {
-      for (const k of ['fish', 'cafe', 'bench', 'cat', 'arcade', 'photo']) {
+      for (const k of ['fish', 'cafe', 'bench', 'cat', 'photo']) {
         const d = Math.hypot(avatar.position.x - SPOTS[k].x, avatar.position.z - SPOTS[k].z);
         if (d < bd) { bd = d; best = k; }
       }
@@ -1077,8 +1084,59 @@ export function installLeisure3D(ctx) {
       if (m.userData.life <= 0) { root.remove(m); steam.splice(i, 1); }
     }
     if (coffeeShowT > 0) coffeeShowT = Math.max(0, coffeeShowT - dt);
+    const fishPoseOn = rodPivot.visible && fishAnim.phase !== 'idle';
+    if (fishPoseOn) applyFishBodyMotion(tAll);
+    else if (fishPoseWasOn) resetFishBodyMotion();
+    fishPoseWasOn = fishPoseOn;
+    applyRidePose();
     checkNear();
   }
+
+  // 釣魚時角色本身的動作：拿竿、拋竿、等待、咬鉤、收竿，手臂與身體跟著動
+  function applyFishBodyMotion(tAll) {
+    if (!rodPivot.visible || fishAnim.phase === 'idle' || !arms) return;
+    const A = arms, ph = fishAnim.phase, t = fishAnim.t;
+    let r = -0.95, l = -0.7, lean = 0.04, twist = 0;
+    if (ph === 'cast') {
+      const k = Math.min(1, t / 0.9);
+      if (k < 0.35) { const q = k / 0.35; r = -0.95 - 1.25 * q; l = -0.7 - 0.8 * q; lean = -0.16 * q; twist = -0.35 * q; }
+      else { const q = (k - 0.35) / 0.65; r = -2.2 + 1.35 * q; l = -1.5 + 0.85 * q; lean = -0.16 + 0.34 * q; twist = -0.35 + 0.55 * q; }
+    } else if (ph === 'wait') {
+      r = -0.9 + Math.sin(tAll * 1.6) * 0.06; l = -0.65 + Math.sin(tAll * 1.6) * 0.05;
+    } else if (ph === 'bite') {
+      r = -1.05 + Math.sin(tAll * 16) * 0.22; l = -0.8 + Math.sin(tAll * 16) * 0.18; lean = 0.12;
+    } else if (ph === 'catch') {
+      const k = Math.min(1, t / 1.3);
+      const pull = Math.sin(k * Math.PI);
+      r = -0.9 - 1.35 * pull; l = -0.65 - 1.05 * pull; lean = -0.28 * pull; twist = -0.25 * pull;
+    }
+    if (A[1]) { A[1].rotation.x = r; A[1].rotation.z = -0.18; }
+    if (A[0]) { A[0].rotation.x = l; A[0].rotation.z = 0.22; }
+    if (body) { body.rotation.x = lean; body.rotation.y = twist; }
+    rodPivot.rotation.z = 0;
+  }
+  let fishPoseWasOn = false;
+  function resetFishBodyMotion() {
+    if (arms) { if (arms[0]) arms[0].rotation.z = 0; if (arms[1]) arms[1].rotation.z = 0; }
+    if (body) { body.rotation.x = 0; body.rotation.y = 0; }
+  }
+
+  // 騎乘：角色坐在寵物背上，雙腿向前跨坐
+  function applyRidePose() {
+    const riding = !!window.__nyePetRide;
+    if (riding && legsRef) {
+      legsRef[0].rotation.x = -1.25; legsRef[1].rotation.x = -1.25;
+      legsRef[0].rotation.z = 0.42; legsRef[1].rotation.z = -0.42;
+      if (arms && coffeeDrinkT <= 0 && !(rodPivot.visible && fishAnim.phase !== 'idle')) {
+        arms[0].rotation.x = -0.85; arms[1].rotation.x = -0.85;
+      }
+    } else if (ridePoseWas && legsRef) {
+      legsRef[0].rotation.z = 0; legsRef[1].rotation.z = 0;
+    }
+    ridePoseWas = riding;
+  }
+  let ridePoseWas = false;
+  const legsRef = legs || null;
 
   function tick(dt, tAll) {
     tickLeisureFx(dt, tAll);
@@ -1146,13 +1204,25 @@ export function installLeisure3D(ctx) {
 
     // 角色動作（咖啡喝杯 or 拍貼動作）
     const wantCup = coffeeDrinkT > 0 || photoPose === 'coffee';
+    if (coffeeDrinkT <= 0 && coffeePoseWas) { coffeePoseWas = false; cupGroup.scale.setScalar(1); if (head && !photoPose) head.rotation.x = 0; if (arms && arms[1]) arms[1].rotation.z = 0; }
     cupGroup.visible = wantCup;
     if (coffeeDrinkT > 0) {
       coffeeDrinkT = Math.max(0, coffeeDrinkT - dt);
+      // 喝咖啡動作：杯子舉到嘴邊 → 停住喝一口（點頭）→ 放下，循環，一眼看得出在喝
+      const cyc = (7.5 - coffeeDrinkT) % 2.4;
+      let lift;
+      if (cyc < 0.8) lift = cyc / 0.8;
+      else if (cyc < 1.7) lift = 1;
+      else lift = Math.max(0, 1 - (cyc - 1.7) / 0.7);
+      lift = lift * lift * (3 - 2 * lift);
       if (arms && arms[1]) {
-        arms[1].rotation.x = -1.15 - Math.sin(tAll * 3.5) * 0.18;
-        arms[1].rotation.z = 0.25;
+        arms[1].rotation.x = -0.55 + (-1.95 - -0.55) * lift; // 舉到嘴邊就停，不再舉過頭
+        arms[1].rotation.z = 0.05 - 0.62 * lift;
       }
+      if (arms && arms[0]) arms[0].rotation.x = -0.35 * lift;
+      if (head) head.rotation.x = (cyc >= 0.8 && cyc < 1.7) ? 0.16 + Math.sin(tAll * 7) * 0.05 : -0.05 * lift;
+      cupGroup.scale.setScalar(1.7);
+      coffeePoseWas = true;
     } else if (photoPose === 'wave' && arms && arms[0]) {
       arms[0].rotation.z = -2.55 + Math.sin(tAll * 11) * 0.35;
       arms[0].rotation.x = -0.25;
@@ -1284,7 +1354,8 @@ export function installLeisure3D(ctx) {
   }
   function setCafeCam(on) {
     if (on) {
-      camOverride = { cafe: true, pos: [SPOTS.cafe.x + 1.2, 3.6, SPOTS.cafe.z + 6.4], look: [SPOTS.cafe.x - 0.6, 1.2, SPOTS.cafe.z] };
+      // 從角色正面斜前方看：角色面向 +x，正面鏡頭才看得到手上的杯子與舉杯喝的動作
+      camOverride = { cafe: true, pos: [SPOTS.cafe.x + 4.6, 2.9, SPOTS.cafe.z + 3.4], look: [SPOTS.cafe.x - 1.0, 1.35, SPOTS.cafe.z + 0.2] };
       benchOrbitOn = false;
     } else if (camOverride && camOverride.cafe) camOverride = null;
   }
@@ -1393,7 +1464,7 @@ export function installLeisure(ctx) {
   }
 
   let data = loadData();
-  let activeTab = 'pond';
+  let activeTab = 'pet';
   let selectedSlot = 's0';
 
   /* 建立 DOM 容器（只建立一次） */
@@ -1421,10 +1492,10 @@ export function installLeisure(ctx) {
         </div>
       </header>
       <nav class="ls-tabs" role="tablist">
+        <button type="button" class="ls-tab" data-tab="pet">🐾 限定寵物</button>
         <button type="button" class="ls-tab" data-tab="pond">🎣 釣魚區</button>
         <button type="button" class="ls-tab" data-tab="coffee">☕ 露天咖啡座</button>
         <button type="button" class="ls-tab" data-tab="photo">📸 拍貼機</button>
-        <button type="button" class="ls-tab" data-tab="arcade">🕹️ 舒壓機台</button>
         <button type="button" class="ls-tab" data-tab="egg">🐱 彩蛋工位</button>
       </nav>
       <div class="ls-body" id="lsBody"></div>
@@ -1514,7 +1585,7 @@ export function installLeisure(ctx) {
     if (l3 && l3.stopFishing) l3.stopFishing();
   }
 
-  function openHub(tab = activeTab) {
+  function openHub(tab = 'pet') {
     if (sceneFish.active) leaveSceneFish(true);
     leaveOtherScenes(null);
     data = loadData();
@@ -1589,15 +1660,45 @@ export function installLeisure(ctx) {
     if (!silent) toast('已收起釣竿，離開釣魚區');
   }
 
-  function enterSceneFish() {
+  /* 走路前往戶外休閒點：人在室內先走出大樓；出到戶外後從當時位置沿既有路徑走過去，不瞬移 */
+  let leisureWalkSeq = 0;
+  const WALK_TXT = { fish: '🎣 正在走向跨年釣魚區…', cafe: '☕ 正在走向露天咖啡座…', pet: '🐾 正在走向寵物領養區…' };
+  const walkTip = document.createElement('div');
+  walkTip.id = 'lsWalkTip';
+  walkTip.className = 'ls-near-bar';
+  walkTip.hidden = true;
+  walkTip.style.pointerEvents = 'none';
+  document.body.appendChild(walkTip);
+  async function walkToLeisureSpot(x, z, face, kind) {
+    const seq = ++leisureWalkSeq;
     const w = getWorld && getWorld();
-    if (w && w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) w.exitToPlaza();
+    if (!w || !w.walkLeisureTo) return false;
+    if (w.isOutdoor && !w.isOutdoor() && w.exitToPlaza) {
+      try { await w.exitToPlaza(); } catch {}
+      if (seq !== leisureWalkSeq) return false;
+    }
+    walkTip.innerHTML = `<span>${WALK_TXT[kind] || '正在走過去…'}</span>`;
+    walkTip.hidden = false;
+    let ok = false;
+    try { ok = await w.walkLeisureTo(x, z, face); } catch { ok = false; }
+    if (seq === leisureWalkSeq) walkTip.hidden = true;
+    return seq === leisureWalkSeq && !!ok;
+  }
+
+  async function enterSceneFish() {
     overlay.hidden = true;
     stopMiniGamesSoft();
+    leaveOtherScenes('fish');
     data = loadData();
     const l3 = window.__niumaLeisure;
-    if (l3 && l3.placeAtFishSpot) l3.placeAtFishSpot();
     stowRod();
+    if (l3 && l3.setFishCam) l3.setFishCam(false);
+    fishHud.hidden = true;
+    sceneFish.active = false;
+    sceneFish.playing = false;
+    const ok = await walkToLeisureSpot(-24.0, 23.15, Math.PI, 'fish');
+    if (!ok) return;
+    if (l3 && l3.placeAtFishSpot) l3.placeAtFishSpot(); // 已走到定位，只校正面向水池
     if (l3 && l3.setFishCam) l3.setFishCam(true);
     sceneFish.active = true;
     sceneFish.playing = false;
@@ -2201,6 +2302,103 @@ export function installLeisure(ctx) {
     if (enterBtn) enterBtn.onclick = enterPhotoBooth;
   }
 
+  /* ---------- 分頁 1：跨年主打・新年限定寵物（帶去戶外既有寵物領養區） ---------- */
+  const PET_CLAIM_DAYS = 3;
+  function petCheckinDays() {
+    try { const n = window.__niuma && window.__niuma.realDays; return typeof n === 'function' ? (n() | 0) : 0; } catch { return 0; }
+  }
+  function petClaimGateText() {
+    const d = petCheckinDays();
+    if (isGM()) return `🔒 領取條件：曾經簽到 3 天（累積打卡滿 3 天）。GM 預覽：一般玩家目前累積簽到 ${d} 天。`;
+    return d >= PET_CLAIM_DAYS
+      ? `✅ 領取條件：曾經簽到 3 天。你已累積簽到 ${d} 天，可以領取限定寵物！`
+      : `🔒 領取條件：曾經簽到 3 天。你目前累積簽到 ${d} 天，還差 ${PET_CLAIM_DAYS - d} 天。`;
+  }
+  function petInfo() {
+    try {
+      const p = window.__niumaNye && window.__niumaNye.getPet ? window.__niumaNye.getPet() : null;
+      if (p) return p;
+    } catch {}
+    if (isGM()) return window.__nyeGmPetClaim || { claimed: true, species: 'starlight', xp: 165 };
+    try { return JSON.parse(localStorage.getItem('niuma-pet-2027-v1') || 'null') || { claimed: false }; } catch { return { claimed: false }; }
+  }
+  function petStageOf(p) {
+    let xp = Math.max(0, (p && p.xp) | 0), lv = 1, need = 50;
+    while (xp >= need && lv < 20) { xp -= need; lv += 1; need = 50 + (lv - 1) * 20; }
+    return lv >= 7 ? 3 : (lv >= 4 ? 2 : 1);
+  }
+  function renderPetTab(body) {
+    const p = petInfo();
+    const claimed = !!p.claimed;
+    const stage = petStageOf(p);
+    const riding = !!window.__nyePetRide;
+    const rideHtml = !claimed
+      ? '<button type="button" class="ls-btn ghost full" disabled>🐎 騎乘：領取限定寵物並進化到第 3 階後解鎖</button>'
+      : stage < 3
+        ? `<button type="button" class="ls-btn ghost full" id="lsPetRideBtn" disabled>🔒 騎乘尚未解鎖：進化到最後一階（第 3 階）才能騎乘（目前第 ${stage} 階）</button>`
+        : `<button type="button" class="ls-btn cyan full" id="lsPetRideBtn">${riding ? '🐎 下騎：從寵物背上下來' : '🐎 騎乘：坐上第 3 階小牛馬'}</button>`;
+    body.innerHTML = `
+      <section class="ls-card">
+        <h3>🐾 跨年主打・新年限定寵物 <span style="font-size:0.76rem;color:var(--ls-gold)">新年才有</span></h3>
+        <p class="ls-desc">跨年遊樂場的第一個活動：新年限定的兩款小牛馬——<b>鎏金星光小牛馬</b>與<b>赤焰福運小牛馬</b>，只在這次跨年的寵物領養區登場。</p>
+        <p class="ls-desc" id="lsPetGate">${petClaimGateText()}</p>
+        <button type="button" class="ls-btn cyan full" id="lsPetGoZone">🐾 前往寵物領養區</button>
+      </section>
+      <section class="ls-card">
+        <h3>✨ 限定寵物功能</h3>
+        <ul class="ls-desc" id="lsPetFeatures" style="margin:6px 0 0;padding-left:1.2em;line-height:1.7">
+          <li>兩款二選一：鎏金星光小牛馬、赤焰福運小牛馬</li>
+          <li>廣場跟隨，可開關</li>
+          <li>撫摸</li>
+          <li>餵食零食</li>
+          <li>丟玩具</li>
+          <li>專屬特技：鎏金星光「星軌繞身懸浮」；赤焰福運「火環跳躍福運火花」</li>
+          <li>跟牠合照</li>
+          <li>每日驚喜冒泡</li>
+          <li>三階進化</li>
+          <li>自訂寵物暱稱</li>
+          <li>在 3D 廣場點擊小牛馬會互動</li>
+          <li>猜盤連勝 3 天解鎖榮譽氣場</li>
+          <li>進化到最後一階（第 3 階）可以騎乘</li>
+        </ul>
+        <p class="ls-desc" style="margin:8px 0 0">領取條件：曾經簽到 3 天（累積打卡滿 3 天）。</p>
+      </section>
+      <section class="ls-card">
+        <h3>🐎 騎乘</h3>
+        <p class="ls-desc">小牛馬進化到第 3 階後，可以騎上牠的背，跟著一起移動。</p>
+        ${rideHtml}
+        ${isGM() ? '<p class="ls-desc" style="margin:6px 0 0;font-size:.76rem">GM 可在跨年盛典「🐾 限定寵物」頁用階段預覽切到 3 階，再回來騎乘。GM 不寫入存檔。</p>' : ''}
+      </section>
+    `;
+    body.querySelector('#lsPetGoZone').onclick = () => goPetZone();
+    const rb = body.querySelector('#lsPetRideBtn');
+    if (rb && !rb.disabled) rb.onclick = () => {
+      if (window.__nyePetRide) setPetRide(false);
+      else setPetRide(true);
+      renderPetTab(body);
+      closeHub();
+    };
+  }
+  function setPetRide(on) {
+    const p = petInfo();
+    if (on) {
+      if (!p.claimed) { toast('先領取限定寵物，進化到第 3 階才能騎乘'); return false; }
+      if (petStageOf(p) < 3) { toast('騎乘尚未解鎖：進化到最後一階（第 3 階）才能騎乘'); return false; }
+      window.__nyePetRide = true;
+      toast('🐎 騎上小牛馬！牠會載著你一起移動');
+    } else {
+      window.__nyePetRide = false;
+      toast('已從寵物背上下來');
+    }
+    return true;
+  }
+  async function goPetZone() {
+    overlay.hidden = true;
+    leaveOtherScenes('pet');
+    // 站在寵物領養區前緣，看得到區內的小牛馬
+    await walkToLeisureSpot(21.0, 39.0 - 5.6, 0, 'pet');
+  }
+
   /* ---------- 分頁 4：休息室「30 秒舒壓小機台」 ---------- */
   function renderArcade(body) {
     const unlocked = data.titles || [];
@@ -2367,10 +2565,10 @@ export function installLeisure(ctx) {
 
   function renderTab() {
     const body = overlay.querySelector('#lsBody');
-    if (activeTab === 'pond') renderPond(body);
+    if (activeTab === 'pet') renderPetTab(body);
+    else if (activeTab === 'pond') renderPond(body);
     else if (activeTab === 'coffee') renderCoffee(body);
     else if (activeTab === 'photo') renderPhoto(body);
-    else if (activeTab === 'arcade') renderArcade(body);
     else renderEggAndDesk(body);
   }
 
@@ -2416,13 +2614,17 @@ export function installLeisure(ctx) {
       };
     });
   }
-  function enterSceneCafe() {
-    ensureOutdoor();
+  async function enterSceneCafe() {
     leaveOtherScenes('cafe');
     overlay.hidden = true;
     data = loadData();
     const l3 = window.__niumaLeisure;
-    if (l3 && l3.placeAvatar) l3.placeAvatar(24.0 - 1.15, 22.0 + 0.25, Math.PI / 2);
+    if (l3 && l3.setCafeCam) l3.setCafeCam(false);
+    cafeHud.hidden = true;
+    cafeActive = false;
+    const ok = await walkToLeisureSpot(24.0 - 1.15, 22.0 + 0.25, Math.PI / 2, 'cafe');
+    if (!ok) return;
+    if (l3 && l3.placeAvatar) l3.placeAvatar(24.0 - 1.15, 22.0 + 0.25, Math.PI / 2); // 已在定位，只校正面向
     if (l3 && l3.setCafeCam) l3.setCafeCam(true);
     cafeActive = true;
     renderCafeHud();
@@ -2434,7 +2636,7 @@ export function installLeisure(ctx) {
     const l3 = window.__niumaLeisure;
     if (l3 && l3.setCafeCam) l3.setCafeCam(false);
   }
-  function serveCoffeeOutdoor(item) {
+  async function serveCoffeeOutdoor(item) {
     if (!isGM() && item.price > 0 && (getCoins() | 0) < item.price) {
       toast(`薪水不足 ${item.price}，推薦先喝免費手沖黑咖啡！`);
       return;
@@ -2443,10 +2645,17 @@ export function installLeisure(ctx) {
     data.coffeeCount = (data.coffeeCount | 0) + 1;
     saveData(data);
     audio.playCoffeePour();
-    ensureOutdoor();
     leaveOtherScenes('cafe');
     overlay.hidden = true;
     const l3 = window.__niumaLeisure;
+    const st0 = l3 && l3.getAvatarState ? l3.getAvatarState() : null;
+    const atCafe = st0 && Math.hypot(st0.x - (24.0 - 1.15), st0.z - (22.0 + 0.25)) < 0.6;
+    if (!atCafe) {
+      if (l3 && l3.setCafeCam) l3.setCafeCam(false);
+      cafeHud.hidden = true;
+      const ok = await walkToLeisureSpot(24.0 - 1.15, 22.0 + 0.25, Math.PI / 2, 'cafe');
+      if (!ok) return;
+    }
     if (l3 && l3.setAuraDuration) l3.setAuraDuration(180);
     if (l3 && l3.startCoffeeShow) l3.startCoffeeShow();
     if (l3 && l3.setCafeCam) l3.setCafeCam(true);
@@ -2532,6 +2741,8 @@ export function installLeisure(ctx) {
   document.body.appendChild(arcadeHud);
   let arcState = null;
   function enterSceneArcade() {
+    // 舒壓機台已改為限定寵物：舊入口一律改帶去寵物領養區
+    return goPetZone();
     ensureOutdoor();
     leaveOtherScenes('arcade');
     overlay.hidden = true;
@@ -2700,6 +2911,11 @@ export function installLeisure(ctx) {
   function claimPetFromZone(idx) {
     const l3 = window.__niumaLeisure;
     if (!l3 || !l3.claimZonePet) return;
+    const alreadyOwned = (() => { try { const p = petInfo(); return !!p.claimed; } catch { return false; } })();
+    if (!alreadyOwned && !isGM() && petCheckinDays() < PET_CLAIM_DAYS) {
+      toast(`🔒 限定寵物要曾經簽到 3 天才能領。你目前累積簽到 ${petCheckinDays()} 天。`);
+      return;
+    }
     const res = l3.claimZonePet(idx);
     if (!res) return;
     if (res.already) {

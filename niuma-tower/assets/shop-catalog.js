@@ -263,6 +263,7 @@ const MAP = new Map(SHOP.map(it => [it.id, it]));
 export const itemById = id => MAP.get(id);
 export function itemsInTab(tab) {
   const setFirst = tab === 'xmas'; // 耶誕限定：三套整套放最前面，單品接在後面
-  return SHOP.filter(it => it.cats.includes(tab)).slice().sort((a, b) => (setFirst ? (b.slot === 'set') - (a.slot === 'set') : 0) || a.price - b.price || a.name.localeCompare(b.name, 'zh-Hant'));
+  // 耶誕套裝與耶誕單品下架：只從販售列表過濾，商品 id 保留，已擁有與備份不受影響
+  return SHOP.filter(it => it.cats.includes(tab) && it.series !== 'xmas').slice().sort((a, b) => (setFirst ? (b.slot === 'set') - (a.slot === 'set') : 0) || a.price - b.price || a.name.localeCompare(b.name, 'zh-Hant'));
 }
 export const OLD_IDS = ['jacket-navy','jacket-black','tie-gold','tie-cyan','tie-red','hat-cap','hat-bowler','glasses-black','glasses-gold','cape-cyan','cape-gold','horns-gold'];

@@ -1,6 +1,6 @@
 /* 牛馬交易上班日｜2027 跨年・新年新希望＋限定養成寵物系統（純免費資源・零每幀分配物件池） */
 import * as THREE from "three";
-import { installPet2027_3D, createPet2027Controller, petLevelFromXp, petStageFromLv } from "./pet2027.js?v=20261228c";
+import { installPet2027_3D, createPet2027Controller, petLevelFromXp, petStageFromLv } from "./pet2027.js?v=20261229d";
 
 const NYE_STORAGE_KEY = "niuma-nye-2027-v1";
 const PET_STORAGE_KEY = "niuma-pet-2027-v1";

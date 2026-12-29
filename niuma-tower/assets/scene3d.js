@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber, logoStyle } from './brand.js';
-import { itemById } from './shop-catalog.js';
+import { itemById } from './shop-catalog.js?v=20261229d';
 import { LEO_HEAD } from './uikit.js'; // 董事長上課大頭（data URI 模組）
 import { CLASSMATES, CLASSMATE_SCALE, boardLines } from './office.js';
 import { installBeautyFx } from './beauty-fx.js?v=20261229a';
 import { xmasActive, applyXmasHat, xmasTsmcLook } from './xmas.js?v=20261212c';
-import { installLeisure3D } from './leisure.js?v=20261229b';
-import { installNye2027_3D } from './nye2027.js?v=20261229a';
+import { installLeisure3D } from './leisure.js?v=20261229d';
+import { installNye2027_3D } from './nye2027.js?v=20261229d';
 import { installOutdoor, orbitAt, introCamAt, introOrbitDeg, ORBIT_DUR, ORBIT_LOOK, INTRO_DUR, INTRO_A_END, INTRO_B_END, INTRO_WALK_AT, OUT_POS, OUT_SPOTS, isOutdoorPos, isNearDoor, clampOutdoorAvatar, routeOutdoor, detectFxTier, skyMood, limitUpState, PATH_DOTS } from './outdoor.js';
 
 /* 史塔金融大樓：低面數程序生成場景（無外部模型） */
@@ -2758,6 +2758,34 @@ export async function create3D(canvas, hooks) {
       const p = o.root.position, d = o.data || {};
       return { sit: !!o.sit, sitY: o.sitY || 0, pose: d.pose || '', x: +p.x.toFixed(3), z: +p.z.toFixed(3), rot: o.root.rotation.y, face: d.face };
     },
+    // 休閒用：沿既有路徑（routeTo）用走路動畫走到戶外指定位置，不瞬移、不設逾時傳送
+    walkLeisureTo(x, z, face) {
+      if (mode === 'intro' || mode === 'ride' || mode === 'orbit' || mode === 'circle') return Promise.resolve(false);
+      if (playerSitting) standUp();
+      const spot = new THREE.Vector3(x, 0, z);
+      const gen = ++walkGen;
+      walkTargetId = null; activeZone = null;
+      speed = 4.6; mode = 'follow'; camK = 3.0;
+      return new Promise(res => {
+        let done = false;
+        const finish = (ok) => {
+          if (done) return; done = true;
+          clearInterval(watch);
+          if (ok && face != null && isFinite(face)) faceTarget = face;
+          res(!!ok);
+        };
+        const watch = setInterval(() => {
+          if (done) return;
+          if (gen !== walkGen) { finish(false); return; }
+          // 路徑被玩家操作或其他移動取消：視為沒走到，不補傳送
+          if (!path.length && avatar.position.distanceTo(spot) > 0.12) finish(false);
+        }, 200);
+        if (avatar.position.distanceTo(spot) < 0.12) { finish(true); return; }
+        const pts = routeTo(spot);
+        if (!pts.length) pts.push(spot);
+        walkTo(pts, () => finish(gen === walkGen));
+      });
+    },
     placeAvatar(x, z, rot) { // 測試用：把玩家放到指定位置再拍照
       path = []; onArrive = null; walkTargetId = null;
       avatar.position.set(x, 0, z);
@@ -3286,7 +3314,7 @@ export async function create3D(canvas, hooks) {
     raf = requestAnimationFrame(frame);
     stepFrame();
   }
-  const leisure3d = installLeisure3D({ THREE, scene, streetClassic, avatar, body, head, arms, camera, renderer, getComposer: () => composer, getBloomOn: () => bloomOn, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
+  const leisure3d = installLeisure3D({ THREE, scene, streetClassic, avatar, body, head, arms, legs, camera, renderer, getComposer: () => composer, getBloomOn: () => bloomOn, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow) });
   const nye3d = installNye2027_3D({ THREE, scene, streetClassic, tower, avatar, camera, renderer, isOutdoor: () => floorNow === 'lobby' && isOutdoorPos(avatar.position, floorNow), getFloor: () => floorNow, isLowMotion: () => document.body.classList.contains('uk-lowmotion') });
   if (hooks.outfit) applyOutfit(hooks.outfit());
   frame();

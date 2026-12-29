@@ -643,8 +643,20 @@ export function installPet2027_3D(ctx) {
       }
     }
 
-    const showPet = petEnabled && petFollow && inLobby && avatar;
+    // 騎乘：只有第 3 階且已領取時有效；角色坐在寵物背上，寵物在角色正下方跟著移動
+    let riding = !!window.__nyePetRide && petEnabled && petStage >= 3 && inLobby && !!avatar;
+    if (window.__nyePetRide && petEnabled && petStage < 3) { window.__nyePetRide = false; riding = false; }
+    const showPet = petEnabled && (petFollow || riding) && inLobby && avatar;
     petGroup.visible = showPet;
+    if (avatar) {
+      if (riding) {
+        avatar.position.y = 0.5 * (petStage === 3 ? 1.14 : 1);
+        window.__nyePetRideLifted = true;
+      } else if (window.__nyePetRideLifted) {
+        avatar.position.y = 0;
+        window.__nyePetRideLifted = false;
+      }
+    }
     if (!showPet) {
       if (bubbleEl) bubbleEl.hidden = true;
       toyMesh.visible = false;
@@ -653,6 +665,16 @@ export function installPet2027_3D(ctx) {
 
     const ry = avatar.rotation.y || 0;
     let moving = false;
+
+    if (riding) {
+      const px0 = petGroup.position.x, pz0 = petGroup.position.z;
+      petGroup.position.x = avatar.position.x;
+      petGroup.position.z = avatar.position.z;
+      petGroup.rotation.y = ry;
+      moving = Math.hypot(petGroup.position.x - px0, petGroup.position.z - pz0) > 0.002;
+      petBodyGroup.position.y = moving ? Math.abs(Math.sin(tAll * 11)) * 0.06 : Math.sin(tAll * 3.2) * 0.02;
+      return;
+    }
 
     /* 位置移動邏輯 */
     if (action === "zoomies") {
@@ -1136,6 +1158,17 @@ export function createPet2027Controller(ctx) {
   }
 
   /* 渲染寵物分頁 */
+  const PET_CLAIM_DAYS = 3;
+  function petCheckinDays() {
+    try { const f = window.__niuma && window.__niuma.realDays; return typeof f === "function" ? (f() | 0) : 0; } catch { return 0; }
+  }
+  function petGateHtml() {
+    const d = petCheckinDays();
+    if (isGM()) return '<p class="nye-muted" id="nyePetGate" style="margin:6px 0 0">🔒 領取條件：曾經簽到 3 天（累積打卡滿 3 天）。GM 預覽不寫入存檔；一般玩家目前累積簽到 ' + d + ' 天。</p>';
+    if (d >= PET_CLAIM_DAYS) return '<p id="nyePetGate" style="margin:6px 0 0;color:#b9f6c8">✅ 領取條件：曾經簽到 3 天。你已累積簽到 ' + d + ' 天，可以領取！</p>';
+    return '<p id="nyePetGate" style="margin:6px 0 0;color:#ffd0d0">🔒 領取條件：曾經簽到 3 天。你目前累積簽到 ' + d + ' 天，還差 ' + (PET_CLAIM_DAYS - d) + ' 天。</p>';
+  }
+
   function renderPetTab(bodyEl, hasParticipated) {
     const p = loadPet();
     const td = (today && today()) || tpeDateKey();
@@ -1164,6 +1197,7 @@ export function createPet2027Controller(ctx) {
         '<h3 style="margin-top:8px">🐾 挑選你的 2027 限定小牛馬夥伴</h3>' +
         '<p>兩款皆擁有獨立 3D 外觀、三階進化變身秀、專屬特技與廣場即時點擊互動。' +
         (hasParticipated ? "您已達成領取資格，請立即挑選一款帶回 3D 廣場！" : "免費挑選一款立即開始在 3D 廣場陪伴你！（活動結束後絕版）") + '</p>' +
+        petGateHtml() +
         '<div class="nye-choice-grid">' + cardHtml("starlight") + cardHtml("crimson") + '</div>' +
         '</div>';
 
@@ -1172,6 +1206,11 @@ export function createPet2027Controller(ctx) {
           const spId = btn.dataset.pickPet;
           const sp = getSpecies(spId);
           const cur = loadPet();
+          if (!cur.claimed && !isGM() && petCheckinDays() < PET_CLAIM_DAYS) {
+            toast("🔒 限定寵物要曾經簽到 3 天才能領。你目前累積簽到 " + petCheckinDays() + " 天。");
+            renderPetTab(bodyEl, hasParticipated);
+            return;
+          }
           cur.claimed = true;
           cur.species = sp.id;
           cur.name = sp.name;
@@ -1230,6 +1269,7 @@ export function createPet2027Controller(ctx) {
     bodyEl.innerHTML =
       (pendingLetter ? renderLetterHtml(pendingLetter) : "") +
       gmBarHtml +
+      (isGM() ? '<div class="nye-card">' + petGateHtml() + '</div>' : '') +
       '<div class="nye-card gold">' +
       '<div class="nye-row"><span class="nye-seal">' + stageInfo.badge + " " + escHtml(stageInfo.name) + ' · ' + escHtml(sp.badge) + '</span><strong style="color:#ffdf8c;font-size:.92rem">Lv.' + lvInfo.lv + '</strong></div>' +
       '<h3 style="margin-top:7px">' + escHtml(p.name || sp.name) + '</h3>' +
@@ -1245,6 +1285,9 @@ export function createPet2027Controller(ctx) {
       '</div>' +
       '<div class="nye-row" style="margin-top:10px">' +
       '<button type="button" class="nye-btn-act ghost" id="nyePetFollowBtn">' + (p.follow ? "🐾 廣場跟隨：開啟" : "🐾 廣場跟隨：關閉") + '</button>' +
+      (stage >= 3
+        ? '<button type="button" class="nye-btn-act ' + (window.__nyePetRide ? "primary" : "ghost") + '" id="nyePetRideBtn">' + (window.__nyePetRide ? "🐎 下騎" : "🐎 騎乘") + '</button>'
+        : '<button type="button" class="nye-btn-act ghost" id="nyePetRideBtn" disabled>🔒 騎乘尚未解鎖（第 3 階）</button>') +
       '<span class="nye-muted" style="font-size:.73rem">' + (streak >= 3 ? "🏆 猜盤連勝 " + streak + " 天・榮譽氣場啟動！" : "💡 猜盤連勝 3 天解鎖" + escHtml(sp.streakGear)) + '</span>' +
       '</div></div>' +
       '<div class="nye-surprise-bar" style="margin-bottom:10px">' +
@@ -1311,6 +1354,13 @@ export function createPet2027Controller(ctx) {
     };
 
     bodyEl.querySelector("#nyeActPhoto").onclick = () => takePetPhoto(() => renderPetTab(bodyEl, true));
+
+    const rideBtn = bodyEl.querySelector("#nyePetRideBtn");
+    if (rideBtn && !rideBtn.disabled) rideBtn.onclick = () => {
+      if (window.__nyePetRide) { window.__nyePetRide = false; toast("已從寵物背上下來"); }
+      else if (stage >= 3) { window.__nyePetRide = true; toast("🐎 騎上小牛馬！牠會載著你一起移動"); closeHub && closeHub(); }
+      renderPetTab(bodyEl, true);
+    };
 
     bodyEl.querySelector("#nyePetFollowBtn").onclick = () => {
       const cur = loadPet();
