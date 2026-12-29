@@ -1542,7 +1542,7 @@ async function loadBundledSpec(spec) {
 let nyeMusic = false;
 try { nyeMusic = !musicExplicitlyChosen(); } catch (_) { nyeMusic = true; }
 async function loadNyeBuffer() {
-  const url = new URL('./sfx/nye-bgm.mp3', import.meta.url).href;
+  const url = new URL('./sfx/nye-bgm.mp3?v=20261229c', import.meta.url).href;
   const res = await fetch(url);
   if (!res.ok) return null;
   const ab = await res.arrayBuffer();

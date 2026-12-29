@@ -1,5 +1,5 @@
 import { attachStartButton, releaseStartButton } from './boot-progress.js';
-import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js';
+import { toggleMusic, blip, preferMusicOn, isMusicOn } from './audio.js?v=20261229c';
 import { applyBrand, STAR_LOGO_UI, TOWER_NAME, EVENT_NAME, isCyber } from './brand.js';
 import { encodeBackup, decodeBackup, applySnapshot, hasProgress, normCheckinDays } from './backup.js';
 import { GM_HASH } from './gm.js';
