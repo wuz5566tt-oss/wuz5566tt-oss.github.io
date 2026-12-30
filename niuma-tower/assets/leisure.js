@@ -2325,18 +2325,62 @@ export function installLeisure(ctx) {
   function petStageOf(p) {
     let xp = Math.max(0, (p && p.xp) | 0), lv = 1, need = 50;
     while (xp >= need && lv < 20) { xp -= need; lv += 1; need = 50 + (lv - 1) * 20; }
-    return lv >= 7 ? 3 : (lv >= 4 ? 2 : 1);
+    const xpStage = lv >= 7 ? 3 : (lv >= 4 ? 2 : 1);
+    // 每日照顧養成・五階進化：保留舊階段（stageFloor）與照顧天數階段取較高者（與 pet2027.js 同一規則）
+    const gm = isGM();
+    if (gm && p && p.gmStagePick) return Math.max(1, Math.min(5, p.gmStagePick | 0));
+    const floor = (p && p.stageFloor != null) ? Math.max(1, Math.min(5, p.stageFloor | 0)) : xpStage;
+    const days = Math.max(0, (p && p.careDays) | 0);
+    const careStage = days >= 21 ? 5 : (days >= 14 ? 4 : (days >= 7 ? 3 : (days >= 3 ? 2 : 1)));
+    let st = Math.max(floor, careStage);
+    if (gm) st = Math.max(st, xpStage);
+    return Math.max(1, Math.min(5, st));
+  }
+  function petCanRideOf(p) {
+    if (!p || !p.claimed) return false;
+    const st = petStageOf(p);
+    if (st >= 5) return true;
+    const gm = isGM();
+    if (!gm && st >= 3) {
+      if (p.legacyRide === true) return true;
+      if (p.legacyRide == null && ((p.stageFloor | 0) >= 3 || (p.careDays | 0) >= 7)) return true;
+    }
+    return false;
+  }
+  function petCareSummaryHtml(p) {
+    let today = '';
+    try { today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); } catch { today = ''; }
+    const sameDay = p && p.careDate === today;
+    const n = sameDay ? Math.max(0, Math.min(3, (p.careToday | 0))) : 0;
+    const days = Math.max(0, (p && p.careDays) | 0);
+    const stage = petStageOf(p);
+    const next = stage >= 5
+      ? '已達最高第 5 階，可以騎乘 🐎'
+      : (stage === 4 ? '距離第 5 階（可騎乘）還差 ' + Math.max(0, 21 - days) + ' 個照顧天'
+        : (stage === 3 ? '距離第 4 階還差 ' + Math.max(0, 14 - days) + ' 個照顧天'
+          : (stage === 2 ? '距離第 3 階還差 ' + Math.max(0, 7 - days) + ' 個照顧天'
+            : '距離第 2 階還差 ' + Math.max(0, 3 - days) + ' 個照顧天')));
+    const hearts = [0, 1, 2].map(i => '<span style="font-size:1.1rem">' + (i < n ? '💖' : '🤍') + '</span>').join(' ');
+    return '<section class="ls-card" id="lsPetCareSummary" data-today="' + n + '" data-days="' + days + '" data-stage="' + stage + '">' +
+      '<h3>🐾 每日照顧養成（五階進化） <span style="font-size:.78rem;color:var(--ls-gold)">今日照顧 ' + n + '/3</span></h3>' +
+      '<p class="ls-desc" style="margin:4px 0">' + hearts + '</p>' +
+      '<p class="ls-desc" style="margin:4px 0">累積照顧天數 <b>' + days + '</b> 天・目前第 ' + stage + ' / 5 階</p>' +
+      '<p class="ls-desc" style="margin:4px 0;color:#ffe6b0;font-weight:700">' + next + '</p>' +
+      '<p class="ls-desc" style="margin:4px 0;font-size:.74rem">每天完成 3 種不同的照顧（撫摸、餵食、丟玩具、特技、每日驚喜、廣場點擊）算 1 個照顧天；累積 3 天升第 2 階、7 天升第 3 階、14 天升第 4 階、21 天升第 5 階並解鎖騎乘。每天台北時間 0 點重新計算今日照顧。</p>' +
+      '<button type="button" class="ls-btn ghost full" id="lsPetCareOpen">💛 去照顧小牛馬（開啟限定寵物養成頁）</button>' +
+      '</section>\n';
   }
   function renderPetTab(body) {
     const p = petInfo();
     const claimed = !!p.claimed;
     const stage = petStageOf(p);
+    const canRide = petCanRideOf(p);
     const riding = !!window.__nyePetRide;
     const rideHtml = !claimed
-      ? '<button type="button" class="ls-btn ghost full" disabled>🐎 騎乘：領取限定寵物並進化到第 3 階後解鎖</button>'
-      : stage < 3
-        ? `<button type="button" class="ls-btn ghost full" id="lsPetRideBtn" disabled>🔒 騎乘尚未解鎖：進化到最後一階（第 3 階）才能騎乘（目前第 ${stage} 階）</button>`
-        : `<button type="button" class="ls-btn cyan full" id="lsPetRideBtn">${riding ? '🐎 下騎：從寵物背上下來' : '🐎 騎乘：坐上第 3 階小牛馬'}</button>`;
+      ? '<button type="button" class="ls-btn ghost full" disabled>🐎 騎乘：領取限定寵物並進化到第 5 階後解鎖</button>'
+      : !canRide
+        ? `<button type="button" class="ls-btn ghost full" id="lsPetRideBtn" disabled>🔒 騎乘尚未解鎖：進化到最後一階（第 5 階）才能騎乘（目前第 ${stage} 階）</button>`
+        : `<button type="button" class="ls-btn cyan full" id="lsPetRideBtn">${riding ? '🐎 下騎：從寵物背上下來' : '🐎 騎乘：坐上第 ' + stage + ' 階小牛馬'}</button>`;
     body.innerHTML = `
       <section class="ls-card">
         <h3>🐾 跨年主打・新年限定寵物 <span style="font-size:0.76rem;color:var(--ls-gold)">新年才有</span></h3>
@@ -2344,6 +2388,7 @@ export function installLeisure(ctx) {
         <p class="ls-desc" id="lsPetGate">${petClaimGateText()}</p>
         <button type="button" class="ls-btn cyan full" id="lsPetGoZone">🐾 前往寵物領養區</button>
       </section>
+      ${claimed ? petCareSummaryHtml(p) : ''}
       <section class="ls-card">
         <h3>✨ 限定寵物功能</h3>
         <ul class="ls-desc" id="lsPetFeatures" style="margin:6px 0 0;padding-left:1.2em;line-height:1.7">
@@ -2355,22 +2400,27 @@ export function installLeisure(ctx) {
           <li>專屬特技：鎏金星光「星軌繞身懸浮」；赤焰福運「火環跳躍福運火花」</li>
           <li>跟牠合照</li>
           <li>每日驚喜冒泡</li>
-          <li>三階進化</li>
+          <li>五階進化（第 4 階御駿披風光環、第 5 階神駿雙翼皇冠與坐騎光圈）</li>
           <li>自訂寵物暱稱</li>
           <li>在 3D 廣場點擊小牛馬會互動</li>
           <li>猜盤連勝 3 天解鎖榮譽氣場</li>
-          <li>進化到最後一階（第 3 階）可以騎乘</li>
+          <li>進化到最後一階（第 5 階）可以騎乘</li>
         </ul>
         <p class="ls-desc" style="margin:8px 0 0">領取條件：曾經簽到 3 天（累積打卡滿 3 天）。</p>
       </section>
       <section class="ls-card">
         <h3>🐎 騎乘</h3>
-        <p class="ls-desc">小牛馬進化到第 3 階後，可以騎上牠的背，跟著一起移動。</p>
+        <p class="ls-desc">小牛馬進化到第 5 階後，可以騎上牠的背，跟著一起移動。</p>
         ${rideHtml}
-        ${isGM() ? '<p class="ls-desc" style="margin:6px 0 0;font-size:.76rem">GM 可在跨年盛典「🐾 限定寵物」頁用階段預覽切到 3 階，再回來騎乘。GM 不寫入存檔。</p>' : ''}
+        ${isGM() ? '<p class="ls-desc" style="margin:6px 0 0;font-size:.76rem">GM 可在跨年盛典「🐾 限定寵物」頁用階段預覽切到 5 階，再回來騎乘。GM 不寫入存檔。</p>' : ''}
       </section>
     `;
     body.querySelector('#lsPetGoZone').onclick = () => goPetZone();
+    const careOpen = body.querySelector('#lsPetCareOpen');
+    if (careOpen) careOpen.onclick = () => {
+      closeHub();
+      try { if (window.__niumaNye && window.__niumaNye.openTab) window.__niumaNye.openTab('pet'); } catch {}
+    };
     const rb = body.querySelector('#lsPetRideBtn');
     if (rb && !rb.disabled) rb.onclick = () => {
       if (window.__nyePetRide) setPetRide(false);
@@ -2382,8 +2432,8 @@ export function installLeisure(ctx) {
   function setPetRide(on) {
     const p = petInfo();
     if (on) {
-      if (!p.claimed) { toast('先領取限定寵物，進化到第 3 階才能騎乘'); return false; }
-      if (petStageOf(p) < 3) { toast('騎乘尚未解鎖：進化到最後一階（第 3 階）才能騎乘'); return false; }
+      if (!p.claimed) { toast('先領取限定寵物，進化到第 5 階才能騎乘'); return false; }
+      if (!petCanRideOf(p)) { toast('騎乘尚未解鎖：進化到最後一階（第 5 階）才能騎乘'); return false; }
       window.__nyePetRide = true;
       toast('🐎 騎上小牛馬！牠會載著你一起移動');
     } else {
@@ -2979,7 +3029,7 @@ export function installLeisure(ctx) {
   fab.innerHTML = `
     <button type="button" class="nlf-main" id="nlfMain" aria-label="跨年遊樂場">
       <span class="nlf-ico" aria-hidden="true">🎮</span>
-      <span class="nlf-txt"><b>跨年遊樂場</b><small>5 款休閒小遊戲</small></span>
+      <span class="nlf-txt"><b>跨年遊樂場</b><small>限定寵物＋4 項互動</small></span>
       <span class="nlf-spark" aria-hidden="true">✦</span>
     </button>
 `;

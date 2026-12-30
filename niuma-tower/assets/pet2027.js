@@ -33,9 +33,11 @@ export const PET_SPECIES = {
       cape: 0x233874,
     },
     stages: [
-      { stage: 1, minLv: 1, name: "幼年星光", desc: "Lv.1–3｜星光幼馬與迷你浮光星", badge: "🌟" },
-      { stage: 2, minLv: 4, name: "成長星耀", desc: "Lv.4–6｜金色胸章與星耀環繞光環", badge: "✨" },
-      { stage: 3, minLv: 7, name: "滿級鎏金星光", desc: "Lv.7+｜鎏金星冠・雙星環與專屬稱號", badge: "👑" },
+      { stage: 1, minLv: 1, careDays: 0, name: "幼年星光", desc: "星光幼馬與迷你浮光星", badge: "🌟" },
+      { stage: 2, minLv: 4, careDays: 3, name: "成長星耀", desc: "金色胸章與星耀環繞光環", badge: "✨" },
+      { stage: 3, minLv: 7, careDays: 7, name: "鎏金星冠", desc: "鎏金星冠與背後星環", badge: "💫" },
+      { stage: 4, minLv: 10, careDays: 14, name: "星軌御駿", desc: "體型成長・深夜藍金邊披風與雙層星軌光環", badge: "🌠" },
+      { stage: 5, minLv: 13, careDays: 21, name: "滿級星輝神駿", desc: "星輝御冠・流光雙翼・發光鬃毛與腳下金色坐騎光圈", badge: "👑" },
     ],
     quotes: [
       "鎏金星光蹭蹭你：今天也先看結構再布局，活下來比什麼都重要！",
@@ -71,9 +73,11 @@ export const PET_SPECIES = {
       cape: 0xc92a24,
     },
     stages: [
-      { stage: 1, minLv: 1, name: "幼年福運", desc: "Lv.1–3｜紅金福結與暖金火花", badge: "🧧" },
-      { stage: 2, minLv: 4, name: "成長祥雲", desc: "Lv.4–6｜祥雲金環與赤金福墜", badge: "🔥" },
-      { stage: 3, minLv: 7, name: "滿級赤焰福運", desc: "Lv.7+｜緋金御冠・赤金祥雲環與專屬稱號", badge: "👑" },
+      { stage: 1, minLv: 1, careDays: 0, name: "幼年福運", desc: "紅金福結與暖金火花", badge: "🧧" },
+      { stage: 2, minLv: 4, careDays: 3, name: "成長祥雲", desc: "祥雲金環與赤金福墜", badge: "🔥" },
+      { stage: 3, minLv: 7, careDays: 7, name: "緋金御冠", desc: "緋金御冠與赤金祥雲環", badge: "🏮" },
+      { stage: 4, minLv: 10, careDays: 14, name: "赤焰御駿", desc: "體型成長・朱紅鎏金披風與雙層赤焰光環", badge: "🎇" },
+      { stage: 5, minLv: 13, careDays: 21, name: "滿級赤焰神駿", desc: "赤金帝冠・烈焰金翼・發光金鬃與腳下金色坐騎光圈", badge: "👑" },
     ],
     quotes: [
       "赤焰福運抖抖披風：2027 新關卡一起破關，紀律到位就有底氣！",
@@ -114,6 +118,50 @@ export function petStageFromLv(lv) {
   if (lv >= 7) return 3;
   if (lv >= 4) return 2;
   return 1;
+}
+
+/* ---------- 每日照顧養成・五階進化（2026-12-30） ----------
+ * 每天（Asia/Taipei）完成 3 次不同種類的照顧＝達成 1 個照顧天；同一種照顧每天只算 1 次，每天上限 3 次。
+ * 累積照顧滿 3 天 → 第 2 階；7 天 → 第 3 階；14 天 → 第 4 階；21 天 → 第 5 階並解鎖騎乘。
+ * 舊玩家相容：保留原本的 stageFloor（2 或 3 階不倒退），且原本已達第 3 階者標記 legacyRide=true 保留騎乘資格。 */
+export const PET_MAX_STAGE = 5;
+export const PET_CARE_DAILY_GOAL = 3;
+export const PET_CARE_DAYS_STAGE2 = 3;
+export const PET_CARE_DAYS_STAGE3 = 7;
+export const PET_CARE_DAYS_STAGE4 = 14;
+export const PET_CARE_DAYS_STAGE5 = 21;
+export const PET_STAGE_DAYS = { 1: 0, 2: PET_CARE_DAYS_STAGE2, 3: PET_CARE_DAYS_STAGE3, 4: PET_CARE_DAYS_STAGE4, 5: PET_CARE_DAYS_STAGE5 };
+export const PET_CARE_KINDS = {
+  pet: "撫摸", feed: "餵食", toy: "丟玩具", trick: "特技", surprise: "每日驚喜", tap: "廣場點擊",
+};
+
+export function petCareStageFromDays(days) {
+  const d = Math.max(0, days | 0);
+  if (d >= PET_CARE_DAYS_STAGE5) return 5;
+  if (d >= PET_CARE_DAYS_STAGE4) return 4;
+  if (d >= PET_CARE_DAYS_STAGE3) return 3;
+  if (d >= PET_CARE_DAYS_STAGE2) return 2;
+  return 1;
+}
+
+/** 寵物目前階段（1..5）：保留舊階段（stageFloor）與照顧天數階段取較高者；GM 預覽可手動切換 1..5 階 */
+export function petEffectiveStage(p, gm = false) {
+  if (!p) return 1;
+  const xpStage = petStageFromLv(petLevelFromXp(p.xp).lv);
+  if (gm && p.gmStagePick) return Math.max(1, Math.min(PET_MAX_STAGE, p.gmStagePick | 0));
+  const floor = p.stageFloor == null ? xpStage : Math.max(1, Math.min(PET_MAX_STAGE, p.stageFloor | 0));
+  let st = Math.max(floor, petCareStageFromDays(p.careDays));
+  if (gm) st = Math.max(st, xpStage);
+  return Math.max(1, Math.min(PET_MAX_STAGE, st));
+}
+
+/** 是否具備騎乘資格：第 5 階解鎖騎乘；舊版已達第 3 階玩家（legacyRide）保留騎乘資格 */
+export function petCanRide(p, gm = false) {
+  if (!p || !p.claimed) return false;
+  const st = petEffectiveStage(p, gm);
+  if (st >= PET_MAX_STAGE) return true;
+  if (!gm && p.legacyRide && st >= 3) return true;
+  return false;
 }
 
 export function getSpecies(id) {
@@ -357,6 +405,132 @@ export function installPet2027_3D(ctx) {
   stage3Halo.visible = false;
   petBodyGroup.add(stage3Halo);
 
+  /* 四階配件：華麗御駿披風＋肩鎧金飾＋雙層外環光輪（含 6 顆星芒寶石） */
+  const stage4Group = new T.Group();
+  const s4CapeMat = new T.MeshStandardMaterial({ color: 0x1e3270, roughness: 0.34, metalness: 0.32, emissive: 0x13204a, emissiveIntensity: 0.38, side: T.DoubleSide });
+  const s4Cape = new T.Mesh(new T.ConeGeometry(0.42, 0.64, 14, 1, true, -Math.PI * 0.56, Math.PI * 1.12), s4CapeMat);
+  s4Cape.position.set(0, 0.54, -0.26);
+  s4Cape.rotation.x = 0.88;
+  stage4Group.add(s4Cape);
+  const s4CapeTrim = new T.Mesh(new T.TorusGeometry(0.35, 0.024, 8, 22, Math.PI * 1.12), goldMat);
+  s4CapeTrim.position.set(0, 0.64, -0.08);
+  s4CapeTrim.rotation.set(Math.PI / 2 + 0.35, 0, Math.PI * 0.44);
+  stage4Group.add(s4CapeTrim);
+  [-1, 1].forEach((s) => {
+    const pauldron = new T.Mesh(new T.SphereGeometry(0.115, 10, 8), goldMat);
+    pauldron.scale.set(1.0, 0.68, 1.25);
+    pauldron.position.set(s * 0.31, 0.58, 0.16);
+    stage4Group.add(pauldron);
+  });
+  const s4ChestGem = new T.Mesh(new T.OctahedronGeometry(0.11, 0), accentMat);
+  s4ChestGem.position.set(0, 0.52, 0.45);
+  stage4Group.add(s4ChestGem);
+  stage4Group.visible = false;
+  petBodyGroup.add(stage4Group);
+
+  const stage4Halo = new T.Group();
+  stage4Halo.position.set(0, 0.68, -0.06);
+  const s4OuterRing = new T.Mesh(new T.TorusGeometry(0.76, 0.026, 8, 36), ringMat);
+  stage4Halo.add(s4OuterRing);
+  const s4OrbMat = new T.MeshBasicMaterial({ color: 0xffe9a6, transparent: true, opacity: 0.95 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const orb = new T.Mesh(new T.OctahedronGeometry(0.055, 0), s4OrbMat);
+    orb.position.set(Math.cos(a) * 0.76, Math.sin(a) * 0.76, 0);
+    stage4Halo.add(orb);
+  }
+  stage4Halo.visible = false;
+  petBodyGroup.add(stage4Halo);
+
+  /* 五階配件（坐騎神駿形態）：帝王雙層皇冠＋發光流光鬃毛＋展翼光羽＋腳下金色坐騎光圈 */
+  const s5GlowMat = new T.MeshStandardMaterial({ color: 0xffe494, roughness: 0.18, metalness: 0.72, emissive: 0xffc857, emissiveIntensity: 0.95 });
+  const s5WingMat = new T.MeshStandardMaterial({ color: 0x9be6ff, roughness: 0.22, metalness: 0.45, emissive: 0x62d2ff, emissiveIntensity: 0.85, transparent: true, opacity: 0.92, side: T.DoubleSide });
+
+  // 五階頭頂帝王皇冠＋額前發光鬃毛
+  const stage5HeadGroup = new T.Group();
+  const s5CrownRing = new T.Mesh(new T.TorusGeometry(0.165, 0.030, 8, 20), goldMat);
+  s5CrownRing.rotation.x = Math.PI / 2;
+  s5CrownRing.position.set(0, 0.31, 0.02);
+  stage5HeadGroup.add(s5CrownRing);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const tall = i % 2 === 0 ? 0.19 : 0.13;
+    const spire = new T.Mesh(new T.ConeGeometry(0.034, tall, 6), i % 2 === 0 ? s5GlowMat : goldMat);
+    spire.position.set(Math.cos(a) * 0.145, 0.32 + tall * 0.5, 0.02 + Math.sin(a) * 0.145);
+    stage5HeadGroup.add(spire);
+  }
+  const s5CrownGem = new T.Mesh(new T.OctahedronGeometry(0.072, 0), s5WingMat);
+  s5CrownGem.position.set(0, 0.49, 0.04);
+  stage5HeadGroup.add(s5CrownGem);
+  // 額頂至後腦發光鬃毛
+  for (let i = 0; i < 4; i++) {
+    const tuft = new T.Mesh(new T.ConeGeometry(0.055 - i * 0.006, 0.18, 6), s5GlowMat);
+    tuft.position.set(0, 0.24 - i * 0.055, -0.14 - i * 0.065);
+    tuft.rotation.x = -0.95 - i * 0.12;
+    stage5HeadGroup.add(tuft);
+  }
+  stage5HeadGroup.visible = false;
+  headGrp.add(stage5HeadGroup);
+
+  // 五階背脊發光鬃毛＋華麗光羽尾＋流光雙翼
+  const stage5BodyGroup = new T.Group();
+  for (let i = 0; i < 4; i++) {
+    const crest = new T.Mesh(new T.ConeGeometry(0.052, 0.17, 6), s5GlowMat);
+    crest.position.set(0, 0.78 - i * 0.035, 0.10 - i * 0.11);
+    crest.rotation.x = -0.78;
+    stage5BodyGroup.add(crest);
+  }
+  // 發光長尾羽（加在 tailGrp）
+  const stage5TailPlume = new T.Mesh(new T.ConeGeometry(0.11, 0.38, 8), s5GlowMat);
+  stage5TailPlume.position.set(0, 0.04, -0.22);
+  stage5TailPlume.rotation.x = -1.35;
+  stage5TailPlume.visible = false;
+  tailGrp.add(stage5TailPlume);
+
+  // 左右展翼（3 層流光羽翼）
+  function buildWing(side) {
+    const wg = new T.Group();
+    wg.position.set(side * 0.26, 0.66, -0.02);
+    const specs = [
+      { len: 0.72, w: 0.15, y: 0.18, z: -0.06, rz: -side * 0.55, ry: -side * 0.28, mat: s5WingMat },
+      { len: 0.58, w: 0.13, y: 0.05, z: -0.14, rz: -side * 0.92, ry: -side * 0.38, mat: s5GlowMat },
+      { len: 0.44, w: 0.11, y: -0.06, z: -0.20, rz: -side * 1.25, ry: -side * 0.46, mat: s5WingMat },
+    ];
+    specs.forEach((sp) => {
+      const feather = new T.Mesh(new T.ConeGeometry(sp.w, sp.len, 6), sp.mat);
+      feather.scale.set(1.0, 1.0, 0.28);
+      feather.position.set(side * (sp.len * 0.42), sp.y, sp.z);
+      feather.rotation.set(0.18, sp.ry, sp.rz);
+      wg.add(feather);
+    });
+    const wingJoint = new T.Mesh(new T.SphereGeometry(0.085, 8, 8), goldMat);
+    wg.add(wingJoint);
+    return wg;
+  }
+  const stage5WingL = buildWing(-1);
+  const stage5WingR = buildWing(1);
+  stage5BodyGroup.add(stage5WingL, stage5WingR);
+  stage5BodyGroup.visible = false;
+  petBodyGroup.add(stage5BodyGroup);
+
+  // 五階腳下金色坐騎光圈（雙層發光法陣＋8 顆旋轉金星）
+  const stage5GroundGroup = new T.Group();
+  stage5GroundGroup.position.y = 0.036;
+  const s5GroundMat = new T.MeshBasicMaterial({ color: 0xffdc78, transparent: true, opacity: 0.86, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false });
+  const s5GroundOuter = new T.Mesh(new T.RingGeometry(0.74, 0.90, 40), s5GroundMat);
+  s5GroundOuter.rotation.x = -Math.PI / 2;
+  const s5GroundInner = new T.Mesh(new T.RingGeometry(0.48, 0.56, 36), s5GroundMat);
+  s5GroundInner.rotation.x = -Math.PI / 2;
+  stage5GroundGroup.add(s5GroundOuter, s5GroundInner);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const rune = new T.Mesh(new T.OctahedronGeometry(0.048, 0), s5GroundMat);
+    rune.position.set(Math.cos(a) * 0.82, 0.03, Math.sin(a) * 0.82);
+    stage5GroundGroup.add(rune);
+  }
+  stage5GroundGroup.visible = false;
+  petGroup.add(stage5GroundGroup);
+
   /* 猜盤連勝 >= 3 榮譽氣場：腳下光環＋赤焰紅金披風／鎏金星角強化 */
   const streakHalo = new T.Mesh(
     new T.RingGeometry(0.42, 0.58, 32),
@@ -383,13 +557,25 @@ export function installPet2027_3D(ctx) {
   petGroup.add(fireRing);
 
   /* 進化變身光柱 */
+  /* 進化光幕：只在輪廓邊緣發亮（菲涅耳），中間透明，不會蓋住寵物 */
   const evolvePillar = new T.Mesh(
-    new T.CylinderGeometry(0.55, 0.75, 4.8, 18, 1, true),
-    new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })
+    new T.CylinderGeometry(1.02, 1.18, 3.4, 28, 1, true),
+    new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new T.Color(0xffe08a) },
+        uColor2: { value: new T.Color(0x76e0ff) },
+        uOpacity: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: "varying vec3 vN; varying vec3 vV; varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * mv; }",
+      fragmentShader: "uniform vec3 uColor; uniform vec3 uColor2; uniform float uOpacity; uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec2 vUv; void main(){ float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.2); float streak = 0.62 + 0.38 * sin(vUv.x * 56.0 + uTime * 3.0); float rise = 0.7 + 0.3 * sin(vUv.y * 18.0 - uTime * 5.0); float fadeY = smoothstep(0.0, 0.10, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y)); vec3 col = mix(uColor, uColor2, smoothstep(0.25, 0.95, vUv.y) * 0.55); gl_FragColor = vec4(col, fres * streak * rise * fadeY * uOpacity); }",
+    })
   );
-  evolvePillar.position.set(0, 2.4, 0);
+  evolvePillar.position.set(0, 1.7, 0);
   evolvePillar.visible = false;
   petGroup.add(evolvePillar);
+
 
   /* 3D 直接點擊碰撞盒 */
   const petHitMesh = new T.Mesh(
@@ -411,6 +597,93 @@ export function installPet2027_3D(ctx) {
 
   /* 零分配粒子池（星塵／愛心／火花／小元寶） */
   const starTex = makeSpriteTex("star");
+
+  /* 進化華麗特效（全部預建，逐幀不配置新物件） */
+  const evoFx = new T.Group();
+  evoFx.visible = false;
+  petGroup.add(evoFx);
+  const EVO_ORBIT = 26;
+  const evoOrbit = [];
+  for (let i = 0; i < EVO_ORBIT; i++) {
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: 0xffe49c, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    sp.visible = false;
+    evoFx.add(sp);
+    const lane = i % 3;
+    evoOrbit.push({ sp, phase: (i / EVO_ORBIT) * Math.PI * 2 * 3 + lane * 0.7, rad: 0.92 + lane * 0.16, y0: 0.18 + lane * 0.42, speed: (lane === 1 ? -1 : 1) * (2.2 + lane * 0.5), sc: 0.2 + (i % 4) * 0.04, lane });
+  }
+  function makeEvoRing(inner, outer, seg) {
+    const m = new T.Mesh(
+      new T.RingGeometry(inner, outer, seg),
+      new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    evoFx.add(m);
+    return m;
+  }
+  const evoGroundA = makeEvoRing(0.86, 1.0, 48);
+  evoGroundA.position.y = 0.04;
+  const evoGroundB = makeEvoRing(0.94, 1.0, 48);
+  evoGroundB.position.y = 0.045;
+  const evoGroundC = makeEvoRing(0.7, 0.78, 40);
+  evoGroundC.position.y = 0.05;
+  // 腰間旋轉光環（傾斜，繞在寵物外側）
+  const evoWaist = new T.Mesh(
+    new T.TorusGeometry(1.08, 0.022, 6, 56),
+    new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })
+  );
+  evoWaist.rotation.x = Math.PI / 2 + 0.32;
+  evoWaist.visible = false;
+  evoFx.add(evoWaist);
+  const evoWaist2 = new T.Mesh(
+    new T.TorusGeometry(1.2, 0.018, 6, 56),
+    new T.MeshBasicMaterial({ color: 0x76e0ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })
+  );
+  evoWaist2.rotation.x = Math.PI / 2 - 0.38;
+  evoWaist2.visible = false;
+  evoFx.add(evoWaist2);
+  // 進化瞬間閃光：環形星芒，中心透明
+  const evoFlashTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    const g = c.getContext("2d");
+    g.strokeStyle = "rgba(255,255,255,0.95)";
+    g.lineWidth = 5;
+    g.shadowColor = "#ffffff";
+    g.shadowBlur = 12;
+    g.beginPath(); g.arc(64, 64, 40, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r0 = 44, r1 = i % 2 ? 54 : 62;
+      g.beginPath(); g.moveTo(64 + Math.cos(a) * r0, 64 + Math.sin(a) * r0); g.lineTo(64 + Math.cos(a) * r1, 64 + Math.sin(a) * r1); g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const evoFlash = new T.Sprite(new T.SpriteMaterial({ map: evoFlashTex, color: 0xfff4cc, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+  evoFlash.position.set(0, 0.85, 0);
+  evoFlash.visible = false;
+  evoFx.add(evoFlash);
+  let evoGrand = false;
+  function setEvolvePalette() {
+    const cr = petSpecies === "crimson";
+    const c1 = cr ? 0xffc857 : 0xffe49c;
+    const c2 = cr ? 0xff5a45 : 0x76e0ff;
+    evolvePillar.material.uniforms.uColor.value.setHex(c1);
+    evolvePillar.material.uniforms.uColor2.value.setHex(c2);
+    evoGroundA.material.color.setHex(c1);
+    evoGroundB.material.color.setHex(c2);
+    evoGroundC.material.color.setHex(cr ? 0xffe0a0 : 0xffffff);
+    evoWaist.material.color.setHex(c1);
+    evoWaist2.material.color.setHex(c2);
+    evoFlash.material.color.setHex(cr ? 0xffe2a8 : 0xfff6dc);
+    for (let i = 0; i < EVO_ORBIT; i++) evoOrbit[i].sp.material.color.setHex(i % 3 === 2 ? c2 : c1);
+  }
+  function hideEvolveFx() {
+    evoFx.visible = false;
+  }
   const heartTex = makeSpriteTex("heart");
   const ingotTex = makeSpriteTex("ingot");
   const PART_COUNT = 44;
@@ -487,6 +760,7 @@ export function installPet2027_3D(ctx) {
   let petFollow = true;
   let petSpecies = "starlight";
   let petStage = 1;
+  let petCanRideFlag = false;
   let petStreak = 0;
   let petInited = false;
 
@@ -519,17 +793,34 @@ export function installPet2027_3D(ctx) {
     capeMat.color.setHex(sp.colors.cape);
 
     stage2Group.visible = petStage >= 2;
-    stage3Group.visible = petStage >= 3;
+    stage3Group.visible = petStage === 3 || petStage === 4;
     stage3Halo.visible = petStage >= 3;
+    stage4Group.visible = petStage >= 4;
+    stage4Halo.visible = petStage >= 4;
+    stage5HeadGroup.visible = petStage >= 5;
+    stage5BodyGroup.visible = petStage >= 5;
+    stage5TailPlume.visible = petStage >= 5;
+    stage5GroundGroup.visible = petStage >= 5;
+
+    s4CapeMat.color.setHex(sp.colors.cape);
+    s4CapeMat.emissive.setHex(petSpecies === "crimson" ? 0x5c100d : 0x13204a);
+    s4OrbMat.color.setHex(sp.colors.p1);
+    s5GlowMat.color.setHex(petSpecies === "crimson" ? 0xffd268 : 0xffe9a6);
+    s5GlowMat.emissive.setHex(petSpecies === "crimson" ? 0xff7a2f : 0xffcc55);
+    s5WingMat.color.setHex(petSpecies === "crimson" ? 0xff6b45 : 0x8be4ff);
+    s5WingMat.emissive.setHex(petSpecies === "crimson" ? 0xff4526 : 0x4cc8ff);
+    s5GroundMat.color.setHex(petSpecies === "crimson" ? 0xffb84d : 0xffe285);
 
     const hasStreak = petStreak >= 3;
-    streakHalo.visible = hasStreak;
+    streakHalo.visible = hasStreak && petStage < 5;
     streakHalo.material.color.setHex(petSpecies === "crimson" ? 0xff7b42 : 0xffe084);
-    crimsonCape.visible = petSpecies === "crimson" && (hasStreak || petStage >= 2);
-    const hornScale = (petSpecies === "starlight" && hasStreak) ? 1.48 : 1.0;
-    baseHorns.forEach((h) => h.scale.set(hornScale, hornScale * 1.12, hornScale));
+    crimsonCape.visible = petSpecies === "crimson" && petStage < 4 && (hasStreak || petStage >= 2);
+    const stageHorn = petStage >= 5 ? 1.42 : (petStage === 4 ? 1.24 : 1.0);
+    const hornScale = Math.max(stageHorn, (petSpecies === "starlight" && hasStreak) ? 1.48 : 1.0);
+    baseHorns.forEach((h) => h.scale.set(hornScale, hornScale * 1.15, hornScale));
 
-    const sc = petStage === 3 ? 1.14 : (petStage === 2 ? 1.06 : 0.96);
+    const scMap = [0.96, 1.06, 1.14, 1.26, 1.38];
+    const sc = scMap[Math.max(0, Math.min(4, petStage - 1))];
     petBodyGroup.scale.setScalar(sc);
   }
 
@@ -537,7 +828,8 @@ export function installPet2027_3D(ctx) {
     petEnabled = !!opts.claimed;
     petFollow = opts.follow !== false;
     if (opts.species && PET_SPECIES[opts.species]) petSpecies = opts.species;
-    petStage = Math.max(1, Math.min(3, opts.stage || 1));
+    petStage = Math.max(1, Math.min(PET_MAX_STAGE, opts.stage || 1));
+    petCanRideFlag = opts.canRide != null ? !!opts.canRide : (petStage >= PET_MAX_STAGE);
     petStreak = Math.max(0, opts.streak | 0);
     applySpeciesLook();
     if (petEnabled && !petInited && avatar) {
@@ -578,7 +870,9 @@ export function installPet2027_3D(ctx) {
       showBubble(opts.bubble || "🎆 跨年煙火好漂亮！", 3.0);
     } else if (kind === "evolve") {
       actionDur = 3.0;
-      spawnPetParticles(28, "species");
+      evoGrand = petStage >= 4;
+      setEvolvePalette();
+      spawnPetParticles(12, "species");
       playPetSfx("evolve");
       showBubble(opts.bubble || "👑 進階變身！收到董事長 LEO易凡的信！", 4.0);
     } else if (kind === "zoomies") {
@@ -643,14 +937,15 @@ export function installPet2027_3D(ctx) {
       }
     }
 
-    // 騎乘：只有第 3 階且已領取時有效；角色坐在寵物背上，寵物在角色正下方跟著移動
-    let riding = !!window.__nyePetRide && petEnabled && petStage >= 3 && inLobby && !!avatar;
-    if (window.__nyePetRide && petEnabled && petStage < 3) { window.__nyePetRide = false; riding = false; }
+    // 騎乘：第 5 階（或舊版已達第 3 階保留資格）且已領取時有效；角色坐在寵物背上，寵物在角色正下方跟著移動
+    let riding = !!window.__nyePetRide && petEnabled && petCanRideFlag && inLobby && !!avatar;
+    if (window.__nyePetRide && petEnabled && !petCanRideFlag) { window.__nyePetRide = false; riding = false; }
     const showPet = petEnabled && (petFollow || riding) && inLobby && avatar;
     petGroup.visible = showPet;
     if (avatar) {
       if (riding) {
-        avatar.position.y = 0.5 * (petStage === 3 ? 1.14 : 1);
+        const sc = petBodyGroup.scale.x || 1;
+        avatar.position.y = 0.50 * sc;
         window.__nyePetRideLifted = true;
       } else if (window.__nyePetRideLifted) {
         avatar.position.y = 0;
@@ -777,6 +1072,8 @@ export function installPet2027_3D(ctx) {
 
     fireRing.visible = false;
     evolvePillar.visible = false;
+    hideEvolveFx();
+    let evoScale = 1;
 
     if (action === "tap") {
       const p = Math.min(1, actionT / actionDur);
@@ -811,9 +1108,67 @@ export function installPet2027_3D(ctx) {
       }
     } else if (action === "evolve") {
       const p = Math.min(1, actionT / actionDur);
+      const env = Math.sin(p * Math.PI);
+      const grand = evoGrand;
+      // 邊緣光幕：淡、細，寵物輪廓外圍發亮
       evolvePillar.visible = true;
-      evolvePillar.material.opacity = Math.sin(p * Math.PI) * 0.58;
-      evolvePillar.rotation.y = tAll * 2.5;
+      evolvePillar.material.uniforms.uOpacity.value = env * (grand ? 0.5 : 0.38);
+      evolvePillar.material.uniforms.uTime.value = tAll;
+      evolvePillar.rotation.y = tAll * 0.9;
+      evoFx.visible = true;
+      // 環繞星光：螺旋上升
+      const orbitN = grand ? EVO_ORBIT : 15;
+      const swirl = Math.min(1, p / 0.12) * Math.min(1, (1 - p) / 0.18);
+      for (let i = 0; i < EVO_ORBIT; i++) {
+        const o = evoOrbit[i];
+        if (i >= orbitN) { o.sp.visible = false; continue; }
+        const a = o.phase + tAll * o.speed * (grand ? 1.25 : 1);
+        const rad = o.rad * (0.82 + 0.18 * env) * (grand ? 1.08 : 1);
+        const yy = o.y0 + ((p * 1.6 + i * 0.137) % 1) * (grand ? 1.9 : 1.5);
+        o.sp.position.set(Math.cos(a) * rad, yy, Math.sin(a) * rad);
+        const tw = 0.7 + 0.3 * Math.sin(tAll * 9 + i * 1.7);
+        const sc = o.sc * (grand ? 1.2 : 1) * tw;
+        o.sp.scale.set(sc, sc, 1);
+        o.sp.material.opacity = swirl * (0.95 - (yy - o.y0) * 0.25);
+        o.sp.visible = true;
+      }
+      // 地面擴散光圈
+      const ringFx = (m, delay, reach, peak) => {
+        const q = (p - delay) / (0.9 - delay);
+        if (q <= 0 || q >= 1) { m.visible = false; return; }
+        const k = 0.35 + q * reach;
+        m.scale.set(k, k, 1);
+        m.material.opacity = Math.sin(q * Math.PI) * peak;
+        m.visible = true;
+      };
+      ringFx(evoGroundA, 0.0, grand ? 2.0 : 1.6, grand ? 0.5 : 0.4);
+      ringFx(evoGroundB, 0.18, grand ? 2.4 : 1.9, grand ? 0.38 : 0.28);
+      if (grand) ringFx(evoGroundC, 0.4, 2.6, 0.4); else evoGroundC.visible = false;
+      // 腰間光環
+      evoWaist.visible = true;
+      evoWaist.position.y = 0.55 + Math.sin(p * Math.PI) * 0.35;
+      evoWaist.rotation.z = tAll * 2.4;
+      evoWaist.material.opacity = env * (grand ? 0.85 : 0.62);
+      evoWaist2.visible = grand;
+      if (grand) {
+        evoWaist2.position.y = 0.95 - Math.sin(p * Math.PI) * 0.25;
+        evoWaist2.rotation.z = -tAll * 1.9;
+        evoWaist2.material.opacity = env * 0.75;
+      }
+      // 進化瞬間閃光（環形星芒，中心透明）
+      const flashAt = 0.5, flashW = 0.13;
+      const fp = 1 - Math.min(1, Math.abs(p - flashAt) / flashW);
+      if (fp > 0) {
+        const fk = (grand ? 2.3 : 1.9) + (1 - fp) * 1.1;
+        evoFlash.scale.set(fk, fk, 1);
+        evoFlash.material.opacity = fp * (grand ? 0.95 : 0.78);
+        evoFlash.material.rotation = (p - flashAt) * 2.0;
+        evoFlash.visible = true;
+      } else evoFlash.visible = false;
+      // 由小變大再回穩
+      if (p < 0.3) evoScale = 1 - 0.2 * Math.sin((p / 0.3) * Math.PI * 0.5);
+      else if (p < 0.56) { const q = (p - 0.3) / 0.26; evoScale = 0.8 + (grand ? 0.42 : 0.34) * (1 - Math.pow(1 - q, 3)); }
+      else { const q = (p - 0.56) / 0.44; const over = grand ? 1.22 : 1.14; evoScale = over + (1 - over) * (q * q * (3 - 2 * q)) + Math.sin(q * Math.PI * 2) * 0.03 * (1 - q); }
       bodyY = Math.sin(p * Math.PI) * 0.72;
       bodyRotY = p * Math.PI * 6;
     } else if (action === "zoomies") {
@@ -844,7 +1199,7 @@ export function installPet2027_3D(ctx) {
     petBodyGroup.position.y = bodyY;
     petBodyGroup.rotation.y = bodyRotY;
     petBodyGroup.rotation.z = bodyRotZ;
-    petBodyGroup.scale.set(baseSc * sx, baseSc * sy, baseSc * sx);
+    petBodyGroup.scale.set(baseSc * sx * evoScale, baseSc * sy * evoScale, baseSc * sx * evoScale);
     headGrp.rotation.x = headPitch;
     headGrp.rotation.y = headYaw;
 
@@ -854,10 +1209,30 @@ export function installPet2027_3D(ctx) {
     petLegs[2].rotation.x = -legSwing;
     petLegs[3].rotation.x = legSwing;
     tailGrp.rotation.y = Math.sin(tAll * (action !== "idle" ? 18 : 6.5)) * 0.44;
-    floatStar.position.y = 1.36 + Math.sin(tAll * 3.6) * 0.09;
+    const starBaseY = petStage >= 5 ? 1.62 : (petStage === 4 ? 1.46 : 1.36);
+    floatStar.position.y = starBaseY + Math.sin(tAll * 3.6) * 0.09;
 
     if (stage2Group.visible) stage2Group.rotation.y += dt * (action === "trick" ? 5.5 : 1.4);
     if (stage3Halo.visible) stage3Halo.rotation.z -= dt * (action === "trick" ? 4.5 : 1.2);
+    if (stage4Halo.visible) {
+      stage4Halo.rotation.z += dt * (action === "trick" ? 3.8 : 0.95);
+      stage4Halo.rotation.y = Math.sin(tAll * 1.1) * 0.28;
+    }
+    if (stage5BodyGroup.visible) {
+      const flapFreq = (moving || riding || action === "trick" || action === "evolve") ? 8.5 : 3.2;
+      const flapAmp = (moving || riding || action === "trick" || action === "evolve") ? 0.36 : 0.16;
+      const flap = Math.sin(tAll * flapFreq) * flapAmp;
+      stage5WingL.rotation.z = flap;
+      stage5WingL.rotation.y = -0.15 + flap * 0.35;
+      stage5WingR.rotation.z = -flap;
+      stage5WingR.rotation.y = 0.15 - flap * 0.35;
+      s5CrownGem.rotation.y += dt * 2.2;
+    }
+    if (stage5GroundGroup.visible) {
+      stage5GroundGroup.rotation.y += dt * (riding || moving ? 1.8 : 0.75);
+      const pulse = 1 + Math.sin(tAll * 3.2) * 0.04;
+      stage5GroundGroup.scale.set(pulse, 1, pulse);
+    }
     if (streakHalo.visible) streakHalo.rotation.z += dt * 0.9;
 
     /* 連勝 3 天走路短星尾 */
@@ -931,8 +1306,18 @@ export function createPet2027Controller(ctx) {
       lastPetDate: "",
       lastSurpriseDate: "",
       lastToyDate: "",
-      lettersSeen: { s2: false, s3: false },
+      lettersSeen: { s2: false, s3: false, s4: false, s5: false },
     };
+  }
+
+  function withLegacyFloor(p) {
+    if (p.stageFloor == null) p.stageFloor = p.claimed ? petStageFromLv(petLevelFromXp(p.xp).lv) : 1;
+    p.careDays = Math.max(0, p.careDays | 0);
+    if (p.legacyRide == null) {
+      // 舊版（3階制）已達第 3 階的玩家保留騎乘資格；新領取或未滿 3 階玩家則於第 5 階解鎖
+      p.legacyRide = !isGM() && !!p.claimed && ((p.stageFloor | 0) >= 3 || petCareStageFromDays(p.careDays) >= 3);
+    }
+    return p;
   }
 
   function loadPet() {
@@ -942,7 +1327,7 @@ export function createPet2027Controller(ctx) {
           claimed: true, species: "starlight", name: "鎏金星光小牛馬", xp: 165, hunger: 92, intimacy: 65,
         });
       }
-      return gmPet;
+      return withLegacyFloor(gmPet);
     }
     try {
       const raw = localStorage.getItem(PET_STORAGE_KEY);
@@ -950,10 +1335,10 @@ export function createPet2027Controller(ctx) {
         const parsed = Object.assign(defaultPet(), JSON.parse(raw));
         if (parsed.claimed && !parsed.species) parsed.species = "starlight";
         if (parsed.claimed && !parsed.name) parsed.name = getSpecies(parsed.species).name;
-        return parsed;
+        return withLegacyFloor(parsed);
       }
     } catch {}
-    return defaultPet();
+    return withLegacyFloor(defaultPet());
   }
 
   function savePet(p) {
@@ -971,12 +1356,15 @@ export function createPet2027Controller(ctx) {
     return window.__niumaNye3D && window.__niumaNye3D.pet;
   }
 
+  function stageOf(p) { return petEffectiveStage(p, isGM()); }
+  function canRideOf(p) { return petCanRide(p, isGM()); }
+
   function addPetGrowth(p, dXp, dIntimacy, dHunger = 0) {
-    const prevStage = petStageFromLv(petLevelFromXp(p.xp).lv);
+    const prevStage = stageOf(p);
     p.xp = Math.max(0, (p.xp | 0) + (dXp | 0));
     p.intimacy = Math.max(0, (p.intimacy | 0) + (dIntimacy | 0));
     p.hunger = Math.max(0, Math.min(100, (p.hunger | 0) + (dHunger | 0)));
-    const nextStage = petStageFromLv(petLevelFromXp(p.xp).lv);
+    const nextStage = stageOf(p);
     savePet(p);
     sync3DState();
     if (nextStage > prevStage) {
@@ -986,6 +1374,173 @@ export function createPet2027Controller(ctx) {
       toast("👑 小牛馬進階至第 " + nextStage + " 階！牠叼來一封董事長 LEO易凡的信！");
     }
     return nextStage > prevStage;
+  }
+
+  /* ---------- 每日照顧養成 ---------- */
+  function careToday() { return tpeDateKey(); }
+
+  /** 跨日（Asia/Taipei）重置今日照顧；回傳是否換日 */
+  function syncCareDay(p) {
+    const td = careToday();
+    if (p.careDate !== td) {
+      p.careDate = td;
+      p.careToday = 0;
+      p.careKinds = [];
+      return true;
+    }
+    if (!Array.isArray(p.careKinds)) p.careKinds = [];
+    p.careToday = Math.max(0, Math.min(PET_CARE_DAILY_GOAL, p.careToday | 0));
+    return false;
+  }
+
+  function careInfo(p) {
+    syncCareDay(p);
+    const stage = stageOf(p);
+    const days = p.careDays | 0;
+    let nextText = "";
+    if (stage >= PET_MAX_STAGE) nextText = "已達最高第 5 階，可以騎乘 🐎";
+    else if (stage === 4) nextText = "距離第 5 階（可騎乘）還差 " + Math.max(0, PET_CARE_DAYS_STAGE5 - days) + " 個照顧天";
+    else if (stage === 3) nextText = "距離第 4 階還差 " + Math.max(0, PET_CARE_DAYS_STAGE4 - days) + " 個照顧天";
+    else if (stage === 2) nextText = "距離第 3 階還差 " + Math.max(0, PET_CARE_DAYS_STAGE3 - days) + " 個照顧天";
+    else nextText = "距離第 2 階還差 " + Math.max(0, PET_CARE_DAYS_STAGE2 - days) + " 個照顧天";
+    return { today: Math.min(PET_CARE_DAILY_GOAL, p.careToday | 0), goal: PET_CARE_DAILY_GOAL, days, stage, nextText, kinds: p.careKinds.slice(), doneToday: p.careDoneDate === p.careDate };
+  }
+
+  function ensureCareStyle() {
+    if (document.getElementById("nyePetCareStyle")) return;
+    const st = document.createElement("style");
+    st.id = "nyePetCareStyle";
+    st.textContent =
+      ".nye-care{position:relative;flex-shrink:0;overflow:hidden;border:1px solid rgba(255,214,122,.45);background:linear-gradient(145deg,rgba(38,30,70,.92),rgba(16,22,52,.92))}" +
+      ".nye-care-hearts{display:flex;gap:8px;margin:8px 0 6px}" +
+      ".nye-care-heart{flex:1;height:34px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;background:rgba(255,255,255,.07);border:1px dashed rgba(255,255,255,.22);filter:grayscale(.8);opacity:.7;transition:all .35s ease}" +
+      ".nye-care-heart.on{filter:none;opacity:1;border-style:solid;border-color:#ffd27a;background:radial-gradient(circle at 50% 30%,rgba(255,214,122,.45),rgba(255,120,150,.22));box-shadow:0 0 14px rgba(255,196,90,.45)}" +
+      ".nye-care-heart.pop{animation:nyeCarePop .6s ease}" +
+      "@keyframes nyeCarePop{0%{transform:scale(.6)}55%{transform:scale(1.28)}100%{transform:scale(1)}}" +
+      ".nye-care-kinds{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}" +
+      ".nye-care-kind{font-size:.68rem;padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.16);color:#b9c4e6}" +
+      ".nye-care-kind.on{color:#2a1c05;background:linear-gradient(90deg,#ffe29a,#ffbf5a);border-color:#ffd27a;font-weight:700}" +
+      ".nye-care-track{display:flex;align-items:center;gap:3px;margin-top:9px;font-size:.63rem;white-space:nowrap}" +
+      ".nye-care-track .st{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;color:#e9efff}" +
+      ".nye-care-track .st small{font-size:.56rem;color:#b7c5eb}" +
+      ".nye-care-track .st.on{color:#ffdf8c;font-weight:700}" +
+      ".nye-care-track .seg{flex:1;min-width:12px;height:6px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}" +
+      ".nye-care-track .seg i{display:block;height:100%;background:linear-gradient(90deg,#ffd878,#ff8fb0)}" +
+      ".nye-care-burst{position:fixed;inset:0;pointer-events:none;z-index:99999;display:flex;align-items:center;justify-content:center}" +
+      ".nye-care-burst .msg{padding:14px 20px;border-radius:18px;text-align:center;color:#fff6dc;font-weight:800;font-size:1rem;line-height:1.5;background:linear-gradient(145deg,rgba(60,38,90,.96),rgba(20,24,60,.96));border:1px solid #ffd27a;box-shadow:0 0 30px rgba(255,200,100,.55);animation:nyeCareMsg 2.6s ease forwards}" +
+      ".nye-care-burst .msg small{display:block;font-weight:500;font-size:.78rem;color:#ffe6b0}" +
+      "@keyframes nyeCareMsg{0%{opacity:0;transform:scale(.6) translateY(20px)}12%{opacity:1;transform:scale(1.06) translateY(0)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}" +
+      ".nye-care-burst i{position:absolute;left:50%;top:50%;font-style:normal;font-size:1.3rem;animation:nyeCareFly 1.6s ease-out forwards}" +
+      "@keyframes nyeCareFly{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.2) rotate(var(--rot))}}";
+    document.head.appendChild(st);
+  }
+
+  function careBurst(title, sub, evo) {
+    ensureCareStyle();
+    const box = document.createElement("div");
+    box.className = "nye-care-burst";
+    box.id = "nyeCareBurst";
+    box.innerHTML = '<div class="msg">' + title + (sub ? "<small>" + sub + "</small>" : "") + "</div>";
+    const icons = evo ? ["👑", "✨", "🌟", "💫", "🎉"] : ["💛", "💖", "✨", "🐾", "⭐"];
+    for (let i = 0; i < 18; i++) {
+      const e = document.createElement("i");
+      const a = (Math.PI * 2 * i) / 18 + Math.random() * 0.3;
+      const r = 110 + Math.random() * 90;
+      e.textContent = icons[i % icons.length];
+      e.style.setProperty("--dx", Math.cos(a) * r + "px");
+      e.style.setProperty("--dy", Math.sin(a) * r + "px");
+      e.style.setProperty("--rot", (Math.random() * 360 - 180) + "deg");
+      box.appendChild(e);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 2700);
+    try { playPetSfx(evo ? "evolve" : "happy"); } catch {}
+  }
+
+  let carePopPending = false;
+  /** 記錄一次照顧；同一種每天只算一次，每天最多 3 次；滿 3 次＝完成今日照顧，照顧天 +1 */
+  function recordCare(kind) {
+    const p = loadPet();
+    if (!p.claimed) return null;
+    syncCareDay(p);
+    const res = { counted: false, completedNow: false, evolved: 0, info: null };
+    if (p.careKinds.includes(kind) || (p.careToday | 0) >= PET_CARE_DAILY_GOAL) {
+      savePet(p); // 只為保存跨日重置（GM 只存記憶體）
+      res.info = careInfo(p);
+      return res;
+    }
+    const prevStage = stageOf(p);
+    p.careKinds.push(kind);
+    p.careToday = (p.careToday | 0) + 1;
+    res.counted = true;
+    carePopPending = true;
+    if (p.careToday >= PET_CARE_DAILY_GOAL && p.careDoneDate !== p.careDate) {
+      p.careDoneDate = p.careDate;
+      p.careDays = (p.careDays | 0) + 1;
+      res.completedNow = true;
+    }
+    const nextStage = stageOf(p);
+    savePet(p);
+    sync3DState();
+    res.info = careInfo(p);
+    const label = PET_CARE_KINDS[kind] || "照顧";
+    if (nextStage > prevStage) {
+      res.evolved = nextStage;
+      const p3 = getPet3D();
+      if (p3) p3.triggerAction("evolve");
+      pendingLetter = nextStage;
+      careBurst("👑 小牛馬進階至第 " + nextStage + " 階！", nextStage >= PET_MAX_STAGE ? "累積照顧 " + p.careDays + " 天・騎乘已解鎖 🐎" : "累積照顧 " + p.careDays + " 天", true);
+      toast("👑 小牛馬進階至第 " + nextStage + " 階！牠叼來一封董事長 LEO易凡的信！");
+    } else if (res.completedNow) {
+      careBurst("🎉 今日照顧完成！", "照顧天數累積 " + p.careDays + " 天・" + res.info.nextText, false);
+      toast("🎉 今日照顧完成（" + PET_CARE_DAILY_GOAL + "/" + PET_CARE_DAILY_GOAL + "）！照顧天數累積 " + p.careDays + " 天");
+    } else {
+      toast("🐾 今日照顧 +1（" + label + "）：" + p.careToday + "/" + PET_CARE_DAILY_GOAL);
+    }
+    return res;
+  }
+
+  function careCardHtml(p) {
+    ensureCareStyle();
+    const c = careInfo(p);
+    const pop = carePopPending; carePopPending = false;
+    let hearts = "";
+    for (let i = 0; i < c.goal; i++) {
+      const on = i < c.today;
+      hearts += '<span class="nye-care-heart' + (on ? " on" : "") + (on && pop && i === c.today - 1 ? " pop" : "") + '">' + (on ? "💖" : "🤍") + "</span>";
+    }
+    const kinds = Object.keys(PET_CARE_KINDS).map((k) =>
+      '<span class="nye-care-kind' + (c.kinds.includes(k) ? " on" : "") + '">' + (c.kinds.includes(k) ? "✓ " : "") + PET_CARE_KINDS[k] + "</span>").join("");
+    const d = c.days;
+    const segPct = (a, b) => Math.min(100, Math.max(0, Math.round(((d - a) / (b - a)) * 100)));
+    const seg1 = segPct(0, PET_CARE_DAYS_STAGE2);
+    const seg2 = segPct(PET_CARE_DAYS_STAGE2, PET_CARE_DAYS_STAGE3);
+    const seg3 = segPct(PET_CARE_DAYS_STAGE3, PET_CARE_DAYS_STAGE4);
+    const seg4 = segPct(PET_CARE_DAYS_STAGE4, PET_CARE_DAYS_STAGE5);
+    const stTag = (n, sub) => '<span class="st' + (c.stage >= n ? " on" : "") + '">' + n + "階" + (n === 5 ? "🐎" : "") + (sub ? "<small>" + sub + "</small>" : "") + "</span>";
+    const floorNote = (p.stageFloor | 0) >= 2 && petCareStageFromDays(d) < (p.stageFloor | 0)
+      ? '<p class="nye-muted" style="margin:6px 0 0;font-size:.7rem">🛡️ 已保留你原本的第 ' + (p.stageFloor | 0) + ' 階，不會倒退。' + (p.legacyRide && c.stage < 5 ? ' 並保留原本第 3 階的騎乘資格。' : '') + '</p>'
+      : (p.legacyRide && c.stage < 5 ? '<p class="nye-muted" style="margin:6px 0 0;font-size:.7rem">🛡️ 已保留你原本第 3 階的騎乘資格，繼續照顧可解鎖第 4、5 階更華麗外型。</p>' : "");
+    return (
+      '<div class="nye-card nye-care" id="nyePetCare" data-today="' + c.today + '" data-days="' + d + '" data-stage="' + c.stage + '">' +
+      '<div class="nye-row"><h3 style="margin:0">🐾 每日照顧養成（五階進化）</h3><strong id="nyeCareToday" style="color:#ffdf8c">今日照顧 ' + c.today + "/" + c.goal + "</strong></div>" +
+      '<div class="nye-care-hearts">' + hearts + "</div>" +
+      '<p style="margin:0;font-size:.76rem">' + (c.doneToday ? "✅ 今日照顧已完成，明天（台北時間 0 點）再來！" : "每天完成 " + c.goal + " 種不同的照顧，就算達成 1 個照顧天。同一種每天只算 1 次。") + "</p>" +
+      '<div class="nye-care-kinds">' + kinds + "</div>" +
+      '<div class="nye-row" style="margin-top:9px"><span style="font-size:.78rem">累積照顧天數 <b id="nyeCareDays" style="color:#ffdf8c">' + d + '</b> 天</span><span style="font-size:.74rem;color:#ffe6b0">目前第 <b id="nyeCareStage">' + c.stage + "</b> / 5 階</span></div>" +
+      '<div class="nye-care-track">' +
+        stTag(1, "領養") + '<span class="seg"><i style="width:' + seg1 + '%"></i></span>' +
+        stTag(2, PET_CARE_DAYS_STAGE2 + "天") + '<span class="seg"><i style="width:' + seg2 + '%"></i></span>' +
+        stTag(3, PET_CARE_DAYS_STAGE3 + "天") + '<span class="seg"><i style="width:' + seg3 + '%"></i></span>' +
+        stTag(4, PET_CARE_DAYS_STAGE4 + "天") + '<span class="seg"><i style="width:' + seg4 + '%"></i></span>' +
+        stTag(5, PET_CARE_DAYS_STAGE5 + "天") +
+      "</div>" +
+      '<p id="nyeCareNext" style="margin:7px 0 0;font-size:.8rem;color:#fff1c9;font-weight:700">' + c.nextText + "</p>" +
+      '<p class="nye-muted" style="margin:4px 0 0;font-size:.7rem">第 5 階解鎖騎乘。照顧方式：撫摸、餵食、丟玩具、特技、每日驚喜、在廣場點擊小牛馬。</p>' +
+      floorNote +
+      (isGM() ? '<p class="nye-muted" style="margin:4px 0 0;font-size:.7rem">GM 預覽：照顧進度只存在記憶體，不寫入存檔。</p>' : "") +
+      "</div>"
+    );
   }
 
   /* 3D 廣場直接點擊小牛馬 */
@@ -1002,6 +1557,7 @@ export function createPet2027Controller(ctx) {
       if (p3) p3.triggerAction("zoomies");
       addPetGrowth(p, 8, 5, 0);
       markDailyAct("pet");
+      recordCare("tap");
       toast("✨ " + (p.name || sp.name) + " 開心地害羞翻滾並繞著你跑了一圈！（親密度 +5）");
     } else {
       const bub = sp.bubbles[(Math.random() * sp.bubbles.length) | 0];
@@ -1039,7 +1595,7 @@ export function createPet2027Controller(ctx) {
     const p = loadPet();
     const sp = getSpecies(p.species);
     const lvInfo = petLevelFromXp(p.xp);
-    const stageInfo = sp.stages[petStageFromLv(lvInfo.lv) - 1] || sp.stages[0];
+    const stageInfo = sp.stages[stageOf(p) - 1] || sp.stages[0];
     const l3 = window.__niumaLeisure;
     const n3 = window.__niumaNye3D;
     const p3 = getPet3D();
@@ -1146,11 +1702,31 @@ export function createPet2027Controller(ctx) {
         '<p class="nye-muted" style="margin-top:6px">不帶單、不喊單、不承諾獲利，內容非投資建議。</p></div>'
       );
     }
+    if (stageNum === 3) {
+      return (
+        '<div class="nye-letter-box" style="margin-bottom:12px">' +
+        '<div class="nye-row" style="margin-bottom:6px"><span class="nye-seal">✉️ 董事長 LEO易凡的進階信</span><button type="button" class="nye-btn-act ghost" id="nyeCloseLetter" style="padding:4px 9px;font-size:.72rem">收起</button></div>' +
+        '<h3 style="margin:0 0 6px;font-size:.98rem;color:#ffebc0">恭喜小牛馬進階第 3 階！</h3>' +
+        '<p style="margin:0;font-size:.82rem;line-height:1.6;color:#e8effc">能持續穩定照顧到第 3 階，代表你已經把「每天觀察與記錄」養成習慣。市場裡真正拉開差距的不是運氣，而是看懂結構的紀律。還沒領取免費「交易觀察模型」的話，歡迎加 LINE（ID：<strong>' + escHtml(lineId) + '</strong>）私訊關鍵字 <strong>「成長」</strong> 領取。</p>' +
+        '<div class="nye-row" style="margin-top:10px"><a class="nye-btn-act primary" href="' + escHtml(lineUrl) + '" target="_blank" rel="noopener">💬 加 LINE 私訊「成長」領模型</a></div>' +
+        '<p class="nye-muted" style="margin-top:6px">不帶單、不喊單、不承諾獲利，內容非投資建議。</p></div>'
+      );
+    }
+    if (stageNum === 4) {
+      return (
+        '<div class="nye-letter-box" style="margin-bottom:12px">' +
+        '<div class="nye-row" style="margin-bottom:6px"><span class="nye-seal">🌠 董事長 LEO易凡的進階信</span><button type="button" class="nye-btn-act ghost" id="nyeCloseLetter" style="padding:4px 9px;font-size:.72rem">收起</button></div>' +
+        '<h3 style="margin:0 0 6px;font-size:.98rem;color:#ffebc0">恭喜小牛馬進階第 4 階御駿形態！</h3>' +
+        '<p style="margin:0;font-size:.82rem;line-height:1.6;color:#e8effc">走到第 4 階只差最後一步就能解鎖五階神駿坐騎。交易也是一樣，先學會在市場活下來、守住自己的節奏，才談得上走得長遠。歡迎隨時加 LINE（ID：<strong>' + escHtml(lineId) + '</strong>）私訊 <strong>「成長」</strong> 領取免費「交易觀察模型」，也歡迎先逛逛 <strong>S.T.A.R 史塔學院</strong>。</p>' +
+        '<div class="nye-row" style="margin-top:10px"><a class="nye-btn-act primary" href="' + escHtml(lineUrl) + '" target="_blank" rel="noopener">💬 加 LINE 私訊「成長」領模型</a><button type="button" class="nye-btn-act ghost" id="nyeLetterAcademy">🏛️ 查看 S.T.A.R 史塔學院</button></div>' +
+        '<p class="nye-muted" style="margin-top:6px">不帶單、不喊單、不承諾獲利，內容非投資建議。</p></div>'
+      );
+    }
     return (
       '<div class="nye-letter-box" style="margin-bottom:12px">' +
       '<div class="nye-row" style="margin-bottom:6px"><span class="nye-seal">👑 董事長 LEO易凡的滿級進階信</span><button type="button" class="nye-btn-act ghost" id="nyeCloseLetter" style="padding:4px 9px;font-size:.72rem">收起</button></div>' +
-      '<h3 style="margin:0 0 6px;font-size:.98rem;color:#ffebc0">恭喜養成滿級三階限定小牛馬！</h3>' +
-      '<p style="margin:0;font-size:.82rem;line-height:1.6;color:#e8effc">能把一件事堅持做到滿級，代表你具備走長路的耐心。若你想把觀察邏輯系統化、建立自己的交易節奏，歡迎了解 <strong>S.T.A.R 史塔學院</strong> 與拜師之路。</p>' +
+      '<h3 style="margin:0 0 6px;font-size:.98rem;color:#ffebc0">恭喜養成滿級五階限定小牛馬！</h3>' +
+      '<p style="margin:0;font-size:.82rem;line-height:1.6;color:#e8effc">能把一件事堅持做到滿級五階並解鎖坐騎，代表你具備走長路的耐心。若你想把觀察邏輯系統化、建立自己的交易節奏，歡迎了解 <strong>S.T.A.R 史塔學院</strong> 與拜師之路，也可加 LINE（ID：<strong>' + escHtml(lineId) + '</strong>）私訊 <strong>「成長」</strong> 領取免費「交易觀察模型」。</p>' +
       (hasVoucher ? '<div class="nye-vip-banner" style="margin-top:8px">🎁 小牛馬提醒：您背包已持有永久「耶誕禮物・實體培訓受訓折抵憑證」' + (gifts > 0 ? "（" + gifts + " 份）" : "（GM 預覽）") + '！</div>' : "") +
       '<div class="nye-row" style="margin-top:10px"><button type="button" class="nye-btn-act primary" id="nyeLetterAcademy">🏛️ 查看 S.T.A.R 史塔學院</button><a class="nye-btn-act ghost" href="' + escHtml(lineUrl) + '" target="_blank" rel="noopener">💬 加 LINE 詢問</a></div>' +
       '<p class="nye-muted" style="margin-top:6px">不帶單、不喊單、不承諾獲利，內容非投資建議。</p></div>'
@@ -1195,7 +1771,7 @@ export function createPet2027Controller(ctx) {
         '<div class="nye-card gold">' +
         '<div class="nye-row"><span class="nye-seal">2027 跨年限定・二選一永久領取</span><span class="nye-muted">領取後永久鎖定款式</span></div>' +
         '<h3 style="margin-top:8px">🐾 挑選你的 2027 限定小牛馬夥伴</h3>' +
-        '<p>兩款皆擁有獨立 3D 外觀、三階進化變身秀、專屬特技與廣場即時點擊互動。' +
+        '<p>兩款皆擁有獨立 3D 外觀、五階進化變身秀、滿級坐騎騎乘、專屬特技與廣場即時點擊互動。' +
         (hasParticipated ? "您已達成領取資格，請立即挑選一款帶回 3D 廣場！" : "免費挑選一款立即開始在 3D 廣場陪伴你！（活動結束後絕版）") + '</p>' +
         petGateHtml() +
         '<div class="nye-choice-grid">' + cardHtml("starlight") + cardHtml("crimson") + '</div>' +
@@ -1228,17 +1804,18 @@ export function createPet2027Controller(ctx) {
     /* B) 已領取 → 完整養成面板 */
     const sp = getSpecies(p.species);
     const lvInfo = petLevelFromXp(p.xp);
-    const stage = petStageFromLv(lvInfo.lv);
+    const stage = stageOf(p);
     const stageInfo = sp.stages[stage - 1] || sp.stages[0];
     const pctXp = Math.min(100, Math.round((lvInfo.curXp / lvInfo.needXp) * 100));
     const quote = sp.quotes[(p.intimacy + lvInfo.lv) % sp.quotes.length];
     const streak = getEffectiveStreak();
     const surpriseReady = p.lastSurpriseDate !== td || isGM();
 
+    const canRide = canRideOf(p);
     const stagesHtml = sp.stages.map((st) =>
       '<div class="nye-card" style="padding:8px 10px;margin-bottom:6px;opacity:' + (stage >= st.stage ? "1" : ".52") + '">' +
-      '<div class="nye-row"><strong>' + st.badge + " " + escHtml(st.name) + '</strong><span class="nye-muted">' + (stage >= st.stage ? "✅ 已解鎖" : "🔒 Lv." + st.minLv + " 解鎖") + "</span></div>" +
-      '<p style="margin-top:3px;font-size:.76rem">' + escHtml(st.desc) + "</p></div>"
+      '<div class="nye-row"><strong>' + st.badge + " 第 " + st.stage + " 階・" + escHtml(st.name) + '</strong><span class="nye-muted">' + (stage >= st.stage ? "✅ 已解鎖" : "🔒 累積照顧 " + (PET_STAGE_DAYS[st.stage] || 0) + " 天解鎖") + "</span></div>" +
+      '<p style="margin-top:3px;font-size:.76rem">' + escHtml(st.desc.replace(/Lv\.[0-9]+(–[0-9]+|\+)｜/, "")) + (st.stage === PET_MAX_STAGE ? "｜可騎乘 🐎" : "") + "</p></div>"
     ).join("");
 
     const snacksHtml = PET_SNACKS.map((sn) =>
@@ -1253,9 +1830,7 @@ export function createPet2027Controller(ctx) {
         '<div class="nye-row" style="gap:6px;flex-wrap:wrap">' +
         '<button type="button" class="nye-btn-act ' + (p.species === "starlight" ? "primary" : "ghost") + '" data-gm-sp="starlight" style="padding:5px 9px;font-size:.73rem">🌟 鎏金星光</button>' +
         '<button type="button" class="nye-btn-act ' + (p.species === "crimson" ? "primary" : "ghost") + '" data-gm-sp="crimson" style="padding:5px 9px;font-size:.73rem">🧧 赤焰福運</button>' +
-        '<button type="button" class="nye-btn-act ghost" data-gm-st="1" style="padding:5px 8px;font-size:.73rem">1階</button>' +
-        '<button type="button" class="nye-btn-act ghost" data-gm-st="2" style="padding:5px 8px;font-size:.73rem">2階</button>' +
-        '<button type="button" class="nye-btn-act ghost" data-gm-st="3" style="padding:5px 8px;font-size:.73rem">3階</button>' +
+        [1, 2, 3, 4, 5].map((n) => '<button type="button" class="nye-btn-act ' + (stage === n ? "primary" : "ghost") + '" data-gm-st="' + n + '" style="padding:5px 8px;font-size:.73rem">' + n + '階' + (n === 5 ? '🐎' : '') + '</button>').join("") +
         '<button type="button" class="nye-btn-act ghost" id="nyeGmStreak" style="padding:5px 8px;font-size:.73rem">' + (gmStreakPreview ? "🔥 連勝氣場:開" : "🔥 連勝氣場:關") + '</button>' +
         '<button type="button" class="nye-btn-act ghost" id="nyeGmLetter" style="padding:5px 8px;font-size:.73rem">✉️ 進階信</button>' +
         '</div></div>'
@@ -1270,6 +1845,7 @@ export function createPet2027Controller(ctx) {
       (pendingLetter ? renderLetterHtml(pendingLetter) : "") +
       gmBarHtml +
       (isGM() ? '<div class="nye-card">' + petGateHtml() + '</div>' : '') +
+      careCardHtml(p) +
       '<div class="nye-card gold">' +
       '<div class="nye-row"><span class="nye-seal">' + stageInfo.badge + " " + escHtml(stageInfo.name) + ' · ' + escHtml(sp.badge) + '</span><strong style="color:#ffdf8c;font-size:.92rem">Lv.' + lvInfo.lv + '</strong></div>' +
       '<h3 style="margin-top:7px">' + escHtml(p.name || sp.name) + '</h3>' +
@@ -1285,9 +1861,9 @@ export function createPet2027Controller(ctx) {
       '</div>' +
       '<div class="nye-row" style="margin-top:10px">' +
       '<button type="button" class="nye-btn-act ghost" id="nyePetFollowBtn">' + (p.follow ? "🐾 廣場跟隨：開啟" : "🐾 廣場跟隨：關閉") + '</button>' +
-      (stage >= 3
+      (canRide
         ? '<button type="button" class="nye-btn-act ' + (window.__nyePetRide ? "primary" : "ghost") + '" id="nyePetRideBtn">' + (window.__nyePetRide ? "🐎 下騎" : "🐎 騎乘") + '</button>'
-        : '<button type="button" class="nye-btn-act ghost" id="nyePetRideBtn" disabled>🔒 騎乘尚未解鎖（第 3 階）</button>') +
+        : '<button type="button" class="nye-btn-act ghost" id="nyePetRideBtn" disabled>🔒 騎乘尚未解鎖（第 5 階）</button>') +
       '<span class="nye-muted" style="font-size:.73rem">' + (streak >= 3 ? "🏆 猜盤連勝 " + streak + " 天・榮譽氣場啟動！" : "💡 猜盤連勝 3 天解鎖" + escHtml(sp.streakGear)) + '</span>' +
       '</div></div>' +
       '<div class="nye-surprise-bar" style="margin-bottom:10px">' +
@@ -1295,8 +1871,8 @@ export function createPet2027Controller(ctx) {
       '<button type="button" class="nye-btn-act primary" id="nyeSurpriseBtn" style="padding:5px 10px;font-size:.74rem"' + (surpriseReady ? "" : " disabled") + '>點我觸發</button>' +
       '</div>' +
       photoHtml +
-      '<div class="nye-card"><h3>🍽️ 餵食零食（加速三階進化）</h3><div class="nye-snacks">' + snacksHtml + '</div></div>' +
-      '<div class="nye-card"><h3>✨ 三階進化路線（' + escHtml(sp.shortName) + '）</h3>' + stagesHtml + '</div>' +
+      '<div class="nye-card"><h3>🍽️ 餵食零食（每天算 1 次照顧）</h3><div class="nye-snacks">' + snacksHtml + '</div></div>' +
+      '<div class="nye-card"><h3>✨ 五階進化路線（' + escHtml(sp.shortName) + '）</h3>' + stagesHtml + '</div>' +
       '<div class="nye-card"><h3>✏️ 自訂寵物暱稱</h3><div class="nye-row"><input id="nyePetNameInp" class="nye-input" style="flex:1" maxlength="12" value="' + escHtml(p.name || sp.name) + '"><button type="button" class="nye-btn-act ghost" id="nyePetNameSave">儲存</button></div>' +
       '<p class="nye-muted" style="margin-top:6px">提示：在 3D 廣場直接點擊小牛馬會彈跳轉圈，3 秒內連點 3 下會害羞翻滾繞跑喔！</p></div>';
 
@@ -1315,6 +1891,7 @@ export function createPet2027Controller(ctx) {
       const p3 = getPet3D();
       if (p3) p3.triggerAction("pet");
       toast(firstToday ? "💛 撫摸成功！親密度 +14、經驗 +22" : "💛 小牛馬開心蹭蹭你！親密度 +4");
+      recordCare("pet");
       renderPetTab(bodyEl, true);
     };
 
@@ -1337,6 +1914,7 @@ export function createPet2027Controller(ctx) {
             const latest = loadPet();
             addPetGrowth(latest, firstToday ? 24 : 8, firstToday ? 12 : 4, 0);
             if (!isGM() && firstToday && addCoins) addCoins(10);
+            recordCare("toy");
           },
         });
       }
@@ -1351,6 +1929,7 @@ export function createPet2027Controller(ctx) {
       addPetGrowth(cur, 10, 6, 0);
       markDailyAct("pet");
       toast("✨ " + (cur.name || sp.name) + " 施展專屬特技「" + sp.trickName + "」！");
+      recordCare("trick");
     };
 
     bodyEl.querySelector("#nyeActPhoto").onclick = () => takePetPhoto(() => renderPetTab(bodyEl, true));
@@ -1358,7 +1937,7 @@ export function createPet2027Controller(ctx) {
     const rideBtn = bodyEl.querySelector("#nyePetRideBtn");
     if (rideBtn && !rideBtn.disabled) rideBtn.onclick = () => {
       if (window.__nyePetRide) { window.__nyePetRide = false; toast("已從寵物背上下來"); }
-      else if (stage >= 3) { window.__nyePetRide = true; toast("🐎 騎上小牛馬！牠會載著你一起移動"); closeHub && closeHub(); }
+      else if (canRide) { window.__nyePetRide = true; toast("🐎 騎上小牛馬！牠會載著你一起移動"); closeHub && closeHub(); }
       renderPetTab(bodyEl, true);
     };
 
@@ -1384,6 +1963,7 @@ export function createPet2027Controller(ctx) {
         const p3 = getPet3D();
         if (p3) p3.triggerAction(ev.act, { bubble: "🎁 " + ev.title + "！+" + ev.xp + "XP" });
         toast("🎁 每日驚喜「" + ev.title + "」：" + ev.desc + "（親密度 +" + ev.intimacy + "）");
+        recordCare("surprise");
         renderPetTab(bodyEl, true);
       };
     }
@@ -1404,6 +1984,7 @@ export function createPet2027Controller(ctx) {
         if (p3) p3.triggerAction("feed");
         updateCoinBadge();
         toast(sn.ico + " 餵食「" + sn.name + "」成功！經驗 +" + sn.xp + "、親密 +" + sn.intimacy);
+        recordCare("feed");
         renderPetTab(bodyEl, true);
       };
     });
@@ -1434,20 +2015,23 @@ export function createPet2027Controller(ctx) {
       });
       bodyEl.querySelectorAll("[data-gm-st]").forEach((b) => {
         b.onclick = () => {
-          const st = Number(b.dataset.gmSt) || 1;
+          const st = Math.max(1, Math.min(PET_MAX_STAGE, Number(b.dataset.gmSt) || 1));
           const cur = loadPet();
-          cur.xp = st === 3 ? 620 : (st === 2 ? 210 : 15);
+          const xpMap = { 1: 15, 2: 210, 3: 620, 4: 1150, 5: 1850 };
+          cur.xp = xpMap[st] || 15;
+          cur.gmStagePick = st;
           savePet(cur);
+          if (!canRideOf(cur) && window.__nyePetRide) window.__nyePetRide = false;
           sync3DState();
           const p3 = getPet3D();
-          if (p3) p3.triggerAction(st === 3 ? "evolve" : "trick");
+          if (p3) p3.triggerAction(st >= 4 ? "evolve" : "trick");
           renderPetTab(bodyEl, true);
         };
       });
       const stBtn = bodyEl.querySelector("#nyeGmStreak");
       if (stBtn) stBtn.onclick = () => { gmStreakPreview = !gmStreakPreview; sync3DState(); renderPetTab(bodyEl, true); };
       const letBtn = bodyEl.querySelector("#nyeGmLetter");
-      if (letBtn) letBtn.onclick = () => { pendingLetter = stage >= 3 ? 3 : 2; renderPetTab(bodyEl, true); };
+      if (letBtn) letBtn.onclick = () => { pendingLetter = stage >= 2 ? stage : 2; renderPetTab(bodyEl, true); };
     }
   }
 
@@ -1466,7 +2050,8 @@ export function createPet2027Controller(ctx) {
         claimed: !!p.claimed,
         follow: !!p.follow,
         species: p.species || "starlight",
-        stage: petStageFromLv(lvInfo.lv),
+        stage: stageOf(p),
+        canRide: canRideOf(p),
         streak: getEffectiveStreak(),
       };
     },
